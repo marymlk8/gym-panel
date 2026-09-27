@@ -417,8 +417,8 @@ export async function POST(request) {
       let schedule = null;
       let scheduleType = null;
 
-      // PRIVATE
-      if (classData.type === "PRIVATE") {
+      // PRIVATE / SEMI_PRIVATE
+      if (classData.type !== "GROUP") {
         if (!memberScheduleId) {
           results.push({
             memberId,
@@ -639,7 +639,7 @@ export async function POST(request) {
         });
 
         const allowedSessions =
-          classData.type === "PRIVATE"
+          classData.type !== "GROUP"
             ? await prisma.memberSchedule.count({
                 where: {
                   memberId,
