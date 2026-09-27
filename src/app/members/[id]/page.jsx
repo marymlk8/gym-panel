@@ -1,6 +1,7 @@
 
 import prisma from "@/lib/prisma";
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import { notFound } from "next/navigation";
 
 import AttendanceForm from "./components/AttendanceForm";
@@ -405,6 +406,7 @@ function LatestTuitionCard({
 }
 
 function QuickAction({
+  icon,
   label,
   variant = "default",
   href = "#",
@@ -423,6 +425,7 @@ function QuickAction({
       href={href}
       className={`inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border px-4 text-xs font-bold transition duration-150 hover:-translate-y-0.5 active:scale-95 ${styles[variant]}`}
     >
+      <span>{icon}</span>
       <span>{label}</span>
     </a>
   );
@@ -444,6 +447,7 @@ export default async function MemberDetailsPage({
 
   const attendanceClassId =
     query.attendanceClassId || "";
+
   const attendanceDate =
     query.attendanceDate || "";
 
@@ -893,7 +897,8 @@ export default async function MemberDetailsPage({
             ? classAttendances.filter(
                 (attendance) =>
                   Number(
-                    attendance.tuitionPeriodId                  ) ===
+                    attendance.tuitionPeriodId
+                  ) ===
                     Number(
                       displayPeriod.id
                     ) &&
@@ -1214,6 +1219,7 @@ export default async function MemberDetailsPage({
                 href={`/members/${member.id}/information`}
                 className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 text-xs font-bold text-neutral-700 transition hover:border-neutral-300 hover:bg-neutral-50"
               >
+                <span>👤</span>
                 <span>اطلاعات کلی شاگرد</span>
               </a>
 
@@ -1221,6 +1227,7 @@ export default async function MemberDetailsPage({
                 href={`/members/${member.id}/history`}
                 className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-primary-200 bg-primary-50 px-4 text-xs font-bold text-primary-700 transition hover:border-primary-300 hover:bg-primary-100"
               >
+                <span>📚</span>
                 <span>سوابق</span>
               </a>
 
@@ -1248,18 +1255,19 @@ export default async function MemberDetailsPage({
 
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
               {[
-                ["شهریه", "tuition"],
-                ["حضور و غیاب", "attendance"],
-                ["اندازه‌گیری", "measurements"],
-                ["برنامه تمرینی", "workout"],
-                ["برنامه غذایی", "nutrition"],
-                ["ارزیابی", "evaluation"],
-              ].map(([label, target]) => (
+                ["شهریه", "tuition", "💳"],
+                ["حضور و غیاب", "attendance", "✓"],
+                ["اندازه‌گیری", "measurements", "📏"],
+                ["برنامه تمرینی", "workout", "🏋️"],
+                ["برنامه غذایی", "nutrition", "🥗"],
+                ["ارزیابی", "evaluation", "★"],
+              ].map(([label, target, icon]) => (
                 <a
                   key={target}
                   href={`#active-${target}`}
                   className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-center text-[11px] font-black text-neutral-700 transition hover:border-primary-200 hover:bg-primary-50 hover:text-primary-700"
                 >
+                  <span>{icon}</span>
                   <span>{label}</span>
                 </a>
               ))}
@@ -1286,6 +1294,10 @@ export default async function MemberDetailsPage({
 
         {classCards.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-neutral-200 bg-white p-12 text-center">
+            <span className="text-4xl text-neutral-300">
+              📚
+            </span>
+
             <h3 className="mt-3 text-base font-bold text-neutral-700">
               هیچ دوره فعالی برای این شاگرد ثبت نشده است
             </h3>
@@ -1335,7 +1347,8 @@ export default async function MemberDetailsPage({
                         )} تا ${toPersianDigits(
                           schedule.endTime
                         )}`
-                    )                    .join(" • ")
+                    )
+                    .join(" • ")
                 : "برنامه‌ای ثبت نشده";
 
             const progress =
@@ -1371,19 +1384,23 @@ export default async function MemberDetailsPage({
                   <div className="px-5 py-5 sm:px-6 sm:py-6">
                     <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
                       <div className="flex min-w-0 items-start gap-4">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary-600 text-lg font-black text-white shadow-sm">
+                          {String(
+                            classItem?.title ||
+                              "ک"
+                          )
+                            .trim()
+                            .charAt(0)}
+                        </div>
+
                         <div className="min-w-0 flex-1 text-right">
                           <div className="flex flex-wrap items-center gap-2">
                             <div>
                               <h2 className="text-lg font-black tracking-tight text-neutral-900 sm:text-xl">
-                                <Link
-                                  href={`/classes/${classId}`}
-                                  className="transition-colors hover:text-primary-600"
-                                >
-                                  {classItem?.title ||
-                                    `کلاس #${toPersianDigits(
-                                      classId
-                                    )}`}
-                                </Link>
+                                {classItem?.title ||
+                                  `کلاس #${toPersianDigits(
+                                    classId
+                                  )}`}
                               </h2>
                               <p className="mt-1 text-[11px] font-bold text-neutral-400">
                                 دوره فعال
@@ -1413,15 +1430,14 @@ export default async function MemberDetailsPage({
 
                           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-medium text-neutral-500">
                             {coach && (
-                              <span className="text-neutral-500">
+                              <span>
                                 مربی:{" "}
-                                <Link
-                                  href={`/coaches/${coach.id}`}
-                                  className="font-bold text-neutral-700 underline-offset-4 transition-colors hover:text-primary-600 hover:underline"
-                                >
-                                  {coach.firstname}{" "}
-                                  {coach.lastname}
-                                </Link>
+                                {
+                                  coach.firstname
+                                }{" "}
+                                {
+                                  coach.lastname
+                                }
                               </span>
                             )}
 
@@ -1502,8 +1518,10 @@ export default async function MemberDetailsPage({
                           )}
                         </div>
 
-                        <span className="shrink-0 text-[11px] font-bold text-neutral-400 transition-colors group-hover:text-primary-600">
-                          مشاهده جزئیات
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-neutral-50 text-neutral-500 transition-transform duration-200 group-open:rotate-180">
+                          <ChevronDown
+                            size={18}
+                          />
                         </span>
                       </div>
                     </div>
@@ -1511,7 +1529,7 @@ export default async function MemberDetailsPage({
                 </summary>
 
                 <div className="border-t border-neutral-100 bg-neutral-50/40 p-4 sm:p-5">
-                  <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+                  <div className="space-y-4">
 
                     {/* اندازه‌گیری بدن */}
                     <details
@@ -1529,8 +1547,8 @@ export default async function MemberDetailsPage({
                               : "برای این دوره هنوز اندازه‌گیری ثبت نشده است"}
                           </p>
                         </div>
-                        <span className="shrink-0 text-[11px] font-bold text-neutral-400 transition-colors group-hover/measurements:text-primary-600">
-                          مشاهده
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-neutral-50 text-neutral-500 transition-transform duration-200 group-open/measurements:rotate-180">
+                          <ChevronDown size={17} />
                         </span>
                       </summary>
                       <div className="border-t border-neutral-100 bg-neutral-50/30 p-4">
@@ -1578,8 +1596,8 @@ export default async function MemberDetailsPage({
                             برنامه اختصاصی شاگرد در صفحه مستقل مدیریت می‌شود.
                           </p>
                         </div>
-                        <span className="shrink-0 text-[11px] font-bold text-neutral-400 transition-colors group-hover/workout:text-primary-600">
-                          مشاهده
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-neutral-50 text-neutral-500 transition-transform duration-200 group-open/workout:rotate-180">
+                          <ChevronDown size={17} />
                         </span>
                       </summary>
                       <div className="border-t border-neutral-100 bg-neutral-50/30 p-4">
@@ -1606,8 +1624,8 @@ export default async function MemberDetailsPage({
                             برنامه غذایی در صفحه مستقل مدیریت خواهد شد.
                           </p>
                         </div>
-                        <span className="shrink-0 text-[11px] font-bold text-neutral-400 transition-colors group-hover/nutrition:text-primary-600">
-                          مشاهده
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-neutral-50 text-neutral-500 transition-transform duration-200 group-open/nutrition:rotate-180">
+                          <ChevronDown size={17} />
                         </span>
                       </summary>
                       <div className="border-t border-neutral-100 bg-neutral-50/30 p-4">
@@ -1621,7 +1639,7 @@ export default async function MemberDetailsPage({
                     </details>
 
                     {/* ارزیابی */}
-                    <div className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5 xl:col-span-2">
+                    <div className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5">
                       <EvaluationTrend
                         evaluations={evaluationHistory.filter(
                           (evaluation) =>
@@ -1663,8 +1681,10 @@ export default async function MemberDetailsPage({
                           </p>
                         </div>
 
-                        <span className="shrink-0 text-[11px] font-bold text-neutral-400 transition-colors group-hover/tuition:text-primary-600">
-                          مشاهده
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-neutral-50 text-neutral-500 transition-transform duration-200 group-open/tuition:rotate-180">
+                          <ChevronDown
+                            size={17}
+                          />
                         </span>
                       </summary>
 
@@ -1709,7 +1729,7 @@ export default async function MemberDetailsPage({
                     {evaluationPeriod && (
                       <details
                         id={`active-evaluation`}
-                        className="group/evaluation overflow-hidden rounded-2xl border border-accent-100 bg-white xl:col-span-2"
+                        className="group/evaluation overflow-hidden rounded-2xl border border-accent-100 bg-white"
                         open={Boolean(
                           latestUnratedPresentAttendance
                         )}
@@ -1727,8 +1747,10 @@ export default async function MemberDetailsPage({
                             </p>
                           </div>
 
-                          <span className="shrink-0 text-[11px] font-bold text-accent-500">
-                            مشاهده
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-accent-100 bg-accent-50 text-accent-500 transition-transform duration-200 group-open/evaluation:rotate-180">
+                            <ChevronDown
+                              size={17}
+                            />
                           </span>
                         </summary>
 
@@ -1766,7 +1788,7 @@ export default async function MemberDetailsPage({
                     {/* حضور و غیاب */}
                     <details
                       id={`active-attendance`}
-                      className="group/attendance overflow-hidden rounded-2xl border border-neutral-200 bg-white xl:col-span-2"
+                      className="group/attendance overflow-hidden rounded-2xl border border-neutral-200 bg-white"
                       open={
                         targetClassId ===
                         classId
@@ -1790,8 +1812,10 @@ export default async function MemberDetailsPage({
                           </p>
                         </div>
 
-                        <span className="shrink-0 text-[11px] font-bold text-neutral-400 transition-colors group-hover/attendance:text-primary-600">
-                          مشاهده
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-neutral-50 text-neutral-500 transition-transform duration-200 group-open/attendance:rotate-180">
+                          <ChevronDown
+                            size={17}
+                          />
                         </span>
                       </summary>
 
