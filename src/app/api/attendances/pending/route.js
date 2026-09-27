@@ -123,7 +123,6 @@ export async function GET() {
           },
         },
         enrollments: {
-          where: { isActive: true },
           include: {
             member: {
               select: {
@@ -174,12 +173,17 @@ export async function GET() {
         const members =
           classData.type === "GROUP"
             ? classData.enrollments
-                .filter((item) => item.member)
+                .filter(
+                  (item) =>
+                    item.member &&
+                    getTehranDate(item.createdAt)?.isSameOrBefore(date, "day")
+                )
                 .map((item) => ({
                   id: item.member.id,
                   name: fullName(item.member),
                 }))
-            : schedule.member
+            : schedule.member &&
+                getTehranDate(schedule.createdAt)?.isSameOrBefore(date, "day")
               ? [
                   {
                     id: schedule.member.id,
