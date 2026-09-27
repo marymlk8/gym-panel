@@ -94,7 +94,7 @@ export async function GET(request) {
           orderBy: { startTime: "asc" },
         }),
         prisma.memberSchedule.findMany({
-          where: { dayOfWeek, class: { type: "PRIVATE", ...(ownCoachId ? { coachId: ownCoachId } : {}) } },
+          where: { dayOfWeek, class: { type: { in: ["PRIVATE", "SEMI_PRIVATE"] }, ...(ownCoachId ? { coachId: ownCoachId } : {}) } },
           include: {
             class: {
               include: {
@@ -178,7 +178,7 @@ export async function GET(request) {
     }
 
     const [schedules, attendances] = await Promise.all([
-      classData.type === "PRIVATE"
+      classData.type !== "GROUP"
         ? prisma.memberSchedule.findMany({
             where: { classId, dayOfWeek },
             orderBy: { startTime: "asc" },
@@ -238,12 +238,12 @@ export async function GET(request) {
 
     const members = classData.enrollments.map((enrollment) => {
       const member = enrollment.member;
-      const memberSchedules = classData.type === "PRIVATE"
+      const memberSchedules = classData.type !== "GROUP"
         ? schedules.filter((schedule) => schedule.memberId === member.id)
         : schedules;
 
       const memberAttendances = memberSchedules.map((schedule) => {
-        const scheduleType = classData.type === "PRIVATE" ? "MEMBER" : "CLASS";
+        const scheduleType = classData.type !== "GROUP" ? "MEMBER" : "CLASS";
         const attendance = attendanceMap.get(`${scheduleType}:${schedule.id}:${member.id}`) || null;
         return {
           scheduleId: schedule.id,
