@@ -1,0 +1,2 @@
+-- Add SEMI_PRIVATE to ClassType
+ALTER TYPE "ClassType" ADD VALUE 'SEMI_PRIVATE';

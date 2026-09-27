@@ -1,0 +1,764 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { ArrowRight, Pencil, Plus, Printer, Share2, Save, Trash2, X } from "lucide-react";
+import { mealLabel } from "@/lib/nutrition/nutritionPlan";
+import { calculateDayTotals } from "@/lib/nutrition/calculator";
+
+function formatNum(n) {
+  if (n == null || Number.isNaN(n)) return "—";
+  return new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 }).format(n);
+}
+
+const inputClass =
+  "h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100";
+const SERVING_UNITS = [
+  { value: "GRAM", label: "گرم" },
+  { value: "ML", label: "میلی‌لیتر" },
+  { value: "PIECE", label: "عدد" },
+  { value: "TABLESPOON", label: "قاشق غذاخوری" },
+  { value: "TEASPOON", label: "قاشق چای‌خوری" },
+  { value: "GLASS", label: "لیوان" },
+  { value: "CUP", label: "پیمانه" },
+];
+
+function getUnitLabel(unit) {
+  return SERVING_UNITS.find((item) => item.value === unit)?.label || unit || "";
+}
+
+function getFoodDefaultUnit(food) {
+  return food?.servingUnit || "GRAM";
+}
+
+/* هماهنگ با /api/nutrition-foods */
+const CATEGORIES = [
+  "MEAT", "EGGS", "SEAFOOD", "DAIRY", "GRAINS", "LEGUMES", "NUTS_SEEDS",
+  "VEGETABLE", "FRUIT", "DRIED_FRUIT", "FAT_OIL", "BEVERAGE", "CONDIMENT",
+  "SWEET", "DISH", "SUPPLEMENT", "OTHER",
+];
+const CATEGORY_LABELS = {
+  MEAT: "گوشت و مرغ", EGGS: "تخم‌مرغ", SEAFOOD: "ماهی و غذاهای دریایی",
+  DAIRY: "لبنیات", GRAINS: "غلات و نان", LEGUMES: "حبوبات",
+  NUTS_SEEDS: "مغزها و دانه‌ها", VEGETABLE: "سبزیجات", FRUIT: "میوه‌ها",
+  DRIED_FRUIT: "میوه خشک", FAT_OIL: "روغن و چربی", BEVERAGE: "نوشیدنی",
+  CONDIMENT: "چاشنی‌ها", SWEET: "شیرینی و مواد شیرین", DISH: "غذاهای آماده",
+  SUPPLEMENT: "مکمل", OTHER: "سایر",
+};
+const BASE_UNITS = ["GRAM", "ML"];
+const BASE_UNIT_LABELS = { GRAM: "گرم", ML: "میلی‌لیتر" };
+
+function normalizeDigits(value) {
+  return String(value ?? "")
+    .replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+    .replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+    .replace(/٫/g, ".")
+    .trim();
+}
+
+function emptyCustomFood() {
+  return {
+    name: "", category: "OTHER", baseUnit: "GRAM", servingUnit: "GRAM",
+    servingBaseAmount: "1", calories: "", protein: "", carbs: "", fat: "", fiber: "",
+  };
+}
+const emptyModal = {
+  isOpen: false,
+  mode: "create",
+  mealId: null,
+  itemId: null,
+  foodId: "",
+  quantity: "",
+  unit: "",
+  note: "",
+  submitting: false,
+  error: "",
+};
+
+export default function NutritionPlanDetailClient({ planId }) {
+  const [plan, setPlan] = useState(null);
+  const [foods, setFoods] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [savingNote, setSavingNote] = useState(null);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [modal, setModal] = useState(emptyModal);
+  const [showAddCustomFood, setShowAddCustomFood] = useState(false);
+  const [customFood, setCustomFood] = useState(emptyCustomFood());
+  const [creatingFood, setCreatingFood] = useState(false);
+
+  function setCustomFoodField(field, value) {
+    setCustomFood((prev) => ({ ...prev, [field]: value }));
+  }
+
+  async function loadData() {
+    setLoading(true);
+    setError("");
+    try {
+      const [planRes, foodsRes] = await Promise.all([
+        fetch(`/api/nutrition-plans/${planId}`, { cache: "no-store" }),
+        fetch("/api/nutrition-foods", { cache: "no-store" }),
+      ]);
+
+      const planData = await planRes.json();
+      const foodsData = await foodsRes.json();
+
+      if (!planRes.ok) throw new Error(planData?.error || "دریافت برنامه انجام نشد.");
+      if (!foodsRes.ok) throw new Error(foodsData?.error || "دریافت مواد غذایی انجام نشد.");
+
+      setPlan(planData);
+      setFoods(Array.isArray(foodsData) ? foodsData : []);
+    } catch (err) {
+      setError(err?.message || "خطا در دریافت اطلاعات برنامه.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (planId) loadData();
+    // planId تنها ورودی واقعی این بارگذاری است.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planId]);
+
+  function openAdd(mealId) {
+  setError("");
+  setShowAddCustomFood(false);
+  setCustomFood(emptyCustomFood());
+
+  setModal({
+    ...emptyModal,
+    isOpen: true,
+    mode: "create",
+    mealId,
+    unit: "GRAM",
+  });
+}
+
+  function openEdit(mealId, item) {
+  setError("");
+  setShowAddCustomFood(false);
+  setCustomFood(emptyCustomFood());
+
+  const food = item.food || foods.find(
+    (currentFood) =>
+      Number(currentFood.id) === Number(item.foodId)
+  );
+
+  setModal({
+    ...emptyModal,
+    isOpen: true,
+    mode: "edit",
+    mealId,
+    itemId: item.id,
+    foodId: String(item.foodId || item.food?.id || ""),
+    quantity: item.quantity || "",
+    unit: item.unit || getFoodDefaultUnit(food),
+    note: item.note || "",
+  });
+}
+
+  function closeModal() {
+    if (!modal.submitting) {
+      setModal(emptyModal);
+      setShowAddCustomFood(false);
+      setCustomFood(emptyCustomFood());
+    }
+  }
+
+  async function handleCreateCustomFood() {
+    const trimmed = customFood.name.trim();
+    if (!trimmed) {
+      setModal((prev) => ({ ...prev, error: "لطفاً نام ماده غذایی را وارد کنید." }));
+      return;
+    }
+
+    try {
+      setCreatingFood(true);
+      const res = await fetch("/api/nutrition-foods", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: trimmed,
+          category: customFood.category,
+          baseUnit: customFood.baseUnit,
+          servingUnit: customFood.servingUnit,
+          servingBaseAmount: Number(normalizeDigits(customFood.servingBaseAmount)) || 1,
+          calories: customFood.calories === "" ? null : Number(normalizeDigits(customFood.calories)),
+          protein: customFood.protein === "" ? null : Number(normalizeDigits(customFood.protein)),
+          carbs: customFood.carbs === "" ? null : Number(normalizeDigits(customFood.carbs)),
+          fat: customFood.fat === "" ? null : Number(normalizeDigits(customFood.fat)),
+          fiber: customFood.fiber === "" ? null : Number(normalizeDigits(customFood.fiber)),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "خطا در افزودن ماده غذایی");
+
+      setFoods((prev) => {
+        const exists = prev.some((f) => f.id === data.id);
+        return exists ? prev : [...prev, data].sort((a, b) => a.name.localeCompare(b.name, "fa"));
+      });
+      setModal((prev) => ({
+  ...prev,
+  foodId: String(data.id),
+  unit: getFoodDefaultUnit(data),
+  error: data.message || "",
+}));
+      setCustomFood(emptyCustomFood());
+      setShowAddCustomFood(false);
+    } catch (err) {
+      setModal((prev) => ({ ...prev, error: err?.message || "خطا در ثبت ماده غذایی" }));
+    } finally {
+      setCreatingFood(false);
+    }
+  }
+
+  async function submitItem(event) {
+  event.preventDefault();
+
+  const foodId = Number(modal.foodId);
+  const quantity = modal.quantity.trim();
+  const unit = modal.unit.trim();
+  const note = modal.note.trim();
+
+  if (!Number.isInteger(foodId) || foodId <= 0) {
+    setModal((prev) => ({
+      ...prev,
+      error: "ماده غذایی را انتخاب کنید.",
+    }));
+    return;
+  }
+
+  if (!quantity) {
+    setModal((prev) => ({
+      ...prev,
+      error: "مقدار ماده غذایی را وارد کنید.",
+    }));
+    return;
+  }
+
+  const normalizedQuantity = quantity
+    .replace(/۰/g, "0")
+    .replace(/۱/g, "1")
+    .replace(/۲/g, "2")
+    .replace(/۳/g, "3")
+    .replace(/۴/g, "4")
+    .replace(/۵/g, "5")
+    .replace(/۶/g, "6")
+    .replace(/۷/g, "7")
+    .replace(/۸/g, "8")
+    .replace(/۹/g, "9")
+    .replace(/٫/g, ".")
+    .trim();
+
+  const numericQuantity = Number(normalizedQuantity);
+
+  if (!Number.isFinite(numericQuantity) || numericQuantity <= 0) {
+    setModal((prev) => ({
+      ...prev,
+      error: "مقدار باید یک عدد معتبر بیشتر از صفر باشد.",
+    }));
+    return;
+  }
+
+  if (numericQuantity > 100) {
+    setModal((prev) => ({
+      ...prev,
+      error: "مقدار نمی‌تواند بیشتر از ۱۰۰ باشد.",
+    }));
+    return;
+  }
+
+  if (!SERVING_UNITS.some((item) => item.value === unit)) {
+    setModal((prev) => ({
+      ...prev,
+      error: "واحد ماده غذایی را انتخاب کنید.",
+    }));
+    return;
+  }
+
+  setModal((prev) => ({
+    ...prev,
+    submitting: true,
+    error: "",
+  }));
+
+  try {
+    const isCreate = modal.mode === "create";
+
+    const url = isCreate
+      ? `/api/nutrition-plans/meals/${modal.mealId}/items`
+      : `/api/nutrition-plans/meals/${modal.mealId}/items/${modal.itemId}`;
+
+    const res = await fetch(url, {
+      method: isCreate ? "POST" : "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        foodId,
+        quantity: normalizedQuantity,
+        unit,
+        note: note || null,
+      }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(
+        data?.error || "ذخیره ماده غذایی انجام نشد."
+      );
+    }
+
+    setPlan((prev) => ({
+      ...prev,
+      days: prev.days.map((day) => ({
+        ...day,
+        meals: day.meals.map((meal) => {
+          if (Number(meal.id) !== Number(modal.mealId)) {
+            return meal;
+          }
+
+          if (isCreate) {
+            return {
+              ...meal,
+              items: [
+                ...(meal.items || []),
+                data,
+              ],
+            };
+          }
+
+          return {
+            ...meal,
+            items: (meal.items || []).map((item) =>
+              Number(item.id) === Number(modal.itemId)
+                ? data
+                : item
+            ),
+          };
+        }),
+      })),
+    }));
+
+    setMessage(
+      isCreate
+        ? "ماده غذایی اضافه شد."
+        : "ماده غذایی ویرایش شد."
+    );
+
+    setModal(emptyModal);
+  } catch (err) {
+    setModal((prev) => ({
+      ...prev,
+      submitting: false,
+      error: err?.message || "خطا در ذخیره.",
+    }));
+  }
+}
+
+  async function deleteItem(mealId, itemId) {
+    if (!window.confirm("آیا از حذف این ماده غذایی مطمئن هستید؟")) return;
+    setError("");
+    try {
+      const res = await fetch(`/api/nutrition-plans/meals/${mealId}/items/${itemId}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "حذف انجام نشد.");
+
+      setPlan((prev) => ({
+        ...prev,
+        days: prev.days.map((day) => ({
+          ...day,
+          meals: day.meals.map((meal) =>
+            Number(meal.id) === Number(mealId)
+              ? { ...meal, items: (meal.items || []).filter((item) => Number(item.id) !== Number(itemId)) }
+              : meal
+          ),
+        })),
+      }));
+      setMessage("ماده غذایی حذف شد.");
+    } catch (err) {
+      setError(err?.message || "خطا در حذف ماده غذایی.");
+    }
+  }
+
+  async function saveMealNote(mealId, note) {
+    const normalized = note.trim();
+    const meal = plan?.days.flatMap((day) => day.meals || []).find((item) => Number(item.id) === Number(mealId));
+    if ((meal?.note || "") === normalized) return;
+
+    setSavingNote(mealId);
+    setError("");
+    try {
+      const res = await fetch(`/api/nutrition-plans/meals/${mealId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ note: normalized || null }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "ذخیره توضیحات وعده انجام نشد.");
+
+      setPlan((prev) => ({
+        ...prev,
+        days: prev.days.map((day) => ({
+          ...day,
+          meals: day.meals.map((item) =>
+            Number(item.id) === Number(mealId) ? { ...item, ...data } : item
+          ),
+        })),
+      }));
+      setMessage("توضیحات وعده ذخیره شد.");
+    } catch (err) {
+      setError(err?.message || "خطا در ذخیره توضیحات وعده.");
+    } finally {
+      setSavingNote(null);
+    }
+  }
+
+  if (loading) return <div dir="rtl" className="p-10 text-center text-sm font-bold">در حال دریافت برنامه غذایی...</div>;
+  if (error && !plan) return <div dir="rtl" className="p-10 text-center text-sm font-bold text-red-600">{error}</div>;
+  if (!plan) return null;
+
+  return (
+    <main dir="rtl" className="min-h-screen bg-neutral-50 p-4 md:p-8">
+      <div className="mx-auto max-w-6xl space-y-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <Link href="/nutrition-plans" className="inline-flex items-center gap-2 text-xs font-bold text-neutral-500 hover:text-neutral-900">
+              <ArrowRight size={16} /> بازگشت به فهرست برنامه‌ها
+            </Link>
+            <h1 className="mt-3 text-2xl font-black text-neutral-900">{plan.title}</h1>
+            <p className="mt-1 text-sm text-neutral-500">{plan.description || "بدون توضیحات"}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link href={`/nutrition-plans/${plan.id}/print`} target="_blank" className="inline-flex h-10 items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 text-xs font-black">
+              <Printer size={15} /> چاپ برنامه
+            </Link>
+            <button type="button" onClick={() => { const url = `${window.location.origin}/nutrition-plans/${plan.id}/print`; if (navigator.share) navigator.share({ title: plan.title, text: `برنامه غذایی: ${plan.title}`, url }).catch(() => {}); else navigator.clipboard?.writeText(url).then(() => setMessage("لینک صفحه چاپ کپی شد.")); }} className="inline-flex h-10 items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 text-xs font-black">
+              <Share2 size={15} /> اشتراک‌گذاری
+            </button>
+            <Link href={`/nutrition-plans/${plan.id}/edit`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 text-xs font-black">
+              <Pencil size={15} /> ویرایش مشخصات
+            </Link>
+            <Link href={`/nutrition-plans/${plan.id}/assign`} className="inline-flex h-10 items-center rounded-xl bg-emerald-600 px-4 text-xs font-black text-white">
+              اختصاص به شاگرد
+            </Link>
+          </div>
+        </div>
+
+        {error && <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-bold text-red-700">{error}</div>}
+        {message && <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-bold text-emerald-700">{message}</div>}
+
+        {plan.totals && (
+          <section className="rounded-3xl border border-neutral-200 bg-white p-4 shadow-sm md:p-5">
+            <h2 className="mb-3 text-sm font-black text-neutral-900">خلاصه‌ی تغذیه‌ای برنامه (میانگین روزانه)</h2>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+              {[
+                ["کالری", plan.totals.dailyAverage.calories, "kcal", plan.targetCalories],
+                ["پروتئین", plan.totals.dailyAverage.protein, "g", plan.targetProtein],
+                ["کربوهیدرات", plan.totals.dailyAverage.carbs, "g", plan.targetCarbs],
+                ["چربی", plan.totals.dailyAverage.fat, "g", plan.targetFat],
+                ["فیبر", plan.totals.dailyAverage.fiber, "g", plan.targetFiber],
+              ].map(([label, value, unit, target]) => (
+                <div key={label} className="rounded-2xl bg-neutral-50 p-3 text-center">
+                  <div className="text-lg font-black text-neutral-900">{formatNum(value)}</div>
+                  <div className="text-[11px] text-neutral-500">{label} ({unit})</div>
+                  {target != null && (
+                    <div className={`mt-1 text-[10px] font-bold ${value > target * 1.1 || value < target * 0.9 ? "text-amber-600" : "text-emerald-600"}`}>
+                      هدف: {formatNum(target)}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <section className="space-y-4">
+          {plan.days?.map((day) => {
+            const dayTotals = calculateDayTotals(day);
+            return (
+            <div key={day.id} className="rounded-3xl border border-neutral-200 bg-white p-4 shadow-sm md:p-5">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-black">روز {day.dayNumber}</h2>
+                <span className="rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-black text-emerald-700">
+                  مجموع روز: {formatNum(dayTotals.calories)} kcal · پ {formatNum(dayTotals.protein)} · ک {formatNum(dayTotals.carbs)} · چ {formatNum(dayTotals.fat)}
+                </span>
+              </div>
+              <div className="grid gap-4 md:grid-cols-2">
+                {(day.meals || []).map((meal) => (
+                  <div key={meal.id} className="rounded-2xl border border-neutral-200 bg-neutral-50 p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <h3 className="font-black">{mealLabel(meal.type)}</h3>
+                        <span className="text-[11px] text-neutral-400">{meal.items?.length || 0} ماده غذایی</span>
+                      </div>
+                      <button type="button" onClick={() => openAdd(meal.id)} className="inline-flex h-9 items-center gap-1 rounded-lg bg-emerald-600 px-3 text-xs font-black text-white">
+                        <Plus size={14} /> افزودن
+                      </button>
+                    </div>
+
+                    <div className="mt-3 space-y-2">
+                      {(meal.items || []).map((item) => (
+                        <div key={item.id} className="flex items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white p-3">
+                          <div className="min-w-0">
+                            <div className="truncate text-sm font-black">
+  {item.food?.name || item.name || "ماده غذایی"}
+</div>
+
+<div className="mt-1 text-xs font-bold text-emerald-700">
+  {item.quantity} {getUnitLabel(item.unit)}
+</div>
+
+{item.note && (
+  <div className="mt-1 text-xs text-neutral-500">
+    {item.note}
+  </div>
+)}
+                            {item.note && <div className="mt-1 text-xs text-neutral-500">{item.note}</div>}
+                          </div>
+                          <div className="flex shrink-0 gap-1">
+                            <button type="button" onClick={() => openEdit(meal.id, item)} className="inline-flex h-8 items-center gap-1 rounded-lg border border-neutral-200 px-2 text-xs font-bold">
+                              <Pencil size={12} /> ویرایش
+                            </button>
+                            <button type="button" onClick={() => deleteItem(meal.id, item.id)} className="inline-flex h-8 items-center gap-1 rounded-lg border border-red-200 px-2 text-xs font-bold text-red-600">
+                              <Trash2 size={12} /> حذف
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                      {!meal.items?.length && <div className="rounded-xl border border-dashed border-neutral-200 p-4 text-center text-xs text-neutral-400">هنوز ماده‌ای ثبت نشده است.</div>}
+                    </div>
+
+                    <div className="mt-3">
+                      <textarea
+                        key={`${meal.id}-${meal.note || ""}`}
+                        defaultValue={meal.note || ""}
+                        onBlur={(event) => saveMealNote(meal.id, event.target.value)}
+                        placeholder="توضیحات این وعده یا نحوه مصرف..."
+                        className="min-h-20 w-full rounded-xl border border-neutral-200 bg-white p-3 text-xs outline-none focus:border-emerald-500"
+                      />
+                      {savingNote === meal.id && <div className="mt-1 text-[10px] font-bold text-neutral-400">در حال ذخیره...</div>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );})}
+        </section>
+
+        {plan.shoppingList?.length > 0 && (
+          <section className="rounded-3xl border border-neutral-200 bg-white p-4 shadow-sm md:p-5">
+            <h2 className="mb-3 text-sm font-black text-neutral-900">لیست خرید هفتگی</h2>
+            <div className="space-y-4">
+              {plan.shoppingList.map((week) => (
+                <div key={week.weekNumber}>
+                  <h3 className="mb-2 text-xs font-black text-neutral-600">هفته {week.weekNumber}</h3>
+                  <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3">
+                    {week.items.map((item) => (
+                      <div key={item.foodId} className="flex items-center justify-between rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs">
+                        <span className="font-bold">{item.name}</span>
+                        <span className="text-neutral-500">
+                          {formatNum(item.amount)} {item.baseUnit === "GRAM" ? "گرم" : "میلی‌لیتر"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+
+      {modal.isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onMouseDown={closeModal}>
+          <div className="w-full max-w-md rounded-3xl bg-white p-5 shadow-xl" onMouseDown={(event) => event.stopPropagation()}>
+            <div className="mb-5 flex items-center justify-between">
+              <h2 className="text-lg font-black">{modal.mode === "create" ? "افزودن ماده غذایی" : "ویرایش ماده غذایی"}</h2>
+              <button type="button" onClick={closeModal} className="rounded-lg p-2 text-neutral-400 hover:bg-neutral-100"><X size={18} /></button>
+            </div>
+
+            {modal.error && <div className="mb-4 rounded-xl bg-red-50 p-3 text-xs font-bold text-red-700">{modal.error}</div>}
+
+            <form onSubmit={submitItem} className="space-y-4">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black">ماده غذایی</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddCustomFood((v) => !v)}
+                    className="text-xs font-medium text-primary-600 hover:text-primary-700 transition"
+                  >
+                    {showAddCustomFood ? "✕ انصراف" : "+ افزودن غذای جدید به لیست"}
+                  </button>
+                </div>
+
+                {!showAddCustomFood ? (
+                  <select
+  className={inputClass}
+  value={modal.foodId}
+  onChange={(e) => {
+    const foodId = e.target.value;
+
+    const selectedFood = foods.find(
+      (food) => String(food.id) === foodId
+    );
+
+    setModal((prev) => ({
+      ...prev,
+      foodId,
+      unit: getFoodDefaultUnit(selectedFood),
+    }));
+  }}
+>
+                    <option value="">انتخاب ماده غذایی</option>
+                    {foods.map((food) => <option key={food.id} value={food.id}>{food.name}{food.isApproved === false ? " (در انتظار تأیید)" : ""}</option>)}
+                  </select>
+                ) : (
+                  <div className="space-y-2 rounded-xl border border-primary-300 bg-primary-50/20 p-3">
+                    <input
+                      type="text"
+                      value={customFood.name}
+                      onChange={(e) => setCustomFoodField("name", e.target.value)}
+                      placeholder="نام ماده غذایی جدید (مثلاً: پودر جو دوسر)"
+                      className="w-full h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:border-primary-500"
+                    />
+
+                    <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+                      <select
+                        value={customFood.category}
+                        onChange={(e) => setCustomFoodField("category", e.target.value)}
+                        className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs outline-none focus:border-primary-500"
+                      >
+                        {CATEGORIES.map((c) => (
+                          <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>
+                        ))}
+                      </select>
+
+                      <select
+                        value={customFood.baseUnit}
+                        onChange={(e) => {
+                          const baseUnit = e.target.value;
+                          setCustomFood((c) => ({ ...c, baseUnit, servingUnit: baseUnit, servingBaseAmount: "1" }));
+                        }}
+                        className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs outline-none focus:border-primary-500"
+                      >
+                        {BASE_UNITS.map((u) => (
+                          <option key={u} value={u}>واحد پایه: {BASE_UNIT_LABELS[u]}</option>
+                        ))}
+                      </select>
+
+                      <select
+                        value={customFood.servingUnit}
+                        onChange={(e) => {
+                          const servingUnit = e.target.value;
+                          setCustomFood((c) => ({
+                            ...c,
+                            servingUnit,
+                            servingBaseAmount: servingUnit === c.baseUnit ? "1" : c.servingBaseAmount,
+                          }));
+                        }}
+                        className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs outline-none focus:border-primary-500"
+                      >
+                        {SERVING_UNITS.map((u) => (
+                          <option key={u.value} value={u.value}>واحد سرو: {u.label}</option>
+                        ))}
+                      </select>
+
+                      <input
+                        type="text"
+                        placeholder={`معادل هر سرو (${BASE_UNIT_LABELS[customFood.baseUnit]})`}
+                        value={customFood.servingBaseAmount}
+                        disabled={customFood.servingUnit === customFood.baseUnit}
+                        onChange={(e) => setCustomFoodField("servingBaseAmount", e.target.value)}
+                        className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs outline-none focus:border-primary-500 disabled:bg-slate-100"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+                      <input type="text" placeholder={`کالری/۱۰۰${BASE_UNIT_LABELS[customFood.baseUnit]}`} value={customFood.calories} onChange={(e) => setCustomFoodField("calories", e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs outline-none focus:border-primary-500" />
+                      <input type="text" placeholder="پروتئین (g)" value={customFood.protein} onChange={(e) => setCustomFoodField("protein", e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs outline-none focus:border-primary-500" />
+                      <input type="text" placeholder="کربوهیدرات (g)" value={customFood.carbs} onChange={(e) => setCustomFoodField("carbs", e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs outline-none focus:border-primary-500" />
+                      <input type="text" placeholder="چربی (g)" value={customFood.fat} onChange={(e) => setCustomFoodField("fat", e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs outline-none focus:border-primary-500" />
+                      <input type="text" placeholder="فیبر (g)" value={customFood.fiber} onChange={(e) => setCustomFoodField("fiber", e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs outline-none focus:border-primary-500" />
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={creatingFood || !customFood.name.trim()}
+                      onClick={handleCreateCustomFood}
+                      className="w-full h-11 rounded-lg bg-primary-600 px-4 text-xs font-semibold text-white transition hover:bg-primary-700 disabled:opacity-50"
+                    >
+                      {creatingFood ? "در حال ثبت..." : "ذخیره و انتخاب"}
+                    </button>
+                  </div>
+                )}
+
+                {showAddCustomFood && (
+                  <p className="text-[11px] text-neutral-400">
+                    همین حالا در این برنامه قابل استفاده می‌شود؛ برای نمایش در لیست عمومی همه مربی‌ها، تأیید مدیر لازم است.
+                  </p>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+  <label className="block space-y-2">
+    <span className="text-xs font-black">مقدار</span>
+
+    <input
+      className={inputClass}
+      value={modal.quantity}
+      onChange={(e) =>
+        setModal((prev) => ({
+          ...prev,
+          quantity: e.target.value,
+        }))
+      }
+      inputMode="decimal"
+      placeholder="مثلاً ۱۵۰"
+    />
+  </label>
+
+  <label className="block space-y-2">
+    <span className="text-xs font-black">واحد</span>
+
+    <select
+      className={inputClass}
+      value={modal.unit}
+      onChange={(e) =>
+        setModal((prev) => ({
+          ...prev,
+          unit: e.target.value,
+        }))
+      }
+    >
+      <option value="">انتخاب واحد</option>
+
+      {SERVING_UNITS.map((unit) => (
+        <option key={unit.value} value={unit.value}>
+          {unit.label}
+        </option>
+      ))}
+    </select>
+  </label>
+</div>
+              <label className="block space-y-2">
+                <span className="text-xs font-black">توضیحات (اختیاری)</span>
+                <textarea className="min-h-24 w-full rounded-xl border border-neutral-200 p-3 text-sm outline-none focus:border-emerald-500" value={modal.note} onChange={(e) => setModal((p) => ({ ...p, note: e.target.value }))} placeholder="مثلاً بدون روغن" />
+              </label>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={closeModal} disabled={modal.submitting} className="inline-flex h-10 items-center rounded-xl border border-neutral-200 px-4 text-xs font-black">انصراف</button>
+                <button type="submit" disabled={modal.submitting} className="inline-flex h-10 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-black text-white disabled:opacity-50">
+                  <Save size={14} /> {modal.submitting ? "در حال ذخیره..." : "ذخیره"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}
