@@ -8,9 +8,12 @@ moment.loadPersian({ dialect: "persian-modern", usePersianDigits: false });
 
 const TEHRAN_OFFSET = "+03:30";
 
-function getTehranDayRange(date) {
-  const start = moment(date).startOf("day");
-  const ymd = start.format("YYYY-MM-DD");
+function getToday() {
+  return moment().utcOffset(TEHRAN_OFFSET);
+}
+
+function getDayRange(date) {
+  const ymd = date.format("YYYY-MM-DD");
 
   return {
     start: new Date(`${ymd}T00:00:00${TEHRAN_OFFSET}`),
@@ -32,32 +35,27 @@ function fullName(person) {
   return `${person?.firstname || ""} ${person?.lastname || ""}`.trim() || "بدون نام";
 }
 
-function isToday(date) {
-  return date.isSame(moment(), "day");
+function getTehranDate(date) {
+  const value = moment(date).utcOffset(TEHRAN_OFFSET);
+  return value.isValid() ? value.startOf("day") : null;
 }
 
-function sessionHasStarted(date, startTime) {
-  if (!isToday(date)) return true;
-
-  const nowMinutes = moment().hour() * 60 + moment().minute();
-  return nowMinutes >= getTimeInMinutes(startTime);
-}
-
-function getFirstDate(classData, scheduleCreatedAt) {
+function getFirstDate(classData, schedule) {
   const classStart = classData.startDate
-    ? moment(classData.startDate).startOf("day")
+    ? getTehranDate(classData.startDate)
     : null;
-  const scheduleStart = scheduleCreatedAt
-    ? moment(scheduleCreatedAt).startOf("day")
+  const scheduleCreated = schedule.createdAt
+    ? getTehranDate(schedule.createdAt)
     : null;
 
-  if (classStart && classStart.isValid()) return classStart;
-  if (scheduleStart && scheduleStart.isValid()) return scheduleStart;
-  return moment().startOf("day");
+  if (classStart && scheduleCreated) {
+    return moment.max(classStart, scheduleCreated);
+  }
+
+  return classStart || scheduleCreated || getToday().startOf("day");
 }
 
-function getExpectedDates(firstDate, dayOfWeek) {
-  const today = moment().startOf("day");
+function getExpectedDates(firstDate, dayOfWeek, today) {
   const dates = [];
 
   if (firstDate.isAfter(today, "day")) return dates;
@@ -66,11 +64,23 @@ function getExpectedDates(firstDate, dayOfWeek) {
   const offset = (dayOfWeek - getProjectDayOfWeek(first) + 7) % 7;
   first.add(offset, "days");
 
-  for (const cursor = first.clone(); !cursor.isAfter(today, "day"); cursor.add(7, "days")) {
+  for (
+    const cursor = first.clone();
+    !cursor.isAfter(today, "day");
+    cursor.add(7, "days")
+  ) {
     dates.push(cursor.clone());
   }
 
   return dates;
+}
+
+function sessionHasEnded(date, endTime, today) {
+  if (date.isBefore(today, "day")) return true;
+  if (date.isAfter(today, "day")) return false;
+
+  const nowMinutes = today.hours() * 60 + today.minutes();
+  return nowMinutes >= getTimeInMinutes(endTime);
 }
 
 export async function GET() {
@@ -97,13 +107,21 @@ export async function GET() {
   }
 
   try {
+    const today = getToday();
+
     const classes = await prisma.class.findMany({
       where: {
         isActive: true,
         ...(ownCoachId ? { coachId: ownCoachId } : {}),
       },
       include: {
-        coach: { select: { id: true, firstname: true, lastname: true } },
+        coach: {
+          select: {
+            id: true,
+            firstname: true,
+            lastname: true,
+          },
+        },
         enrollments: {
           where: { isActive: true },
           include: {
@@ -135,7 +153,7 @@ export async function GET() {
       orderBy: { title: "asc" },
     });
 
-    const pendingMap = new Map();
+    const pending = [];
 
     for (const classData of classes) {
       const schedules =
@@ -144,21 +162,38 @@ export async function GET() {
           : classData.memberSchedules;
 
       for (const schedule of schedules) {
-        const firstDate = getFirstDate(classData, schedule.createdAt);
-        const expectedDates = getExpectedDates(firstDate, schedule.dayOfWeek);
+        if (!schedule.member && classData.type !== "GROUP") continue;
 
-        const scheduleMemberIds =
+        const firstDate = getFirstDate(classData, schedule);
+        const expectedDates = getExpectedDates(
+          firstDate,
+          schedule.dayOfWeek,
+          today.startOf("day")
+        );
+
+        const members =
           classData.type === "GROUP"
-            ? classData.enrollments.map((item) => item.memberId)
-            : [schedule.memberId];
+            ? classData.enrollments
+                .filter((item) => item.member)
+                .map((item) => ({
+                  id: item.member.id,
+                  name: fullName(item.member),
+                }))
+            : schedule.member
+              ? [
+                  {
+                    id: schedule.member.id,
+                    name: fullName(schedule.member),
+                  },
+                ]
+              : [];
 
-        const uniqueMemberIds = [...new Set(scheduleMemberIds)];
-        if (!uniqueMemberIds.length) continue;
+        if (!members.length) continue;
 
         for (const date of expectedDates) {
-          if (!sessionHasStarted(date, schedule.startTime)) continue;
+          if (!sessionHasEnded(date, schedule.endTime, today)) continue;
 
-          const dateRange = getTehranDayRange(date);
+          const dateRange = getDayRange(date);
 
           const attendances = await prisma.attendance.findMany({
             where: {
@@ -167,29 +202,28 @@ export async function GET() {
                 gte: dateRange.start,
                 lte: dateRange.end,
               },
+              memberId: { in: members.map((member) => member.id) },
               ...(classData.type === "GROUP"
                 ? { classScheduleId: schedule.id }
                 : { memberScheduleId: schedule.id }),
-              memberId: { in: uniqueMemberIds },
             },
-            select: { memberId: true },
+            select: {
+              memberId: true,
+            },
           });
 
-          const recordedIds = new Set(attendances.map((item) => item.memberId));
-          const missingMembers = classData.enrollments
-            .filter((enrollment) => uniqueMemberIds.includes(enrollment.memberId))
-            .filter((enrollment) => !recordedIds.has(enrollment.memberId))
-            .map((enrollment) => ({
-              id: enrollment.member.id,
-              name: fullName(enrollment.member),
-            }));
+          const recordedIds = new Set(
+            attendances.map((attendance) => attendance.memberId)
+          );
+
+          const missingMembers = members.filter(
+            (member) => !recordedIds.has(member.id)
+          );
 
           if (!missingMembers.length) continue;
 
-          const key = `${classData.id}:${schedule.id}:${date.format("YYYY-MM-DD")}`;
-
-          pendingMap.set(key, {
-            scheduleKey: key,
+          pending.push({
+            scheduleKey: `${classData.id}:${schedule.id}:${date.format("YYYY-MM-DD")}`,
             classId: classData.id,
             classTitle: classData.title,
             classType: classData.type,
@@ -204,9 +238,9 @@ export async function GET() {
       }
     }
 
-    const pending = [...pendingMap.values()].sort((a, b) => {
-      const dateCompare = String(a.date).localeCompare(String(b.date));
-      if (dateCompare !== 0) return -dateCompare;
+    pending.sort((a, b) => {
+      const dateCompare = String(b.date).localeCompare(String(a.date));
+      if (dateCompare !== 0) return dateCompare;
       return String(a.startTime).localeCompare(String(b.startTime));
     });
 
