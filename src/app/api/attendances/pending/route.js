@@ -170,32 +170,32 @@ export async function GET() {
           today.startOf("day")
         );
 
-        const members =
-          classData.type === "GROUP"
-            ? classData.enrollments
-                .filter(
-                  (item) =>
-                    item.member &&
-                    getTehranDate(item.createdAt)?.isSameOrBefore(date, "day")
-                )
-                .map((item) => ({
-                  id: item.member.id,
-                  name: fullName(item.member),
-                }))
-            : schedule.member &&
-                getTehranDate(schedule.createdAt)?.isSameOrBefore(date, "day")
-              ? [
-                  {
-                    id: schedule.member.id,
-                    name: fullName(schedule.member),
-                  },
-                ]
-              : [];
-
-        if (!members.length) continue;
-
         for (const date of expectedDates) {
           if (!sessionHasEnded(date, schedule.endTime, today)) continue;
+
+          const members =
+            classData.type === "GROUP"
+              ? classData.enrollments
+                  .filter(
+                    (item) =>
+                      item.member &&
+                      getTehranDate(item.createdAt)?.isSameOrBefore(date, "day")
+                  )
+                  .map((item) => ({
+                    id: item.member.id,
+                    name: fullName(item.member),
+                  }))
+              : schedule.member &&
+                  getTehranDate(schedule.createdAt)?.isSameOrBefore(date, "day")
+                ? [
+                    {
+                      id: schedule.member.id,
+                      name: fullName(schedule.member),
+                    },
+                  ]
+                : [];
+
+          if (!members.length) continue;
 
           const dateRange = getDayRange(date);
 
