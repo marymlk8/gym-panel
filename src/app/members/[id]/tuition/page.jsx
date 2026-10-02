@@ -52,12 +52,13 @@ export default async function TuitionPage({ params }) {
   }));
 
   const plainPeriods = periods.map((p) => ({
-    tuitionId: p.tuitionId,
-    isActive: p.isActive,
-    endDate: p.endDate ? p.endDate.toISOString() : null,
-    usedSessions: p.usedSessions,
-    totalSessions: p.totalSessions,
-  }));
+  id: p.id,
+  tuitionId: p.tuitionId,
+  isActive: p.isActive,
+  endDate: p.endDate ? p.endDate.toISOString() : null,
+  usedSessions: p.usedSessions,
+  totalSessions: p.totalSessions,
+}));
 
   return (
     <MemberShell memberId={memberId} activeTab="finance">

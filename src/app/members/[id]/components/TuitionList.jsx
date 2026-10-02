@@ -29,7 +29,23 @@ const PAYMENT_METHOD_LABELS = {
 function formatAmount(value) {
   return `${formatPersianNumber(value)} تومان`;
 }
+function getRemainingSessions(period) {
+  if (!period) return 0;
 
+  return Math.max(
+    0,
+    Number(period.totalSessions || 0) -
+      Number(period.usedSessions || 0)
+  );
+}
+function canExtendPeriod(period) {
+  if (!period?.id || !period.endDate) return false;
+
+  const remaining = getRemainingSessions(period);
+  const endDate = new Date(period.endDate);
+
+  return remaining > 0 && endDate < new Date();
+}
 function formatDate(dateValue) {
   if (!dateValue) return "—";
 
@@ -109,7 +125,7 @@ function StatCard({
   );
 }
 
-function PeriodStatus({ period }) {
+function PeriodStatus({ period, onExtend, extending }) {
   if (!period) {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-[11px] font-bold text-neutral-400">
@@ -139,6 +155,7 @@ function PeriodStatus({ period }) {
 
   const isActuallyActive =
     period.isActive && !shouldBeInactive;
+    const extendable = canExtendPeriod(period);
 
   if (isActuallyActive) {
     return (
@@ -148,7 +165,28 @@ function PeriodStatus({ period }) {
       </span>
     );
   }
+if (extendable) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-sm font-medium text-amber-600">
+        منقضی شده
+      </span>
 
+      <span className="text-xs text-gray-500">
+        {getRemainingSessions(period)} جلسه باقی‌مانده
+      </span>
+
+      <button
+        type="button"
+        onClick={() => onExtend?.(period)}
+        disabled={extending}
+        className="mt-1 inline-flex h-8 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 px-3 text-[11px] font-bold text-amber-700 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {extending ? "در حال تمدید..." : "تمدید مهلت"}
+      </button>
+    </div>
+  );
+}
   return (
     <span className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-[11px] font-bold text-neutral-500">
       <CalendarDays size={13} />
@@ -168,6 +206,7 @@ export default function TuitionList({
 
   const [classFilter, setClassFilter] = useState("all");
   const [showAll, setShowAll] = useState(false);
+  const [extendingPeriodId, setExtendingPeriodId] = useState(null);
 
   const validPeriods = useMemo(() => {
     if (!Array.isArray(tuitionPeriods)) return [];
@@ -218,6 +257,55 @@ export default function TuitionList({
         Number(period.tuitionId) === Number(tuitionId)
     );
   };
+  const extendPeriod = async (period) => {
+  const input = window.prompt(
+    "چند روز به مهلت این دوره اضافه شود؟ (مثلاً 3، 5 یا 7)"
+  );
+
+  if (input === null) return;
+
+  const days = Number(input);
+
+  if (!Number.isInteger(days) || days < 1 || days > 30) {
+    window.alert("تعداد روز باید یک عدد صحیح بین 1 تا 30 باشد.");
+    return;
+  }
+
+  try {
+    setExtendingPeriodId(period.id);
+
+    const response = await fetch(
+      `/api/tuition-periods/${period.id}/extend`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ days }),
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.error || "خطا در تمدید دوره."
+      );
+    }
+
+    window.alert(
+      data.message || `دوره ${days} روز تمدید شد.`
+    );
+
+    window.location.reload();
+  } catch (error) {
+    window.alert(
+      error.message || "خطا در تمدید دوره."
+    );
+  } finally {
+    setExtendingPeriodId(null);
+  }
+};
 
   if (validTuitions.length === 0) {
     return (
@@ -403,7 +491,11 @@ export default function TuitionList({
 
                     {/* وضعیت دوره */}
                     <td className="px-5 py-4">
-                      <PeriodStatus period={period} />
+                      <PeriodStatus
+  period={period}
+  onExtend={extendPeriod}
+  extending={extendingPeriodId === period?.id}
+/>
                     </td>
                   </tr>
                 );
@@ -494,7 +586,11 @@ export default function TuitionList({
                     </span>
 
                     <div className="mt-1">
-                      <PeriodStatus period={period} />
+                      <PeriodStatus
+  period={period}
+  onExtend={extendPeriod}
+  extending={extendingPeriodId === period?.id}
+/>
                     </div>
                   </div>
                 </div>
@@ -518,5 +614,3 @@ export default function TuitionList({
     </section>
   );
 }
-
-

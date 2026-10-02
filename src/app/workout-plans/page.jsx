@@ -11,7 +11,7 @@ import {
   Ban,
   UserPlus,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 import { VisibilityBadge } from "@/components/plans/PlanVisibility";
@@ -28,7 +28,7 @@ import {
   TableRow,
 } from "@/components/ui";
 
-export default function WorkoutPlansPage() {
+function WorkoutPlansContent() {
   const searchParams = useSearchParams();
 
   // اگر از صفحه‌ی شاگرد آمده باشیم، memberId در لینک اختصاص حفظ می‌شود
@@ -420,5 +420,13 @@ export default function WorkoutPlansPage() {
         )}
       </Card>
     </div>
+  );
+}
+
+export default function WorkoutPlansPage() {
+  return (
+    <Suspense fallback={null}>
+      <WorkoutPlansContent />
+    </Suspense>
   );
 }

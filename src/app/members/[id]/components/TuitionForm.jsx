@@ -1,591 +1,1155 @@
 
 "use client";
 
-import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowRight, UserPlus } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  CreditCard,
+  CheckCircle2,
+  AlertCircle,
+  BookOpen,
+  FileText,
+  Check,
+  Coins,
+} from "lucide-react";
 
-function getInitialMemberId() {
-  if (typeof window === "undefined") {
-    return "";
-  }
+import {
+  toPersianDigits,
+  formatPersianNumber,
+} from "@/lib/formatters";
 
-  const id = Number(
-    new URLSearchParams(window.location.search).get("memberId")
-  );
+export default function TuitionForm({
+  memberId,
+  enrollments = [],
+  onSaved,
+}) {
+  const router = useRouter();
 
-  return Number.isInteger(id) && id > 0 ? String(id) : "";
-}
+  const [selectedClassId, setSelectedClassId] =
+    useState("");
 
-function getInitialLocked() {
-  return Boolean(getInitialMemberId());
-}
+  const [paymentMethod, setPaymentMethod] =
+    useState("CASH");
 
-function normalizeTargetValue(value) {
-  return value ?? "";
-}
+  const [note, setNote] = useState("");
 
-export default function AssignNutritionPlanPage({ params }) {
-  const [id, setId] = useState(null);
-  const [data, setData] = useState(null);
+  const [tuitionPeriods, setTuitionPeriods] =
+    useState([]);
 
-  const [memberId, setMemberId] = useState(getInitialMemberId);
-  const [periodId, setPeriodId] = useState("");
+  const [periodsLoading, setPeriodsLoading] =
+    useState(true);
 
-  const [targetCalories, setTargetCalories] = useState("");
-  const [targetProtein, setTargetProtein] = useState("");
-  const [targetCarbs, setTargetCarbs] = useState("");
-  const [targetFat, setTargetFat] = useState("");
-
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const [locked, setLocked] = useState(getInitialLocked);
+  // تمدید مهلت دوره (بدون پرداخت)
+  const [extendDays, setExtendDays] = useState("7");
+  const [extending, setExtending] = useState(false);
+  const [extensions, setExtensions] = useState([]);
 
   /*
-   * دریافت اطلاعات برنامه و شاگردها
+   * =========================================================
+   * دریافت دوره‌های شهریه
+   * =========================================================
    */
+
   useEffect(() => {
     let cancelled = false;
 
-    async function loadData() {
+    async function fetchTuitionPeriods() {
+      if (!memberId) {
+        setTuitionPeriods([]);
+        setPeriodsLoading(false);
+        return;
+      }
+
+      setPeriodsLoading(true);
+
       try {
-        const resolvedParams = await Promise.resolve(params);
-        const routeId = resolvedParams?.id;
-
-        if (!routeId) {
-          throw new Error("شناسه برنامه غذایی معتبر نیست.");
-        }
-
-        if (cancelled) {
-          return;
-        }
-
-        setId(routeId);
-
         const res = await fetch(
-          `/api/nutrition-plans/${routeId}/assign`,
+          `/api/tuitions?memberId=${encodeURIComponent(
+            memberId
+          )}`,
           {
+            method: "GET",
             cache: "no-store",
           }
         );
 
-        const json = await res.json().catch(() => null);
+        let data = [];
+
+        try {
+          data = await res.json();
+        } catch {
+          data = [];
+        }
 
         if (!res.ok) {
           throw new Error(
-            json?.error ||
-              "دریافت اطلاعات اختصاص انجام نشد."
+            data?.error ||
+              "دریافت وضعیت دوره‌های شهریه انجام نشد."
           );
         }
 
-        if (cancelled) {
-          return;
-        }
+        if (cancelled) return;
 
-        setData(json);
+        const periods = Array.isArray(data)
+          ? data.flatMap(
+              (tuition) =>
+                Array.isArray(
+                  tuition?.tuitionPeriods
+                )
+                  ? tuition.tuitionPeriods
+                  : []
+            )
+          : [];
+
+        setTuitionPeriods(periods);
+        setError("");
       } catch (err) {
-        if (!cancelled) {
-          setError(
-            err?.message ||
-              "دریافت اطلاعات اختصاص انجام نشد."
-          );
-        }
+        if (cancelled) return;
+
+        console.error(
+          "Error fetching tuition periods:",
+          err
+        );
+
+        setTuitionPeriods([]);
+
+        setError(
+          err.message ||
+            "دریافت وضعیت دوره‌های شهریه انجام نشد."
+        );
       } finally {
         if (!cancelled) {
-          setLoading(false);
+          setPeriodsLoading(false);
         }
       }
     }
 
-    void loadData();
+    fetchTuitionPeriods();
 
     return () => {
       cancelled = true;
     };
-  }, [params]);
+  }, [memberId]);
 
   /*
-   * شاگرد انتخاب‌شده
+   * =========================================================
+   * کلاس انتخاب‌شده
+   * =========================================================
    */
-  const selectedMember = useMemo(() => {
-    if (!data?.members?.length || !memberId) {
-      return null;
+
+  const classId = useMemo(() => {
+    const availableClassIds =
+      enrollments
+        .map(
+          (enrollment) =>
+            enrollment?.classId ||
+            enrollment?.class?.id
+        )
+        .filter(Boolean)
+        .map(String);
+
+    if (
+      selectedClassId &&
+      availableClassIds.includes(
+        String(selectedClassId)
+      )
+    ) {
+      return String(selectedClassId);
     }
+
+    return availableClassIds[0] || "";
+  }, [
+    enrollments,
+    selectedClassId,
+  ]);
+
+  const selectedEnrollment =
+    enrollments.find((enrollment) => {
+      const currentClassId =
+        enrollment.classId ||
+        enrollment.class?.id;
+
+      return (
+        String(currentClassId) ===
+        String(classId)
+      );
+    });
+
+  const selectedClass =
+    selectedEnrollment?.class || null;
+
+  const classAmount =
+    selectedClass?.tuitionAmount;
+
+  const totalSessions =
+    selectedClass?.totalSessions;
+
+  /*
+   * =========================================================
+   * دوره فعال کلاس انتخاب‌شده
+   * =========================================================
+   */
+
+  const activePeriod = useMemo(() => {
+    if (!classId) return null;
+
+    const now = new Date();
 
     return (
-      data.members.find(
-        (member) =>
-          Number(member.id) === Number(memberId)
-      ) || null
+      tuitionPeriods.find((period) => {
+        if (
+          Number(period.classId) !==
+          Number(classId)
+        ) {
+          return false;
+        }
+
+        if (!period.isActive) {
+          return false;
+        }
+
+        const endDate = period.endDate
+          ? new Date(period.endDate)
+          : null;
+
+        const expired =
+          endDate && endDate <= now;
+
+        const sessionsFinished =
+          Number(
+            period.usedSessions || 0
+          ) >=
+          Number(
+            period.totalSessions || 0
+          );
+
+        return (
+          !expired &&
+          !sessionsFinished
+        );
+      }) || null
     );
-  }, [data, memberId]);
+  }, [
+    classId,
+    tuitionPeriods,
+  ]);
+
+  const remainingSessions =
+    activePeriod
+      ? Math.max(
+          Number(
+            activePeriod.totalSessions ||
+              0
+          ) -
+            Number(
+              activePeriod.usedSessions ||
+                0
+            ),
+          0
+        )
+      : 0;
 
   /*
-   * اگر memberId از URL آمده باشد و شاگرد در لیست پیدا شود،
-   * آن شاگرد قفل می‌شود.
+   * =========================================================
+   * دوره‌ی قابل تمدید مهلت
    *
-   * توجه:
-   * این effect فقط بعد از دریافت اطلاعات سرور اجرا می‌شود.
-   * setState داخل callback async انجام می‌شود تا با rule جدید
-   * set-state-in-effect تداخل نداشته باشد.
+   * آخرین دوره‌ی پرداخت‌شده‌ی این کلاس که هنوز جلسه‌ی باقی‌مانده
+   * دارد؛ چه مهلتش تمام شده باشد چه هنوز فعال باشد.
+   * (لیست دوره‌ها فقط از پرداخت‌های حذف‌نشده ساخته می‌شود.)
+   * =========================================================
    */
-  useEffect(() => {
-    if (!data?.members?.length || !memberId) {
-      return;
-    }
 
-    const preselected = data.members.find(
-      (member) =>
-        Number(member.id) === Number(memberId)
-    );
+  const extendablePeriod = useMemo(() => {
+    if (!classId) return null;
 
-    if (!preselected) {
-      return;
-    }
+    const latest = tuitionPeriods
+      .filter(
+        (period) =>
+          Number(period.classId) ===
+          Number(classId)
+      )
+      .sort(
+        (a, b) =>
+          new Date(b.startDate) -
+          new Date(a.startDate)
+      )[0];
 
-    const singlePeriod =
-      preselected.tuitionPeriods?.length === 1
-        ? preselected.tuitionPeriods[0]
-        : null;
+    if (!latest) return null;
 
-    queueMicrotask(() => {
-      setLocked(true);
+    const remaining =
+      Number(latest.totalSessions || 0) -
+      Number(latest.usedSessions || 0);
 
-      if (
-        singlePeriod &&
-        !periodId
-      ) {
-        setPeriodId(String(singlePeriod.id));
-      }
-    });
-  }, [data, memberId, periodId]);
+    return remaining > 0
+      ? { ...latest, remaining }
+      : null;
+  }, [classId, tuitionPeriods]);
+
+  const extendablePeriodExpired =
+    extendablePeriod?.endDate
+      ? new Date(extendablePeriod.endDate) <=
+        new Date()
+      : false;
 
   /*
-   * مقدارهای هدف تغذیه‌ای قالب.
-   *
-   * اگر کاربر قبلاً چیزی وارد کرده باشد، آن مقدار دست‌نخورده
-   * می‌ماند. فقط مقدار خالی از مقدار قالب پر می‌شود.
+   * سابقه‌ی تمدیدهای دوره‌ی قابل تمدید
    */
-  useEffect(() => {
-    if (!data?.template) {
+  async function loadExtensions(periodId) {
+    if (!periodId) {
+      setExtensions([]);
       return;
     }
-
-    const template = data.template;
-
-    queueMicrotask(() => {
-      setTargetCalories((current) =>
-        current === ""
-          ? normalizeTargetValue(
-              template.targetCalories
-            )
-          : current
-      );
-
-      setTargetProtein((current) =>
-        current === ""
-          ? normalizeTargetValue(
-              template.targetProtein
-            )
-          : current
-      );
-
-      setTargetCarbs((current) =>
-        current === ""
-          ? normalizeTargetValue(
-              template.targetCarbs
-            )
-          : current
-      );
-
-      setTargetFat((current) =>
-        current === ""
-          ? normalizeTargetValue(
-              template.targetFat
-            )
-          : current
-      );
-    });
-  }, [data]);
-
-  function selectMember(value) {
-    setMemberId(value);
-    setPeriodId("");
-    setMessage("");
-    setLocked(false);
-  }
-
-  /*
-   * وقتی فقط یک دوره فعال وجود دارد،
-   * آن دوره به‌صورت پیش‌فرض انتخاب می‌شود.
-   */
-  const availablePeriods =
-    selectedMember?.tuitionPeriods || [];
-
-  const effectivePeriodId = periodId
-    ? periodId
-    : availablePeriods.length === 1
-      ? String(availablePeriods[0].id)
-      : "";
-
-  const canSubmit = Boolean(
-    memberId && effectivePeriodId
-  );
-
-  async function assign(event) {
-    event.preventDefault();
-
-    if (saving) {
-      return;
-    }
-
-    setSaving(true);
-    setError("");
-    setMessage("");
 
     try {
-      if (!id) {
-        throw new Error(
-          "شناسه برنامه غذایی مشخص نیست."
-        );
-      }
-
-      if (!memberId) {
-        throw new Error("شاگرد را انتخاب کنید.");
-      }
-
-      if (!effectivePeriodId) {
-        throw new Error(
-          "دوره شهریه فعال را انتخاب کنید."
-        );
-      }
-
       const res = await fetch(
-        `/api/nutrition-plans/${id}/assign`,
+        `/api/tuition-periods/${periodId}/extend`,
+        { cache: "no-store" }
+      );
+
+      if (!res.ok) return;
+
+      const data = await res.json();
+
+      setExtensions(
+        Array.isArray(data?.extensions)
+          ? data.extensions
+          : []
+      );
+    } catch (loadError) {
+      console.error(
+        "Error loading extensions:",
+        loadError
+      );
+    }
+  }
+
+  const extendablePeriodId =
+    extendablePeriod?.id ?? null;
+
+  useEffect(() => {
+    if (!extendablePeriodId) return;
+
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const res = await fetch(
+          `/api/tuition-periods/${extendablePeriodId}/extend`,
+          { cache: "no-store" }
+        );
+
+        if (!res.ok || cancelled) return;
+
+        const data = await res.json();
+
+        if (!cancelled) {
+          setExtensions(
+            Array.isArray(data?.extensions)
+              ? data.extensions
+              : []
+          );
+        }
+      } catch (loadError) {
+        console.error(
+          "Error loading extensions:",
+          loadError
+        );
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [extendablePeriodId]);
+
+  const visibleExtensions = extendablePeriodId ? extensions : [];
+
+  async function refreshTuitionPeriods() {
+    try {
+      const res = await fetch(
+        `/api/tuitions?memberId=${encodeURIComponent(
+          memberId
+        )}`,
+        { cache: "no-store" }
+      );
+
+      if (!res.ok) return;
+
+      const data = await res.json();
+
+      const periods = Array.isArray(data)
+        ? data.flatMap((tuition) =>
+            Array.isArray(
+              tuition?.tuitionPeriods
+            )
+              ? tuition.tuitionPeriods
+              : []
+          )
+        : [];
+
+      setTuitionPeriods(periods);
+    } catch (refreshError) {
+      console.error(
+        "Error refreshing tuition periods:",
+        refreshError
+      );
+    }
+  }
+
+  const handleExtend = async () => {
+    if (!extendablePeriod || extending) return;
+
+    setMessage("");
+    setError("");
+    setExtending(true);
+
+    try {
+      const res = await fetch(
+        `/api/tuition-periods/${extendablePeriod.id}/extend`,
         {
           method: "POST",
           headers: {
-            "Content-Type": "application/json",
+            "Content-Type":
+              "application/json",
           },
           body: JSON.stringify({
-            memberId: Number(memberId),
-            tuitionPeriodId: Number(
-              effectivePeriodId
-            ),
-            targetCalories,
-            targetProtein,
-            targetCarbs,
-            targetFat,
+            days: Number(extendDays),
           }),
         }
       );
 
-      const json = await res.json().catch(() => null);
+      let data = {};
+
+      try {
+        data = await res.json();
+      } catch {
+        data = {};
+      }
 
       if (!res.ok) {
         throw new Error(
-          json?.error ||
-            "اختصاص برنامه انجام نشد."
+          data.error ||
+            "خطا در تمدید مهلت دوره"
         );
       }
 
       setMessage(
-        "برنامه با موفقیت به شاگرد اختصاص داده شد."
+        data.message ||
+          "مهلت دوره تمدید شد."
       );
+
+      await refreshTuitionPeriods();
+      await loadExtensions(
+        extendablePeriod.id
+      );
+      router.refresh();
     } catch (err) {
+      console.error(
+        "Error extending tuition period:",
+        err
+      );
+
       setError(
-        err?.message ||
-          "خطا در اختصاص برنامه غذایی."
+        err.message ||
+          "خطا در تمدید مهلت دوره"
       );
     } finally {
-      setSaving(false);
+      setExtending(false);
     }
-  }
+  };
 
-  if (loading) {
+  /*
+   * =========================================================
+   * تغییر کلاس
+   * =========================================================
+   */
+
+  const handleClassChange = (value) => {
+    setSelectedClassId(value);
+    setMessage("");
+    setError("");
+  };
+
+  /*
+   * =========================================================
+   * ثبت شهریه
+   * =========================================================
+   */
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    if (loading) return;
+
+    setMessage("");
+    setError("");
+
+    const numericMemberId =
+      Number(memberId);
+
+    const numericClassId =
+      Number(classId);
+
+    if (
+      !Number.isInteger(
+        numericMemberId
+      ) ||
+      numericMemberId <= 0
+    ) {
+      setError(
+        "شناسه شاگرد نامعتبر است. لطفاً صفحه را بازخوانی کنید."
+      );
+      return;
+    }
+
+    if (
+      !Number.isInteger(
+        numericClassId
+      ) ||
+      numericClassId <= 0
+    ) {
+      setError(
+        "لطفاً کلاس مربوط به این پرداخت را انتخاب کنید."
+      );
+      return;
+    }
+
+    if (!selectedClass) {
+      setError(
+        "اطلاعات کلاس انتخاب‌شده پیدا نشد."
+      );
+      return;
+    }
+
+    if (activePeriod) {
+      setError(
+        "برای این شاگرد در این کلاس هنوز یک دوره شهریه فعال وجود دارد."
+      );
+      return;
+    }
+
+    if (
+      classAmount === null ||
+      classAmount === undefined ||
+      Number(classAmount) <= 0
+    ) {
+      setError(
+        "مبلغ شهریه برای این کلاس تعریف نشده است."
+      );
+      return;
+    }
+
+    if (
+      !Number.isInteger(
+        Number(totalSessions)
+      ) ||
+      Number(totalSessions) <= 0
+    ) {
+      setError(
+        "تعداد جلسات برای این کلاس تعریف نشده است."
+      );
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const res = await fetch(
+        "/api/tuitions",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type":
+              "application/json",
+          },
+          body: JSON.stringify({
+            memberId:
+              numericMemberId,
+
+            classId:
+              numericClassId,
+
+            paymentMethod,
+
+            note:
+              note.trim() || null,
+          }),
+        }
+      );
+
+      let data = {};
+
+      try {
+        data = await res.json();
+      } catch {
+        data = {};
+      }
+
+      if (!res.ok) {
+        throw new Error(
+          data.error ||
+            data.message ||
+            "خطا در ثبت شهریه"
+        );
+      }
+
+      setMessage(
+        "شهریه با موفقیت ثبت شد و دوره جدید ایجاد گردید."
+      );
+
+      setError("");
+      setPaymentMethod("CASH");
+      setNote("");
+
+      /*
+       * وضعیت دوره را دوباره از API می‌گیریم
+       * تا فرم بلافاصله قفل شود.
+       */
+      try {
+        const periodRes =
+          await fetch(
+            `/api/tuitions?memberId=${encodeURIComponent(
+              numericMemberId
+            )}`,
+            {
+              cache: "no-store",
+            }
+          );
+
+        if (periodRes.ok) {
+          const periodData =
+            await periodRes.json();
+
+          const periods =
+            Array.isArray(
+              periodData
+            )
+              ? periodData.flatMap(
+                  (tuition) =>
+                    Array.isArray(
+                      tuition?.tuitionPeriods
+                    )
+                      ? tuition.tuitionPeriods
+                      : []
+                )
+              : [];
+
+          setTuitionPeriods(
+            periods
+          );
+        }
+      } catch (refreshError) {
+        console.error(
+          "Error refreshing tuition periods:",
+          refreshError
+        );
+      }
+
+      if (
+        typeof onSaved ===
+        "function"
+      ) {
+        onSaved(data);
+      }
+
+      router.refresh();
+    } catch (err) {
+      console.error(
+        "Error submitting tuition:",
+        err
+      );
+
+      setMessage("");
+
+      setError(
+        err.message ||
+          "خطای شبکه در ثبت شهریه. لطفاً دوباره تلاش کنید."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  /*
+   * =========================================================
+   * عدم وجود کلاس
+   * =========================================================
+   */
+
+  if (
+    !enrollments ||
+    enrollments.length === 0
+  ) {
     return (
       <div
+        className="flex items-start gap-3 rounded-2xl border border-warning-200/80 bg-warning-50/60 p-4 text-xs font-medium text-warning-800"
         dir="rtl"
-        className="p-10 text-center text-sm font-bold"
       >
-        در حال دریافت...
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-warning-100 text-warning-600">
+          <AlertCircle size={16} />
+        </span>
+
+        <div className="leading-relaxed">
+          <p className="font-bold text-warning-900">
+            شاگرد در هیچ کلاسی ثبت‌نام نشده است.
+          </p>
+
+          <p className="mt-0.5 text-warning-700/90">
+            برای ثبت شهریه، ابتدا شاگرد را در یک کلاس فعال ثبت‌نام نمایید.
+          </p>
+        </div>
       </div>
     );
   }
 
+  /*
+   * =========================================================
+   * فرم
+   * =========================================================
+   */
+
   return (
-    <main
+    <form
+      onSubmit={handleSubmit}
+      className="mb-4 rounded-3xl border border-neutral-100 bg-white p-5 text-right shadow-sm"
       dir="rtl"
-      className="min-h-screen bg-neutral-50 p-4 md:p-8"
     >
-      <div className="mx-auto max-w-4xl space-y-6">
-        {/* بازگشت */}
-        <Link
-          href={`/nutrition-plans/${id}`}
-          className="inline-flex items-center gap-2 text-xs font-bold text-neutral-500"
-        >
-          <ArrowRight size={16} />
-          بازگشت
-        </Link>
+      <div className="mb-5 flex items-center justify-between border-b border-neutral-100 pb-3.5">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-primary-50 text-primary-600">
+            <CreditCard size={18} />
+          </span>
 
-        {/* هدر */}
-        <section className="rounded-2xl bg-neutral-900 p-6 text-white">
-          <div className="text-xs text-white/50">
-            اختصاص برنامه غذایی
+          <div>
+            <h3 className="text-sm font-bold text-neutral-800">
+              ثبت پرداخت شهریه
+            </h3>
+
+            <p className="text-[11px] text-neutral-400">
+              ثبت فیش و ایجاد دوره مالی جدید
+            </p>
           </div>
+        </div>
+      </div>
 
-          <h1 className="mt-2 text-2xl font-extrabold">
-            {data?.template?.title}
-          </h1>
+      {message && (
+        <div className="mb-4 flex items-center gap-2 rounded-2xl border border-success-100 bg-success-50/80 p-3 text-xs font-semibold text-success-700">
+          <CheckCircle2
+            size={16}
+            className="shrink-0"
+          />
 
-          <p className="mt-2 text-sm text-white/60">
-            نسخه مستقل برای شاگرد ساخته می‌شود و
-            تغییرات بعدی قالب اصلی روی آن اعمال
-            نمی‌شود.
-          </p>
-        </section>
+          <span>{message}</span>
+        </div>
+      )}
 
-        {/* خطا */}
-        {error && (
-          <div className="rounded-2xl bg-red-50 p-4 text-sm font-bold text-red-700">
-            {error}
-          </div>
-        )}
+      {error && (
+        <div className="mb-4 flex items-start gap-2 rounded-2xl border border-danger-100 bg-danger-50/80 p-3 text-xs font-semibold text-danger-700">
+          <AlertCircle
+            size={16}
+            className="mt-0.5 shrink-0"
+          />
 
-        {/* پیام موفقیت */}
-        {message && (
-          <div className="rounded-2xl bg-emerald-50 p-4 text-sm font-bold text-emerald-700">
-            {message}
-          </div>
-        )}
+          <span>{error}</span>
+        </div>
+      )}
 
-        {/* فرم */}
-        <form
-          onSubmit={assign}
-          className="space-y-5 rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm"
-        >
-          {/* شاگرد */}
-          <label className="block space-y-2">
-            <span className="text-xs font-extrabold">
-              شاگرد
-            </span>
+      <div className="mb-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+        <div>
+          <label
+            htmlFor="tuition-class"
+            className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-neutral-600"
+          >
+            <BookOpen
+              size={14}
+              className="text-neutral-400"
+            />
 
-            {locked && selectedMember ? (
-              <div className="flex h-12 items-center justify-between rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-sm font-bold">
-                <span>
-                  {selectedMember.firstname}{" "}
-                  {selectedMember.lastname}
-
-                  {selectedMember.nationalCode
-                    ? ` — ${selectedMember.nationalCode}`
-                    : ""}
-                </span>
-
-                <Link
-                  href={`/nutrition-plans/${id}/assign`}
-                  className="text-xs font-bold text-primary-600"
-                >
-                  تغییر شاگرد
-                </Link>
-              </div>
-            ) : (
-              <select
-                className="h-12 w-full rounded-xl border border-neutral-200 px-3 text-sm outline-none"
-                value={memberId}
-                onChange={(e) =>
-                  selectMember(e.target.value)
-                }
-              >
-                <option value="">
-                  انتخاب شاگرد
-                </option>
-
-                {data?.members?.map((member) => (
-                  <option
-                    key={member.id}
-                    value={member.id}
-                  >
-                    {member.firstname}{" "}
-                    {member.lastname}
-
-                    {member.nationalCode
-                      ? ` — ${member.nationalCode}`
-                      : ""}
-                  </option>
-                ))}
-              </select>
-            )}
+            انتخاب کلاس
           </label>
 
-          {/* دوره شهریه */}
-          <label className="block space-y-2">
-            <span className="text-xs font-extrabold">
-              دوره شهریه فعال
-            </span>
+          <select
+            id="tuition-class"
+            value={classId}
+            onChange={(e) =>
+              handleClassChange(
+                e.target.value
+              )
+            }
+            disabled={loading}
+            required
+            className="w-full rounded-2xl border border-neutral-200 bg-neutral-50/50 px-3 py-2.5 text-xs font-medium text-neutral-800 outline-none transition focus:border-primary-500 focus:bg-white focus:ring-2 focus:ring-primary-500/10 disabled:opacity-50"
+          >
+            <option value="">
+              -- انتخاب کلاس شاگرد --
+            </option>
 
-            <select
-              className="h-12 w-full rounded-xl border border-neutral-200 px-3 text-sm outline-none"
-              value={effectivePeriodId}
-              onChange={(e) =>
-                setPeriodId(e.target.value)
-              }
-              disabled={!selectedMember}
-            >
-              <option value="">
-                انتخاب دوره
-              </option>
+            {enrollments.map(
+              (enrollment) => {
+                const currentClassId =
+                  enrollment.classId ||
+                  enrollment.class?.id;
 
-              {selectedMember?.tuitionPeriods?.map(
-                (period) => (
+                if (!currentClassId) {
+                  return null;
+                }
+
+                const classTitle =
+                  enrollment.class
+                    ?.title ||
+                  enrollment.title ||
+                  `کلاس #${currentClassId}`;
+
+                return (
                   <option
-                    key={period.id}
-                    value={period.id}
+                    key={
+                      enrollment.id ||
+                      currentClassId
+                    }
+                    value={String(
+                      currentClassId
+                    )}
                   >
-                    {period.class?.title ||
-                      "بدون کلاس"}{" "}
-                    — تا{" "}
+                    {classTitle}
+                  </option>
+                );
+              }
+            )}
+          </select>
+        </div>
+
+        <div>
+          <div className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-neutral-600">
+            <BookOpen
+              size={14}
+              className="text-neutral-400"
+            />
+
+            مشخصات دوره
+          </div>
+
+          {selectedClass ? (
+            <div className="grid grid-cols-2 gap-2">
+              <div className="rounded-2xl border border-neutral-200 bg-neutral-50 px-3 py-2.5">
+                <p className="text-[10px] font-medium text-neutral-400">
+                  مبلغ شهریه
+                </p>
+
+                <p className="mt-0.5 text-xs font-bold text-neutral-800">
+                  {classAmount != null
+                    ? `${formatPersianNumber(
+                        classAmount
+                      )} تومان`
+                    : "تعریف نشده"}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-neutral-200 bg-neutral-50 px-3 py-2.5">
+                <p className="text-[10px] font-medium text-neutral-400">
+                  تعداد جلسات
+                </p>
+
+                <p className="mt-0.5 text-xs font-bold text-neutral-800">
+                  {Number.isInteger(
+                    Number(
+                      totalSessions
+                    )
+                  )
+                    ? `${formatPersianNumber(
+                        totalSessions
+                      )} جلسه`
+                    : "تعریف نشده"}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-xs text-neutral-400">
+              ابتدا کلاس را انتخاب کنید.
+            </div>
+          )}
+        </div>
+      </div>
+
+      {selectedClass && (
+        <div className="mb-4">
+          {periodsLoading ? (
+            <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-3 text-xs text-neutral-500">
+              در حال بررسی وضعیت دوره شهریه...
+            </div>
+          ) : activePeriod ? (
+            <div className="rounded-2xl border border-warning-200 bg-warning-50 p-4 text-xs text-warning-800">
+              <div className="flex items-start gap-3">
+                <AlertCircle
+                  size={18}
+                  className="mt-0.5 shrink-0 text-warning-600"
+                />
+
+                <div>
+                  <p className="font-bold text-warning-900">
+                    این شاگرد برای این کلاس دوره شهریه فعال دارد.
+                  </p>
+
+                  <p className="mt-1 leading-6">
+                    {formatPersianNumber(
+                      remainingSessions
+                    )}{" "}
+                    جلسه از دوره فعلی باقی مانده است.
+                  </p>
+
+                  {activePeriod.endDate && (
+                    <p className="mt-1 text-warning-700">
+                      پایان دوره:{" "}
+                      {new Date(
+                        activePeriod.endDate
+                      ).toLocaleDateString(
+                        "fa-IR"
+                      )}
+                    </p>
+                  )}
+
+                  <p className="mt-2 font-bold">
+                    تا پایان این دوره امکان ثبت شهریه جدید وجود ندارد.
+                  </p>
+
+                  <p className="mt-1 text-warning-700">
+                    اگر فقط مهلت بیشتری لازم است، از «تمدید مهلت دوره» در پایین استفاده کنید.
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-success-200 bg-success-50 p-3 text-xs font-semibold text-success-700">
+              برای این کلاس دوره شهریه فعالی وجود ندارد و ثبت شهریه جدید امکان‌پذیر است.
+            </div>
+          )}
+
+          {!periodsLoading &&
+            extendablePeriod && (
+              <div className="mt-3 rounded-2xl border border-neutral-200 bg-neutral-50 p-4 text-xs text-neutral-700">
+                <p className="font-bold text-neutral-800">
+                  تمدید مهلت دوره (بدون پرداخت)
+                </p>
+
+                <p className="mt-1 leading-6">
+                  {extendablePeriodExpired
+                    ? "مهلت دوره‌ی قبلی تمام شده ولی "
+                    : "دوره‌ی فعلی "}
+                  {formatPersianNumber(
+                    extendablePeriod.remaining
+                  )}{" "}
+                  جلسه باقی‌مانده دارد.
+                  {extendablePeriodExpired
+                    ? " اگر باشگاه به شاگرد مهلت می‌دهد، همین‌جا تمدید کنید؛ دوره‌ی جدید ساخته نمی‌شود. با ثبت شهریه‌ی جدید، این جلسات از بین می‌روند."
+                    : " در صورت نیاز می‌توانید تاریخ پایان همین دوره را جلو ببرید."}
+                </p>
+
+                {extendablePeriod.endDate && (
+                  <p className="mt-1 text-neutral-500">
+                    پایان دوره:{" "}
                     {new Date(
-                      period.endDate
+                      extendablePeriod.endDate
                     ).toLocaleDateString(
                       "fa-IR"
                     )}
-                  </option>
-                )
-              )}
-            </select>
-          </label>
+                  </p>
+                )}
 
-          {/* اهداف تغذیه‌ای */}
-          <div className="space-y-3 rounded-2xl border border-neutral-200 bg-neutral-50 p-4">
-            <div>
-              <div className="text-xs font-extrabold">
-                هدف تغذیه‌ای برنامه
-              </div>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <select
+                    value={extendDays}
+                    onChange={(e) =>
+                      setExtendDays(
+                        e.target.value
+                      )
+                    }
+                    disabled={
+                      extending || loading
+                    }
+                    className="rounded-2xl border border-neutral-200 bg-white px-3 py-2 text-xs font-medium text-neutral-800 outline-none focus:border-primary-500 disabled:opacity-50"
+                  >
+                    <option value="3">
+                      ۳ روز
+                    </option>
+                    <option value="7">
+                      ۷ روز
+                    </option>
+                    <option value="10">
+                      ۱۰ روز
+                    </option>
+                    <option value="14">
+                      ۱۴ روز
+                    </option>
+                    <option value="30">
+                      ۳۰ روز
+                    </option>
+                  </select>
 
-              <p className="mt-1 text-[11px] leading-5 text-neutral-500">
-                در لحظه اختصاص روی نسخه مستقل
-                شاگرد ذخیره می‌شود و بعداً قابل
-                ویرایش است. اگر قالب هدف داشته
-                باشد، به‌صورت پیش‌فرض از قالب پر
-                می‌شود.
-              </p>
-            </div>
+                  <button
+                    type="button"
+                    onClick={handleExtend}
+                    disabled={
+                      extending || loading
+                    }
+                    className="inline-flex h-9 items-center justify-center gap-2 rounded-2xl border border-primary-600 bg-primary-600 px-4 text-xs font-bold text-white transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400"
+                  >
+                    {extending
+                      ? "در حال تمدید..."
+                      : "تمدید مهلت دوره"}
+                  </button>
+                </div>
 
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              {/* کالری */}
-              <label className="space-y-1">
-                <span className="text-[11px] font-bold text-neutral-500">
-                  کالری
-                </span>
+                {extensions.length > 0 && (
+                  <div className="mt-3 border-t border-neutral-200 pt-3">
+                    <p className="mb-1 font-bold text-neutral-700">
+                      سابقه‌ی تمدیدها (
+                      {formatPersianNumber(
+                        extensions.length
+                      )}
+                      )
+                    </p>
 
-                <input
-                  type="number"
-                  min="800"
-                  max="6000"
-                  value={targetCalories}
-                  onChange={(e) =>
-                    setTargetCalories(
-                      e.target.value
-                    )
-                  }
-                  className="h-10 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm font-bold"
-                  placeholder="اختیاری"
-                />
-              </label>
-
-              {/* پروتئین */}
-              <label className="space-y-1">
-                <span className="text-[11px] font-bold text-neutral-500">
-                  پروتئین (g)
-                </span>
-
-                <input
-                  type="number"
-                  min="0"
-                  max="500"
-                  value={targetProtein}
-                  onChange={(e) =>
-                    setTargetProtein(
-                      e.target.value
-                    )
-                  }
-                  className="h-10 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm font-bold"
-                  placeholder="اختیاری"
-                />
-              </label>
-
-              {/* کربوهیدرات */}
-              <label className="space-y-1">
-                <span className="text-[11px] font-bold text-neutral-500">
-                  کربوهیدرات (g)
-                </span>
-
-                <input
-                  type="number"
-                  min="0"
-                  max="1000"
-                  value={targetCarbs}
-                  onChange={(e) =>
-                    setTargetCarbs(
-                      e.target.value
-                    )
-                  }
-                  className="h-10 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm font-bold"
-                  placeholder="اختیاری"
-                />
-              </label>
-
-              {/* چربی */}
-              <label className="space-y-1">
-                <span className="text-[11px] font-bold text-neutral-500">
-                  چربی (g)
-                </span>
-
-                <input
-                  type="number"
-                  min="0"
-                  max="400"
-                  value={targetFat}
-                  onChange={(e) =>
-                    setTargetFat(
-                      e.target.value
-                    )
-                  }
-                  className="h-10 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm font-bold"
-                  placeholder="اختیاری"
-                />
-              </label>
-            </div>
-          </div>
-
-          {/* نبودن دوره */}
-          {selectedMember &&
-            !selectedMember.tuitionPeriods
-              ?.length && (
-              <div className="rounded-xl bg-amber-50 p-4 text-xs font-bold text-amber-700">
-                این شاگرد دوره شهریه فعال ندارد.
+                    <ul className="space-y-1 text-neutral-600">
+                      {visibleExtensions.map(
+                        (item) => (
+                          <li key={item.id}>
+                            {new Date(
+                              item.createdAt
+                            ).toLocaleDateString(
+                              "fa-IR"
+                            )}
+                            {" — "}
+                            {formatPersianNumber(
+                              item.days
+                            )}{" "}
+                            روز، تا{" "}
+                            {new Date(
+                              item.newEndDate
+                            ).toLocaleDateString(
+                              "fa-IR"
+                            )}
+                            {item.createdBy
+                              ?.username
+                              ? ` (${item.createdBy.username})`
+                              : ""}
+                          </li>
+                        )
+                      )}
+                    </ul>
+                  </div>
+                )}
               </div>
             )}
+        </div>
+      )}
 
-          {/* ثبت */}
-          <button
-            type="submit"
-            disabled={
-              saving || !canSubmit
-            }
-            className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary-600 px-5 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <UserPlus size={16} />
+      <div className="mb-4">
+        <label
+          htmlFor="payment-method"
+          className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-neutral-600"
+        >
+          <Coins
+            size={14}
+            className="text-neutral-400"
+          />
 
-            {saving
-              ? "در حال اختصاص..."
-              : "اختصاص برنامه"}
-          </button>
-        </form>
+          روش پرداخت
+        </label>
+
+        <select
+          id="payment-method"
+          value={paymentMethod}
+          onChange={(e) => {
+            setPaymentMethod(
+              e.target.value
+            );
+            setMessage("");
+            setError("");
+          }}
+          disabled={
+            loading ||
+            !!activePeriod
+          }
+          className="w-full rounded-2xl border border-neutral-200 bg-neutral-50/50 px-3 py-2.5 text-xs font-medium text-neutral-800 outline-none transition focus:border-primary-500 focus:bg-white focus:ring-2 focus:ring-primary-500/10 disabled:opacity-50"
+        >
+          <option value="CASH">
+            نقدی
+          </option>
+
+          <option value="POS">
+            کارتخوان (POS)
+          </option>
+
+          <option value="ONLINE">
+            درگاه آنلاین / کارت به کارت
+          </option>
+        </select>
       </div>
-    </main>
+
+      <div className="mb-5">
+        <label
+          htmlFor="tuition-note"
+          className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-neutral-600"
+        >
+          <FileText
+            size={14}
+            className="text-neutral-400"
+          />
+
+          یادداشت (اختیاری)
+        </label>
+
+        <textarea
+          id="tuition-note"
+          rows={2}
+          value={note}
+          onChange={(e) => {
+            setNote(e.target.value);
+            setMessage("");
+            setError("");
+          }}
+          placeholder="شماره پیگیری فیش، شماره ارجاع یا توضیحات..."
+          disabled={
+            loading ||
+            !!activePeriod
+          }
+          className="w-full resize-none rounded-2xl border border-neutral-200 bg-neutral-50/50 p-3 text-xs font-medium text-neutral-800 outline-none transition focus:border-primary-500 focus:bg-white focus:ring-2 focus:ring-primary-500/10 disabled:opacity-50"
+        />
+      </div>
+
+      <button
+        type="submit"
+        disabled={
+          loading ||
+          !classId ||
+          periodsLoading ||
+          !!activePeriod
+        }
+        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-primary-600 bg-primary-600 px-5 text-xs font-bold text-white shadow-sm transition-all duration-150 hover:bg-primary-700 hover:shadow-md active:scale-[0.99] disabled:cursor-not-allowed disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400 disabled:shadow-none"
+      >
+        {loading ? (
+          <span>
+            در حال ثبت اطلاعات...
+          </span>
+        ) : activePeriod ? (
+          <>
+            <AlertCircle size={16} />
+            <span>
+              دوره فعلی هنوز فعال است
+            </span>
+          </>
+        ) : (
+          <>
+            <Check size={16} />
+            <span>
+              ثبت نهایی شهریه
+            </span>
+          </>
+        )}
+      </button>
+    </form>
   );
 }
