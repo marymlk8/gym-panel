@@ -104,3 +104,13 @@ export function formatPersianTime(value) {
   return toPersianDigits(date.format("HH:mm"));
 }
 export function toEnglishDigits(value) { if (value === null || value === undefined) return ""; return String(value) .replace(/[۰-۹]/g, (digit) => "۰۱۲۳۴۵۶۷۸۹".indexOf(digit)) .replace(/[٠-٩]/g, (digit) => "٠١٢٣٤٥٦٧٨٩".indexOf(digit)); }
+/**
+ * فرمت‌بندی اعداد به صورت واحد پولی تومان با ارقام فارسی و جداکننده هزارگان
+ * @param {number|string} value
+ * @returns {string}
+ */
+export function formatToman(value) {
+  if (value === null || value === undefined || value === "") return "۰ تومان";
+  const formatted = formatPersianNumber(value);
+  return `${formatted} تومان`;
+}

@@ -35,8 +35,8 @@ export default function DeviceRegistrationPage() {
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-8" dir="rtl">
-      <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm">
-        <h1 className="text-2xl font-black text-[var(--foreground)]">ثبت دستگاه پذیرش</h1>
+      <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm">
+        <h1 className="text-2xl font-extrabold text-[var(--foreground)]">ثبت دستگاه پذیرش</h1>
         <p className="mt-3 leading-7 text-[var(--text-muted)]">
           با ثبت این دستگاه، حساب پذیرش فقط از همین مرورگر می‌تواند وارد سیستم شود.
         </p>

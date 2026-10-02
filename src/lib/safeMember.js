@@ -34,6 +34,7 @@ export function makeSafeMember(member) {
     medications: member.medications || "",
     physicalLimitations: member.physicalLimitations || "",
     correctiveExerciseNotes: member.correctiveExerciseNotes || "",
+    gender: member.gender || null,
     fitnessGoal: member.fitnessGoal || null,
     fitnessGoalOther: member.fitnessGoalOther || "",
 
@@ -54,9 +55,24 @@ export function makeSafeMember(member) {
         id: t.id,
         classId: t.classId,
         amount: Number(t.amount || 0),
+        discountAmount: Number(t.discountAmount || 0),
         paidAt: t.paidAt ? new Date(t.paidAt).toISOString() : null,
         paymentMethod: t.paymentMethod || "-",
         note: t.note || "",
+        discountCode: t.discountCode
+          ? {
+              id: t.discountCode.id,
+              code: t.discountCode.code,
+              bearer: t.discountCode.bearer || "CLUB",
+              coach: t.discountCode.coach
+                ? {
+                    id: t.discountCode.coach.id,
+                    firstname: t.discountCode.coach.firstname,
+                    lastname: t.discountCode.coach.lastname,
+                  }
+                : null,
+            }
+          : null,
         // ✨ اضافه شدن رابطه کلاس جهت نمایش نام کلاس در سوابق پرداختی
         class: t.class
           ? {

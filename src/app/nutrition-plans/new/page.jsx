@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { NUTRITION_DURATIONS, mealLabel } from "@/lib/nutrition/nutritionPlan";
+import { VisibilityPicker } from "@/components/plans/PlanVisibility";
 
 const inputClass =
   "h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm font-medium outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100";
@@ -20,74 +21,12 @@ const inputClass =
 const buttonClass =
   "inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-black transition disabled:cursor-not-allowed disabled:opacity-50";
 
-/* هماهنگ با /api/nutrition-foods و /api/nutrition-plans/meals/[mealId]/items */
-const CATEGORIES = [
-  "MEAT", "EGGS", "SEAFOOD", "DAIRY", "GRAINS", "LEGUMES", "NUTS_SEEDS",
-  "VEGETABLE", "FRUIT", "DRIED_FRUIT", "FAT_OIL", "BEVERAGE", "CONDIMENT",
-  "SWEET", "DISH", "SUPPLEMENT", "OTHER",
-];
-
-const CATEGORY_LABELS = {
-  MEAT: "گوشت و مرغ", EGGS: "تخم‌مرغ", SEAFOOD: "ماهی و غذاهای دریایی",
-  DAIRY: "لبنیات", GRAINS: "غلات و نان", LEGUMES: "حبوبات",
-  NUTS_SEEDS: "مغزها و دانه‌ها", VEGETABLE: "سبزیجات", FRUIT: "میوه‌ها",
-  DRIED_FRUIT: "میوه خشک", FAT_OIL: "روغن و چربی", BEVERAGE: "نوشیدنی",
-  CONDIMENT: "چاشنی‌ها", SWEET: "شیرینی و مواد شیرین", DISH: "غذاهای آماده",
-  SUPPLEMENT: "مکمل", OTHER: "سایر",
-};
-
-const BASE_UNITS = ["GRAM", "ML"];
-const BASE_UNIT_LABELS = { GRAM: "گرم", ML: "میلی‌لیتر" };
-
-const SERVING_UNITS = ["GRAM", "ML", "PIECE", "TABLESPOON", "TEASPOON", "GLASS", "CUP"];
-const SERVING_UNIT_LABELS = {
-  GRAM: "گرم", ML: "میلی‌لیتر", PIECE: "عدد / قطعه", TABLESPOON: "قاشق غذاخوری",
-  TEASPOON: "قاشق چای‌خوری", GLASS: "لیوان", CUP: "پیمانه / فنجان",
-};
-
-function getFoodDefaultUnit(food) {
-  return food?.servingUnit || food?.baseUnit || "GRAM";
-}
-
-/* واحدهای مجاز برای یک ماده‌ی غذایی خاص: فقط واحد پایه و واحد سرو همان غذا */
-function validUnitsForFood(food) {
-  if (!food) return [];
-  const units = [food.baseUnit];
-  if (food.servingUnit && food.servingUnit !== food.baseUnit) units.push(food.servingUnit);
-  return units;
-}
-
-/* تبدیل ارقام فارسی/عربی به لاتین برای مقدارِ عددی */
-function normalizeDigits(value) {
-  return String(value ?? "")
-    .replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
-    .replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
-    .replace(/٫/g, ".")
-    .trim();
-}
-
 function emptyForm() {
   return {
     mealId: "",
     foodId: "",
     quantity: "",
-    unit: "",
     note: "",
-  };
-}
-
-function emptyCustomFood() {
-  return {
-    name: "",
-    category: "OTHER",
-    baseUnit: "GRAM",
-    servingUnit: "GRAM",
-    servingBaseAmount: "1",
-    calories: "",
-    protein: "",
-    carbs: "",
-    fat: "",
-    fiber: "",
   };
 }
 
@@ -98,7 +37,7 @@ export default function NewNutritionPlanPage() {
   const [description, setDescription] = useState("");
   const [coachId, setCoachId] = useState("");
   const [duration, setDuration] = useState("WEEKLY");
-  const [targets, setTargets] = useState({ calories: "", protein: "", carbs: "", fat: "", fiber: "" });
+  const [visibility, setVisibility] = useState("PRIVATE");
 
   const [coaches, setCoaches] = useState([]);
   const [foods, setFoods] = useState([]);
@@ -123,12 +62,8 @@ export default function NewNutritionPlanPage() {
   const [openDays, setOpenDays] = useState({});
   const [openMeals, setOpenMeals] = useState({});
   const [showAddCustomFood, setShowAddCustomFood] = useState(false);
-  const [customFood, setCustomFood] = useState(emptyCustomFood());
+  const [customFoodName, setCustomFoodName] = useState("");
   const [creatingFood, setCreatingFood] = useState(false);
-
-  function setCustomFoodField(field, value) {
-    setCustomFood((prev) => ({ ...prev, [field]: value }));
-  }
 
 
 
@@ -158,8 +93,18 @@ export default function NewNutritionPlanPage() {
     async function loadCoaches() {
       try {
         setLoadingCoaches(true);
-        const res = await fetch("/api/coaches", { cache: "no-store" });
-        const data = await res.json();
+        let res = await fetch("/api/coaches", { cache: "no-store" });
+        let data = await res.json();
+
+        // مربی به /api/coaches دسترسی ندارد؛ فقط پرونده‌ی خودش را از /api/coach بگیر.
+        if (!res.ok) {
+          const ownRes = await fetch("/api/coach", { cache: "no-store" });
+          if (ownRes.ok) {
+            const own = await ownRes.json();
+            res = ownRes;
+            data = { coaches: own.coach ? [own.coach] : [] };
+          }
+        }
 
         if (!res.ok) {
           throw new Error(data?.error || "دریافت فهرست مربی‌ها انجام نشد.");
@@ -253,7 +198,7 @@ export default function NewNutritionPlanPage() {
   }
   async function handleCreateCustomFood(e) {
   e?.preventDefault();
-  const trimmed = customFood.name.trim();
+  const trimmed = customFoodName.trim();
   if (!trimmed) {
     alert("لطفاً نام ماده غذایی را وارد کنید.");
     return;
@@ -264,18 +209,7 @@ export default function NewNutritionPlanPage() {
     const res = await fetch("/api/nutrition-foods", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: trimmed,
-        category: customFood.category,
-        baseUnit: customFood.baseUnit,
-        servingUnit: customFood.servingUnit,
-        servingBaseAmount: Number(normalizeDigits(customFood.servingBaseAmount)) || 1,
-        calories: customFood.calories === "" ? null : Number(normalizeDigits(customFood.calories)),
-        protein: customFood.protein === "" ? null : Number(normalizeDigits(customFood.protein)),
-        carbs: customFood.carbs === "" ? null : Number(normalizeDigits(customFood.carbs)),
-        fat: customFood.fat === "" ? null : Number(normalizeDigits(customFood.fat)),
-        fiber: customFood.fiber === "" ? null : Number(normalizeDigits(customFood.fiber)),
-      }),
+      body: JSON.stringify({ name: trimmed }),
     });
 
     const data = await res.json();
@@ -291,12 +225,11 @@ export default function NewNutritionPlanPage() {
       return exists ? prev : [...prev, data].sort((a, b) => a.name.localeCompare(b.name, 'fa'));
     });
     setField("foodId", String(data.id));
-    setField("unit", getFoodDefaultUnit(data));
 
     if (data.message) {
       setMessage(data.message);
     }
-    setCustomFood(emptyCustomFood());
+    setCustomFoodName("");
     setShowAddCustomFood(false);
   } catch (err) {
     alert(err.message || "خطا در ثبت ماده غذایی");
@@ -354,11 +287,7 @@ export default function NewNutritionPlanPage() {
           description: description.trim() || null,
           coachId: Number(coachId),
           duration,
-          targetCalories: targets.calories === "" ? null : Number(normalizeDigits(targets.calories)),
-          targetProtein: targets.protein === "" ? null : Number(normalizeDigits(targets.protein)),
-          targetCarbs: targets.carbs === "" ? null : Number(normalizeDigits(targets.carbs)),
-          targetFat: targets.fat === "" ? null : Number(normalizeDigits(targets.fat)),
-          targetFiber: targets.fiber === "" ? null : Number(normalizeDigits(targets.fiber)),
+          visibility,
         }),
       });
 
@@ -395,7 +324,6 @@ export default function NewNutritionPlanPage() {
       mealId: firstMeal ? String(firstMeal.id) : "",
       foodId: "",
       quantity: "",
-      unit: "",
       note: "",
     }));
   }
@@ -414,24 +342,16 @@ export default function NewNutritionPlanPage() {
     }
 
     const foodId = Number(foodForm.foodId);
+    const quantity = foodForm.quantity.trim();
     const note = foodForm.note.trim();
-    const normalizedQuantity = normalizeDigits(foodForm.quantity);
-    const quantity = Number(normalizedQuantity);
-    const selectedFood = foods.find((f) => Number(f.id) === foodId);
-    const unit = foodForm.unit || getFoodDefaultUnit(selectedFood);
 
     if (!Number.isInteger(foodId) || foodId <= 0) {
       setError("ماده غذایی را انتخاب کنید.");
       return;
     }
 
-    if (!normalizedQuantity || !Number.isFinite(quantity) || quantity <= 0) {
-      setError("مقدار ماده غذایی باید عددی بزرگ‌تر از صفر باشد.");
-      return;
-    }
-
-    if (!unit || !validUnitsForFood(selectedFood).includes(unit)) {
-      setError("واحد ماده غذایی را انتخاب کنید.");
+    if (!quantity) {
+      setError("مقدار ماده غذایی را وارد کنید.");
       return;
     }
 
@@ -446,7 +366,6 @@ export default function NewNutritionPlanPage() {
           body: JSON.stringify({
             foodId,
             quantity,
-            unit,
             note: note || null,
           }),
         }
@@ -666,6 +585,14 @@ export default function NewNutritionPlanPage() {
             onSubmit={createPlan}
             className="rounded-3xl border border-neutral-200 bg-white p-6 shadow-sm md:p-8"
           >
+            {/* سطح دسترسی: خصوصی یا عمومی */}
+            <VisibilityPicker
+              className="mb-6"
+              value={visibility}
+              onChange={setVisibility}
+              disabled={saving}
+            />
+
             <div className="grid gap-5 md:grid-cols-2">
               <label className="space-y-2">
                 <span className="text-xs font-black text-neutral-700">عنوان برنامه</span>
@@ -724,20 +651,6 @@ export default function NewNutritionPlanPage() {
                       <div className="mt-1 text-xs opacity-75">{item.days} روزه</div>
                     </button>
                   ))}
-                </div>
-              </div>
-
-              <div className="space-y-2 md:col-span-2">
-                <span className="text-xs font-black text-neutral-700">هدف روزانه (اختیاری)</span>
-                <p className="text-[11px] text-neutral-400">
-                  اگر پر شود، در صفحه‌ی برنامه و برگه‌ی چاپ با میانگین محاسبه‌شده از روی مواد غذایی مقایسه می‌شود.
-                </p>
-                <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
-                  <input className={inputClass} placeholder="کالری (kcal)" value={targets.calories} onChange={(e) => setTargets((t) => ({ ...t, calories: e.target.value }))} />
-                  <input className={inputClass} placeholder="پروتئین (g)" value={targets.protein} onChange={(e) => setTargets((t) => ({ ...t, protein: e.target.value }))} />
-                  <input className={inputClass} placeholder="کربوهیدرات (g)" value={targets.carbs} onChange={(e) => setTargets((t) => ({ ...t, carbs: e.target.value }))} />
-                  <input className={inputClass} placeholder="چربی (g)" value={targets.fat} onChange={(e) => setTargets((t) => ({ ...t, fat: e.target.value }))} />
-                  <input className={inputClass} placeholder="فیبر (g)" value={targets.fiber} onChange={(e) => setTargets((t) => ({ ...t, fiber: e.target.value }))} />
                 </div>
               </div>
             </div>
@@ -816,119 +729,50 @@ export default function NewNutritionPlanPage() {
                 </label>
 
                 <div className="flex flex-col gap-1.5">
-  <div className="flex items-center justify-between gap-2">
+  <div className="flex items-center justify-between">
     <label className="text-sm font-medium text-slate-700">ماده غذایی</label>
-    <div className="flex items-center gap-3">
-      <a
-        href="/nutrition-foods"
-        target="_blank"
-        rel="noreferrer"
-        className="text-xs text-slate-500 hover:text-primary-700 font-medium transition"
-      >
-        مدیریت بانک غذا ↗
-      </a>
-      <button
-        type="button"
-        onClick={() => setShowAddCustomFood(!showAddCustomFood)}
-        className="text-xs text-primary-600 hover:text-primary-700 font-medium transition"
-      >
-        {showAddCustomFood ? "✕ انصراف" : "+ افزودن غذای جدید به لیست"}
-      </button>
-    </div>
+    <button
+      type="button"
+      onClick={() => setShowAddCustomFood(!showAddCustomFood)}
+      className="text-xs text-primary-600 hover:text-primary-700 font-medium transition"
+    >
+      {showAddCustomFood ? "✕ انصراف" : "+ افزودن غذای جدید به لیست"}
+    </button>
   </div>
 
   {!showAddCustomFood ? (
     <select
       value={foodForm.foodId}
-      onChange={(e) => {
-        const id = e.target.value;
-        const food = foods.find((f) => Number(f.id) === Number(id));
-        setField("foodId", id);
-        setField("unit", getFoodDefaultUnit(food));
-      }}
+      onChange={(e) => setField("foodId", e.target.value)}
       className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-primary-500"
     >
       <option value="">انتخاب ماده غذایی...</option>
       {foods.map((food) => (
         <option key={food.id} value={food.id}>
-          {food.name}{food.isApproved === false ? " (در انتظار تأیید)" : ""}
+          {food.name}
         </option>
       ))}
     </select>
   ) : (
-    <div className="space-y-2 rounded-xl border border-primary-300 bg-primary-50/20 p-3">
+    <div className="flex items-center gap-2">
       <input
         type="text"
         placeholder="نام ماده غذایی جدید (مثلاً: پودر جو دوسر)"
-        value={customFood.name}
-        onChange={(e) => setCustomFoodField("name", e.target.value)}
-        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-primary-500"
+        value={customFoodName}
+        onChange={(e) => setCustomFoodName(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            handleCreateCustomFood();
+          }
+        }}
+        className="flex-1 rounded-xl border border-primary-300 bg-primary-50/20 px-3 py-2 text-sm text-slate-800 outline-none focus:border-primary-500"
       />
-
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        <select
-          value={customFood.category}
-          onChange={(e) => setCustomFoodField("category", e.target.value)}
-          className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs text-slate-800 outline-none focus:border-primary-500"
-        >
-          {CATEGORIES.map((c) => (
-            <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>
-          ))}
-        </select>
-
-        <select
-          value={customFood.baseUnit}
-          onChange={(e) => {
-            const baseUnit = e.target.value;
-            setCustomFood((c) => ({ ...c, baseUnit, servingUnit: baseUnit, servingBaseAmount: "1" }));
-          }}
-          className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs text-slate-800 outline-none focus:border-primary-500"
-        >
-          {BASE_UNITS.map((u) => (
-            <option key={u} value={u}>واحد پایه: {BASE_UNIT_LABELS[u]}</option>
-          ))}
-        </select>
-
-        <select
-          value={customFood.servingUnit}
-          onChange={(e) => {
-            const servingUnit = e.target.value;
-            setCustomFood((c) => ({
-              ...c,
-              servingUnit,
-              servingBaseAmount: servingUnit === c.baseUnit ? "1" : c.servingBaseAmount,
-            }));
-          }}
-          className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs text-slate-800 outline-none focus:border-primary-500"
-        >
-          {SERVING_UNITS.map((u) => (
-            <option key={u} value={u}>واحد سرو: {SERVING_UNIT_LABELS[u]}</option>
-          ))}
-        </select>
-
-        <input
-          type="text"
-          placeholder={`معادل هر واحد سرو (${BASE_UNIT_LABELS[customFood.baseUnit]})`}
-          value={customFood.servingBaseAmount}
-          disabled={customFood.servingUnit === customFood.baseUnit}
-          onChange={(e) => setCustomFoodField("servingBaseAmount", e.target.value)}
-          className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs text-slate-800 outline-none focus:border-primary-500 disabled:bg-slate-100"
-        />
-      </div>
-
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
-        <input type="text" placeholder={`کالری/۱۰۰${BASE_UNIT_LABELS[customFood.baseUnit]}`} value={customFood.calories} onChange={(e) => setCustomFoodField("calories", e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs text-slate-800 outline-none focus:border-primary-500" />
-        <input type="text" placeholder="پروتئین (g)" value={customFood.protein} onChange={(e) => setCustomFoodField("protein", e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs text-slate-800 outline-none focus:border-primary-500" />
-        <input type="text" placeholder="کربوهیدرات (g)" value={customFood.carbs} onChange={(e) => setCustomFoodField("carbs", e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs text-slate-800 outline-none focus:border-primary-500" />
-        <input type="text" placeholder="چربی (g)" value={customFood.fat} onChange={(e) => setCustomFoodField("fat", e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs text-slate-800 outline-none focus:border-primary-500" />
-        <input type="text" placeholder="فیبر (g)" value={customFood.fiber} onChange={(e) => setCustomFoodField("fiber", e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs text-slate-800 outline-none focus:border-primary-500" />
-      </div>
-
       <button
         type="button"
-        disabled={creatingFood || !customFood.name.trim()}
+        disabled={creatingFood || !customFoodName.trim()}
         onClick={handleCreateCustomFood}
-        className="w-full rounded-lg bg-primary-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-primary-700 disabled:opacity-50"
+        className="rounded-xl bg-primary-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-primary-700 disabled:opacity-50"
       >
         {creatingFood ? "در حال ثبت..." : "ذخیره و انتخاب"}
       </button>
@@ -944,23 +788,12 @@ export default function NewNutritionPlanPage() {
 
                 <label className="space-y-1.5">
                   <span className="text-xs font-black text-neutral-700">مقدار</span>
-                  <div className="flex gap-1.5">
-                    <input
-                      className={inputClass}
-                      value={foodForm.quantity}
-                      onChange={(e) => setField("quantity", e.target.value)}
-                      placeholder="مثلاً: ۱۵۰"
-                    />
-                    <select
-                      className={`${inputClass} max-w-[6.5rem]`}
-                      value={foodForm.unit}
-                      onChange={(e) => setField("unit", e.target.value)}
-                    >
-                      {validUnitsForFood(foods.find((f) => Number(f.id) === Number(foodForm.foodId))).map((u) => (
-                        <option key={u} value={u}>{SERVING_UNIT_LABELS[u] || u}</option>
-                      ))}
-                    </select>
-                  </div>
+                  <input
+                    className={inputClass}
+                    value={foodForm.quantity}
+                    onChange={(e) => setField("quantity", e.target.value)}
+                    placeholder="مثلاً: ۱۵۰ گرم"
+                  />
                 </label>
 
                 <button

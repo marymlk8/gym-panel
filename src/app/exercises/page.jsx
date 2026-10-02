@@ -10,7 +10,7 @@ import {
   Input,
   SectionHeader,
 } from "@/components/ui";
-import { MUSCLE_GROUPS, MUSCLE_GROUP_LABELS } from "@/lib/muscleGroups";
+import { MUSCLE_GROUPS, MUSCLE_GROUP_LABELS } from "@/lib/workout/muscleGroups";
 
 function emptyForm() {
   return { name: "", muscleGroup: "OTHER" };
@@ -207,8 +207,8 @@ export default function ExercisesPage() {
 
       {/* افزودن حرکت جدید */}
       <Card>
-        <h2 className="mb-4 flex items-center gap-2 text-sm font-black text-text">
-          <Plus size={16} />
+        <h2 className="mb-4 flex items-center gap-2 text-sm font-extrabold text-[var(--foreground)]">
+          <Plus size={16} className="text-[var(--primary)]" />
           افزودن حرکت جدید
         </h2>
 
@@ -232,10 +232,10 @@ export default function ExercisesPage() {
               onChange={(e) =>
                 setForm((c) => ({ ...c, muscleGroup: e.target.value }))
               }
-              className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-bold outline-none transition focus:border-primary-500"
+              className="w-full rounded-xl border border-[var(--border-soft)] bg-[var(--surface)] px-3 py-2.5 text-sm font-bold text-[var(--foreground)] outline-none transition focus:border-[var(--primary)]"
             >
               {MUSCLE_GROUPS.map((mg) => (
-                <option key={mg} value={mg}>
+                <option key={mg} value={mg} className="bg-[var(--surface)] text-[var(--foreground)]">
                   {MUSCLE_GROUP_LABELS[mg]}
                 </option>
               ))}
@@ -254,7 +254,7 @@ export default function ExercisesPage() {
           <div className="relative">
             <Search
               size={17}
-              className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-text-muted"
+              className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
             />
             <Input
               value={search}
@@ -266,7 +266,7 @@ export default function ExercisesPage() {
               <button
                 type="button"
                 onClick={() => setSearch("")}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-danger"
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-rose-500 transition-colors"
                 aria-label="پاک کردن جستجو"
               >
                 <X size={16} />
@@ -277,18 +277,18 @@ export default function ExercisesPage() {
           <select
             value={muscleFilter}
             onChange={(e) => setMuscleFilter(e.target.value)}
-            className="w-full rounded-2xl border border-border bg-white px-4 py-3.5 text-sm font-bold outline-none transition focus:border-primary-600"
+            className="w-full rounded-2xl border border-[var(--border-soft)] bg-[var(--surface)] px-4 py-3.5 text-sm font-bold text-[var(--foreground)] outline-none transition focus:border-[var(--primary)]"
           >
-            <option value="">همه گروه‌های عضلانی</option>
+            <option value="" className="bg-[var(--surface)] text-[var(--foreground)]">همه گروه‌های عضلانی</option>
             {MUSCLE_GROUPS.map((mg) => (
-              <option key={mg} value={mg}>
+              <option key={mg} value={mg} className="bg-[var(--surface)] text-[var(--foreground)]">
                 {MUSCLE_GROUP_LABELS[mg]}
               </option>
             ))}
           </select>
         </div>
 
-        <p className="mt-3 text-xs font-bold text-text-muted">
+        <p className="mt-3 text-xs font-bold text-[var(--text-muted)]">
           {loading
             ? "در حال دریافت..."
             : `${exercises.length} حرکت پیدا شد`}
@@ -298,26 +298,26 @@ export default function ExercisesPage() {
       {/* لیست حرکات */}
       <Card padding="p-0">
         {loading ? (
-          <div className="py-14 text-center text-sm font-bold text-text-muted">
+          <div className="py-14 text-center text-sm font-bold text-[var(--text-muted)]">
             در حال دریافت اطلاعات...
           </div>
         ) : exercises.length === 0 ? (
-          <div className="py-14 text-center text-sm font-bold text-text-muted">
-            <Dumbbell size={28} className="mx-auto mb-3 text-neutral-300" />
+          <div className="py-14 text-center text-sm font-bold text-[var(--text-muted)]">
+            <Dumbbell size={28} className="mx-auto mb-3 text-[var(--text-muted)]/40" />
             حرکتی پیدا نشد.
           </div>
         ) : (
-          <div className="divide-y divide-border">
+          <div className="divide-y divide-[var(--border-soft)]">
             {[...grouped.entries()].map(([group, items]) => (
               <div key={group}>
-                <div className="bg-surface/60 px-5 py-2 text-[11px] font-black text-text-muted">
+                <div className="bg-[var(--surface-muted)]/80 px-5 py-2.5 text-[11px] font-extrabold text-[var(--text-muted)] border-y border-[var(--border-soft)] first:border-t-0">
                   {MUSCLE_GROUP_LABELS[group] || group} ({items.length})
                 </div>
 
                 {items.map((exercise) => (
                   <div
                     key={exercise.id}
-                    className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between hover:bg-[var(--surface-muted)]/40 transition-colors"
                   >
                     {editingId === exercise.id ? (
                       <div className="grid w-full gap-3 sm:grid-cols-[1fr_200px_auto_auto] sm:items-center">
@@ -340,10 +340,10 @@ export default function ExercisesPage() {
                               muscleGroup: e.target.value,
                             }))
                           }
-                          className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-bold outline-none transition focus:border-primary-500"
+                          className="w-full rounded-xl border border-[var(--border-soft)] bg-[var(--surface)] px-3 py-2.5 text-sm font-bold text-[var(--foreground)] outline-none transition focus:border-[var(--primary)]"
                         >
                           {MUSCLE_GROUPS.map((mg) => (
-                            <option key={mg} value={mg}>
+                            <option key={mg} value={mg} className="bg-[var(--surface)] text-[var(--foreground)]">
                               {MUSCLE_GROUP_LABELS[mg]}
                             </option>
                           ))}
@@ -370,10 +370,10 @@ export default function ExercisesPage() {
                     ) : (
                       <>
                         <div className="flex items-center gap-3">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-700">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]">
                             <Dumbbell size={16} />
                           </div>
-                          <span className="text-sm font-bold text-text">
+                          <span className="text-sm font-bold text-[var(--foreground)]">
                             {exercise.name}
                           </span>
                         </div>
@@ -382,7 +382,7 @@ export default function ExercisesPage() {
                           <button
                             type="button"
                             onClick={() => startEdit(exercise)}
-                            className="flex h-9 w-9 items-center justify-center rounded-xl border border-border text-text-muted transition hover:border-primary-300 hover:text-primary-700"
+                            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-soft)] text-[var(--text-muted)] transition hover:border-[var(--primary-border)] hover:text-[var(--primary)] hover:bg-[var(--surface-muted)]"
                             aria-label="ویرایش حرکت"
                           >
                             <Pencil size={15} />
@@ -392,7 +392,7 @@ export default function ExercisesPage() {
                             type="button"
                             onClick={() => handleDelete(exercise)}
                             disabled={deletingId === exercise.id}
-                            className="flex h-9 w-9 items-center justify-center rounded-xl border border-border text-text-muted transition hover:border-danger/30 hover:text-danger disabled:opacity-40"
+                            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-soft)] text-[var(--text-muted)] transition hover:border-rose-500/30 hover:text-rose-500 hover:bg-rose-500/10 disabled:opacity-40"
                             aria-label="حذف حرکت"
                           >
                             <Trash2 size={15} />

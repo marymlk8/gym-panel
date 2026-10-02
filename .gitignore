@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+gym_panel_backup_before_migration.sql
+
+# User-uploaded files
+public/uploads/

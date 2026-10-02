@@ -479,7 +479,7 @@ icon={<ArrowRight size={17} />}
         </div>
 
         <div>
-          <h2 className="text-base font-black text-neutral-800">
+          <h2 className="text-base font-extrabold text-neutral-800">
             {memberName(measurement.member)}
           </h2>
 
@@ -507,7 +507,7 @@ icon={<ArrowRight size={17} />}
 
       <div className="rounded-xl bg-neutral-50 px-4 py-3 text-xs text-neutral-500">
         شناسه رکورد:{" "}
-        <span className="font-black text-neutral-700">
+        <span className="font-extrabold text-neutral-700">
           {measurement.id}
         </span>
       </div>
@@ -525,7 +525,7 @@ icon={<ArrowRight size={17} />}
         </div>
 
         <div>
-          <h2 className="text-sm font-black text-neutral-800">
+          <h2 className="text-sm font-extrabold text-neutral-800">
             وزن و ترکیب بدنی
           </h2>
 
@@ -594,7 +594,7 @@ icon={<ArrowRight size={17} />}
         </div>
 
         <div>
-          <h2 className="text-sm font-black text-neutral-800">
+          <h2 className="text-sm font-extrabold text-neutral-800">
             اندازه‌های بدن
           </h2>
 
@@ -635,7 +635,7 @@ icon={<ArrowRight size={17} />}
         </div>
 
         <div>
-          <h2 className="text-sm font-black text-neutral-800">
+          <h2 className="text-sm font-extrabold text-neutral-800">
             یادداشت
           </h2>
 

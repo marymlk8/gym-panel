@@ -68,7 +68,7 @@ export default function MemberEnrollmentManager({
 };
 
   return (
-    <div className="bg-white rounded-3xl p-6 shadow-sm border border-neutral-100 mb-8">
+    <div className="bg-white rounded-2xl p-6 shadow-sm border border-neutral-100 mb-8">
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-4 border-b border-neutral-100">
         <div>
           <h3 className="text-lg font-bold text-neutral-800">

@@ -10,7 +10,7 @@ export default function AddPastAttendanceCard({ memberId }) {
   return (
     <div
       dir="rtl"
-      className="bg-white rounded-3xl border border-neutral-100/80 shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md"
+      className="bg-white rounded-2xl border border-neutral-100/80 shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md"
     >
       {/* دکمه اکاردئون / هدر کارت */}
       <button
@@ -27,7 +27,7 @@ export default function AddPastAttendanceCard({ memberId }) {
               <h3 className="text-sm font-bold text-neutral-800">
                 ثبت حضور و غیاب گذشته
               </h3>
-              <span className="inline-flex items-center rounded-lg bg-primary-50 px-2 py-0.5 text-[10px] font-bold text-primary-700">
+              <span className="inline-flex items-center rounded-lg bg-primary-50 px-2 py-0.5 text-[11px] font-bold text-primary-700">
                 جلسات پیشین
               </span>
             </div>

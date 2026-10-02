@@ -1,4 +1,3 @@
-
 import Link from "next/link";
 import {
   Eye,
@@ -57,51 +56,66 @@ function MemberCard({ member }) {
   return (
     <Link
       href={`/members/${member.id}`}
+      style={{
+        backgroundColor: "var(--surface)",
+        borderColor: "var(--border-soft)",
+      }}
       className="
         group relative flex min-h-[215px] flex-col justify-between
-        overflow-hidden rounded-[24px]
-        border border-border
-        bg-white p-5
+        overflow-hidden rounded-2xl
+        border
+        p-5
         transition-all duration-300
         hover:-translate-y-1
-        hover:border-primary-200
-        hover:shadow-[0_18px_45px_rgba(6,59,46,0.10)]
+        hover:border-primary-400
+        hover:shadow-lg
         focus:outline-none
-        focus:ring-4
-        focus:ring-primary-100
+        focus:ring-2
+        focus:ring-primary-400
       "
     >
       <div
         className={`absolute inset-x-0 top-0 h-1 ${
-          isActive ? "bg-success-500" : "bg-neutral-200"
+          isActive ? "bg-emerald-500" : "bg-slate-400/40"
         }`}
       />
 
       <div>
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="relative flex h-13 w-13 shrink-0 items-center justify-center rounded-2xl bg-primary-50 text-lg font-black text-primary-800 transition-all duration-300 group-hover:bg-primary-800 group-hover:text-white">
-              {member.firstname
-                ? member.firstname.charAt(0)
-                : "؟"}
+            <div
+              style={{
+                backgroundColor: "var(--surface-muted)",
+                color: "var(--primary-800)",
+              }}
+              className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-lg font-extrabold transition-all duration-300 group-hover:scale-105"
+            >
+              {member.firstname ? member.firstname.charAt(0) : "؟"}
 
               <span
-                className={`absolute -bottom-1 -left-1 h-3 w-3 rounded-full border-2 border-white ${
-                  isActive
-                    ? "bg-success-500"
-                    : "bg-neutral-300"
+                className={`absolute -bottom-1 -left-1 h-3.5 w-3.5 rounded-full border-2 border-surface ${
+                  isActive ? "bg-emerald-500" : "bg-slate-400"
                 }`}
               />
             </div>
 
             <div className="min-w-0">
-              <h3 className="truncate text-base font-black text-foreground sm:text-lg">
+              <h3
+                style={{ color: "var(--foreground)" }}
+                className="truncate text-base font-extrabold sm:text-lg"
+              >
                 {member.firstname} {member.lastname}
               </h3>
 
-              <p className="mt-1 text-xs font-medium text-muted">
+              <p
+                style={{ color: "var(--text-muted)" }}
+                className="mt-1 text-xs font-medium"
+              >
                 شناسه شاگرد:{" "}
-                <span className="font-bold text-secondary">
+                <span
+                  style={{ color: "var(--text-secondary)" }}
+                  className="font-bold"
+                >
                   {formatPersianNumber(member.id)}
                 </span>
               </p>
@@ -116,41 +130,53 @@ function MemberCard({ member }) {
         <div className="mt-6 flex items-center gap-2">
           <span
             className={`h-1.5 w-1.5 rounded-full ${
-              isActive
-                ? "bg-success-500"
-                : "bg-neutral-300"
+              isActive ? "bg-emerald-500" : "bg-slate-400"
             }`}
           />
 
-          <span className="text-xs font-bold text-secondary">
+          <span
+            style={{ color: "var(--text-secondary)" }}
+            className="text-xs font-bold"
+          >
             پرونده شاگرد
           </span>
 
-          <span className="text-xs text-subtle">•</span>
+          <span style={{ color: "var(--text-muted)" }} className="text-xs">
+            •
+          </span>
 
-          <span className="text-xs font-medium text-muted">
+          <span
+            style={{ color: "var(--text-muted)" }}
+            className="text-xs font-medium"
+          >
             مشاهده اطلاعات
           </span>
         </div>
       </div>
 
-      <div className="mt-5 flex items-center justify-end border-t border-border-soft pt-4">
+      <div
+        style={{ borderColor: "var(--border-soft)" }}
+        className="mt-5 flex items-center justify-end border-t pt-4"
+      >
         <div
+          style={{
+            backgroundColor: "var(--surface-muted)",
+            color: "var(--foreground)",
+          }}
           className="
             flex h-10 items-center gap-2 rounded-xl
-            bg-surface-muted px-3.5
-            text-xs font-bold text-secondary
+            px-3.5
+            text-xs font-bold
             transition-all duration-300
-            group-hover:bg-primary-800
-            group-hover:text-white
+            group-hover:opacity-85
           "
         >
-          <Eye size={17} strokeWidth={2.2} />
+          <Eye size={16} strokeWidth={2.2} />
 
           <span>مشاهده پرونده</span>
 
           <ArrowLeft
-            size={15}
+            size={14}
             strokeWidth={2.3}
             className="transition-transform duration-300 group-hover:-translate-x-1"
           />
@@ -195,14 +221,11 @@ export default async function MemberPage({ searchParams }) {
   return (
     <div
       dir="rtl"
-      className="
-        min-h-screen
-        bg-background
-        px-4 py-5
-        text-foreground
-        sm:px-6
-        lg:px-8
-      "
+      style={{
+        backgroundColor: "var(--background)",
+        color: "var(--foreground)",
+      }}
+      className="min-h-screen px-4 py-5 sm:px-6 lg:px-8"
     >
       <div className="mx-auto w-full max-w-7xl space-y-6">
 
@@ -219,15 +242,7 @@ export default async function MemberPage({ searchParams }) {
         </Card>
 
         {/* Add Member */}
-        <Card
-          className="
-            border-primary-100
-            bg-gradient-to-l
-            from-primary-50
-            via-white
-            to-white
-          "
-        >
+        <Card>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <SectionHeader
               icon={<UserPlus size={17} />}
@@ -249,7 +264,10 @@ export default async function MemberPage({ searchParams }) {
 
         {/* Members */}
         <Card>
-          <div className="flex flex-col gap-4 border-b border-border-soft pb-5 sm:flex-row sm:items-center sm:justify-between">
+          <div
+            style={{ borderColor: "var(--border-soft)" }}
+            className="flex flex-col gap-4 border-b pb-5 sm:flex-row sm:items-center sm:justify-between"
+          >
             <SectionHeader
               icon={<Users size={17} />}
               eyebrow="مدیریت پرونده‌ها"
@@ -285,14 +303,20 @@ export default async function MemberPage({ searchParams }) {
           )}
 
           {members.length > 0 && (
-            <div className="mt-6 border-t border-border-soft pt-5">
+            <div
+              style={{ borderColor: "var(--border-soft)" }}
+              className="mt-6 border-t pt-5"
+            >
               <Pagination
                 page={safePage}
                 totalPages={totalPages}
                 basePath="/members"
               />
 
-              <p className="mt-3 text-center text-xs font-medium text-muted">
+              <p
+                style={{ color: "var(--text-muted)" }}
+                className="mt-3 text-center text-xs font-medium"
+              >
                 صفحه {formatPersianNumber(safePage)} از{" "}
                 {formatPersianNumber(totalPages)}
               </p>
@@ -301,30 +325,40 @@ export default async function MemberPage({ searchParams }) {
 
           {members.length === 0 && (
             <div
+              style={{
+                backgroundColor: "var(--surface-muted)",
+                borderColor: "var(--border-soft)",
+              }}
               className="
                 mt-6 flex flex-col items-center
                 rounded-2xl border border-dashed
-                border-border-strong
-                bg-surface-muted
                 px-6 py-14 text-center
               "
             >
               <div
+                style={{
+                  backgroundColor: "var(--surface)",
+                  color: "var(--primary-800)",
+                }}
                 className="
                   flex h-16 w-16 items-center
                   justify-center rounded-2xl
-                  bg-primary-50
-                  text-primary-800
                 "
               >
                 <Users size={28} strokeWidth={1.8} />
               </div>
 
-              <h3 className="mt-5 text-lg font-black text-foreground">
+              <h3
+                style={{ color: "var(--foreground)" }}
+                className="mt-5 text-lg font-extrabold"
+              >
                 هنوز شاگرد ثبت نشده است
               </h3>
 
-              <p className="mt-2 text-sm font-medium text-muted">
+              <p
+                style={{ color: "var(--text-muted)" }}
+                className="mt-2 text-sm font-medium"
+              >
                 برای شروع، اولین شاگرد باشگاه را ثبت کنید.
               </p>
 

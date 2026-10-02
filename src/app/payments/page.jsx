@@ -18,16 +18,55 @@ import {
   History,
   Save,
   ArrowUpLeft,
+  Tag,
 } from "lucide-react";
 import { formatPersianNumber, formatPersianDate } from "@/lib/formatters";
 import { Badge, Card } from "@/components/ui";
 import { PaymentMethodBadge, StatCard } from "@/components/payments/PaymentUi";
+import DiscountCodeBadge from "@/components/payments/DiscountCodeBadge";
 
 const paymentMethodLabels = {
   CASH: "نقدی",
   ONLINE: "آنلاین",
   POS: "کارتخوان",
 };
+
+function DiscountInfo({ payment }) {
+  const discount = Number(payment?.discountAmount || 0);
+  const discountCode = payment?.discountCode?.code || "";
+
+  if (discount <= 0 && !discountCode) return null;
+  const original = Number(payment.amount || 0) + discount;
+
+  return (
+    <div className="mt-1.5 space-y-1">
+      <div className="text-[11px] font-medium text-neutral-400">
+        قبل از تخفیف:{" "}
+        <span className="line-through">{formatPersianNumber(original)}</span>
+      </div>
+      {(Number(payment.discountCoachAmount || 0) > 0 ||
+        Number(payment.discountAmount || 0) > 0) && (
+        <div className="text-[11px] font-medium text-neutral-400">
+          {Number(payment.discountCoachAmount || 0) > 0 &&
+            `مربی ${formatPersianNumber(Number(payment.discountCoachAmount))}`}
+          {Number(payment.discountCoachAmount || 0) > 0 &&
+            discount - Number(payment.discountCoachAmount || 0) > 0 &&
+            " · "}
+          {discount - Number(payment.discountCoachAmount || 0) > 0 &&
+            `آموزشگاه ${formatPersianNumber(discount - Number(payment.discountCoachAmount || 0))}`}
+        </div>
+      )}
+{discount > 0 && (
+  <span className="inline-flex items-center gap-1 rounded-full bg-success-50 px-2 py-0.5 text-[11px] font-extrabold text-success-700">
+    <Tag size={11} />
+    تخفیف {formatPersianNumber(discount)} تومان
+  </span>
+)}
+
+{discountCode && <DiscountCodeBadge discountCode={payment.discountCode} />}
+    </div>
+  );
+}
 
 function formatAmount(amount) {
   return formatPersianNumber(amount || 0);
@@ -190,11 +229,22 @@ const stats = useMemo(() => {
     .filter((item) => item.paymentMethod === "ONLINE")
     .reduce((sum, item) => sum + Number(item.amount || 0), 0);
 
+  const discount = activeTuitions.reduce(
+    (sum, item) => sum + Number(item.discountAmount || 0),
+    0
+  );
+
+  const discountCount = activeTuitions.filter(
+    (item) => Number(item.discountAmount || 0) > 0
+  ).length;
+
   return {
     total,
     cash,
     pos,
     online,
+    discount,
+    discountCount,
     count: activeTuitions.length,
   };
 }, [tuitions]);
@@ -295,7 +345,7 @@ const stats = useMemo(() => {
               </div>
 
               <div>
-                <h1 className="text-xl font-black text-neutral-900 sm:text-2xl">
+                <h1 className="text-xl font-extrabold text-neutral-900 sm:text-2xl">
                   شهریه و پرداخت‌ها
                 </h1>
 
@@ -362,7 +412,7 @@ const stats = useMemo(() => {
         )}
 
         {/* Stats */}
-        <section className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <section className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
           <StatCard
             title="مجموع پرداخت‌ها"
             value={`${formatAmount(stats.total)} تومان`}
@@ -394,16 +444,24 @@ const stats = useMemo(() => {
             icon={WalletCards}
             iconClassName="bg-warning-50 text-warning-600"
           />
+
+          <StatCard
+            title="مجموع تخفیف‌ها"
+            value={`${formatAmount(stats.discount)} تومان`}
+            description={`${formatAmount(stats.discountCount)} پرداخت با تخفیف`}
+            icon={Tag}
+            iconClassName="bg-success-50 text-success-600"
+          />
         </section>
 
         {/* Filters */}
-        <section className="mb-6 rounded-3xl border border-neutral-200 bg-white p-4 shadow-sm sm:p-5">
+        <section className="mb-6 rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm sm:p-5">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_220px_auto]">
             {/* Search */}
             <div>
               <label
                 htmlFor="payment-search"
-                className="mb-2 block text-xs font-black text-neutral-500"
+                className="mb-2 block text-xs font-extrabold text-neutral-500"
               >
                 جستجو
               </label>
@@ -456,7 +514,7 @@ const stats = useMemo(() => {
             <div>
               <label
                 htmlFor="payment-method"
-                className="mb-2 block text-xs font-black text-neutral-500"
+                className="mb-2 block text-xs font-extrabold text-neutral-500"
               >
                 روش پرداخت
               </label>
@@ -540,7 +598,7 @@ const stats = useMemo(() => {
         {/* Results Header */}
         <div className="mb-3 flex items-center justify-between gap-3 px-1">
           <div>
-            <h2 className="text-base font-black text-neutral-800">
+            <h2 className="text-base font-extrabold text-neutral-800">
               لیست پرداخت‌ها
             </h2>
 
@@ -556,7 +614,7 @@ const stats = useMemo(() => {
 
         {/* Loading */}
         {loading && (
-          <div className="rounded-3xl border border-neutral-200 bg-white p-10 text-center shadow-sm">
+          <div className="rounded-2xl border border-neutral-200 bg-white p-10 text-center shadow-sm">
             <RefreshCw
               size={28}
               className="mx-auto animate-spin text-primary-500"
@@ -570,12 +628,12 @@ const stats = useMemo(() => {
 
         {/* Empty */}
         {!loading && filteredTuitions.length === 0 && (
-          <div className="rounded-3xl border border-dashed border-neutral-300 bg-white p-12 text-center">
+          <div className="rounded-2xl border border-dashed border-neutral-300 bg-white p-12 text-center">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-neutral-100 text-neutral-400">
               <WalletCards size={25} />
             </div>
 
-            <h3 className="mt-4 text-base font-black text-neutral-700">
+            <h3 className="mt-4 text-base font-extrabold text-neutral-700">
               پرداختی پیدا نشد
             </h3>
 
@@ -614,40 +672,40 @@ const stats = useMemo(() => {
         {/* Desktop Table */}
         {!loading && filteredTuitions.length > 0 && (
           <>
-            <div className="hidden overflow-hidden rounded-3xl border border-neutral-200 bg-white shadow-sm lg:block">
+            <div className="hidden overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm lg:block">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[1000px] border-collapse">
                   <thead>
                     <tr className="border-b border-neutral-100 bg-neutral-50/80">
-                      <th className="px-5 py-4 text-right text-xs font-black text-neutral-500">
+                      <th className="px-5 py-4 text-right text-xs font-extrabold text-neutral-500">
                         شاگرد
                       </th>
 
-                      <th className="px-5 py-4 text-right text-xs font-black text-neutral-500">
+                      <th className="px-5 py-4 text-right text-xs font-extrabold text-neutral-500">
                         کلاس
                       </th>
 
-                      <th className="px-5 py-4 text-right text-xs font-black text-neutral-500">
+                      <th className="px-5 py-4 text-right text-xs font-extrabold text-neutral-500">
                         استاد
                       </th>
 
-                      <th className="px-5 py-4 text-right text-xs font-black text-neutral-500">
+                      <th className="px-5 py-4 text-right text-xs font-extrabold text-neutral-500">
                         مبلغ
                       </th>
 
-                      <th className="px-5 py-4 text-right text-xs font-black text-neutral-500">
+                      <th className="px-5 py-4 text-right text-xs font-extrabold text-neutral-500">
                         روش پرداخت
                       </th>
 
-                      <th className="px-5 py-4 text-right text-xs font-black text-neutral-500">
+                      <th className="px-5 py-4 text-right text-xs font-extrabold text-neutral-500">
                         تاریخ پرداخت
                       </th>
 
-                      <th className="px-5 py-4 text-right text-xs font-black text-neutral-500">
+                      <th className="px-5 py-4 text-right text-xs font-extrabold text-neutral-500">
                         توضیح
                       </th>
 
-                      <th className="px-5 py-4 text-center text-xs font-black text-neutral-500">
+                      <th className="px-5 py-4 text-center text-xs font-extrabold text-neutral-500">
                         عملیات
                       </th>
                     </tr>
@@ -670,7 +728,7 @@ const stats = useMemo(() => {
                             </span>
 
                             <span>
-                              <span className="block text-sm font-black text-neutral-800 group-hover:text-primary-600">
+                              <span className="block text-sm font-extrabold text-neutral-800 group-hover:text-primary-600">
                                 {getFullName(
                                   payment.member
                                 )}
@@ -710,16 +768,17 @@ const stats = useMemo(() => {
                         {/* Amount */}
                         <td className="px-5 py-4">
                           <div>
-                            <span className="text-sm font-black text-neutral-900">
+                            <span className="text-sm font-extrabold text-neutral-900">
                               {formatAmount(
                                 payment.amount
                               )}
                             </span>
 
-                            <span className="mr-1 text-[10px] font-bold text-neutral-400">
+                            <span className="mr-1 text-[11px] font-bold text-neutral-400">
                               تومان
                             </span>
                           </div>
+                          <DiscountInfo payment={payment} />
                         </td>
 
                         {/* Method */}
@@ -810,7 +869,7 @@ const stats = useMemo(() => {
                 <div
                   key={payment.id}
                   className="
-                    rounded-3xl
+                    rounded-2xl
                     border border-neutral-200
                     bg-white
                     p-4
@@ -828,7 +887,7 @@ const stats = useMemo(() => {
                       </span>
 
                       <span className="min-w-0">
-                        <span className="block truncate text-sm font-black text-neutral-800">
+                        <span className="block truncate text-sm font-extrabold text-neutral-800">
                           {getFullName(
                             payment.member
                           )}
@@ -853,12 +912,13 @@ const stats = useMemo(() => {
                       مبلغ پرداخت
                     </p>
 
-                    <p className="mt-1 text-xl font-black text-neutral-900">
+                    <p className="mt-1 text-xl font-extrabold text-neutral-900">
                       {formatAmount(payment.amount)}
                       <span className="mr-1 text-xs font-bold text-neutral-400">
                         تومان
                       </span>
                     </p>
+                    <DiscountInfo payment={payment} />
                   </div>
 
                   {/* Details */}
@@ -870,12 +930,12 @@ const stats = useMemo(() => {
                           className="text-neutral-400"
                         />
 
-                        <span className="text-[10px] font-bold text-neutral-400">
+                        <span className="text-[11px] font-bold text-neutral-400">
                           استاد
                         </span>
                       </div>
 
-                      <p className="mt-2 truncate text-xs font-black text-neutral-700">
+                      <p className="mt-2 truncate text-xs font-extrabold text-neutral-700">
                         {getFullName(payment.coach)}
                       </p>
                     </div>
@@ -887,12 +947,12 @@ const stats = useMemo(() => {
                           className="text-neutral-400"
                         />
 
-                        <span className="text-[10px] font-bold text-neutral-400">
+                        <span className="text-[11px] font-bold text-neutral-400">
                           تاریخ
                         </span>
                       </div>
 
-                      <p className="mt-2 text-xs font-black text-neutral-700">
+                      <p className="mt-2 text-xs font-extrabold text-neutral-700">
                         {formatDate(payment.paidAt)}
                       </p>
                     </div>
@@ -901,7 +961,7 @@ const stats = useMemo(() => {
                   {/* Note */}
                   {payment.note && (
                     <div className="mt-3 rounded-2xl bg-warning-50 px-3 py-2.5">
-                      <p className="text-[10px] font-bold text-warning-600">
+                      <p className="text-[11px] font-bold text-warning-600">
                         توضیح
                       </p>
 
@@ -915,7 +975,7 @@ const stats = useMemo(() => {
                   <div className="mt-4 flex gap-2">
                     <Link
                       href={`/members/${payment.member?.id}`}
-                      className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-neutral-100 px-4 py-3 text-xs font-black text-neutral-600 transition hover:bg-primary-50 hover:text-primary-600"
+                      className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-neutral-100 px-4 py-3 text-xs font-extrabold text-neutral-600 transition hover:bg-primary-50 hover:text-primary-600"
                     >
                       پرونده شاگرد
                       <ArrowUpLeft size={15} />
@@ -964,11 +1024,11 @@ const stats = useMemo(() => {
     className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-900/40 p-4 backdrop-blur-sm"
     dir="rtl"
   >
-    <div className="w-full max-w-lg rounded-3xl border border-neutral-200 bg-white shadow-2xl">
+    <div className="w-full max-w-lg rounded-2xl border border-neutral-200 bg-white shadow-2xl">
       {/* Header */}
       <div className="flex items-center justify-between border-b border-neutral-100 px-6 py-5">
         <div>
-          <h3 className="text-base font-black text-neutral-900">
+          <h3 className="text-base font-extrabold text-neutral-900">
             ویرایش پرداخت
           </h3>
 
@@ -991,7 +1051,7 @@ const stats = useMemo(() => {
       <div className="space-y-4 p-6">
         {/* Payment Method */}
         <div>
-          <label className="mb-2 block text-xs font-black text-neutral-500">
+          <label className="mb-2 block text-xs font-extrabold text-neutral-500">
             روش پرداخت
           </label>
 
@@ -1008,7 +1068,7 @@ const stats = useMemo(() => {
 
         {/* Note */}
         <div>
-          <label className="mb-2 block text-xs font-black text-neutral-500">
+          <label className="mb-2 block text-xs font-extrabold text-neutral-500">
             توضیحات
           </label>
 
@@ -1026,7 +1086,7 @@ const stats = useMemo(() => {
             type="button"
             onClick={() => setEditingPayment(null)}
             disabled={savingPayment}
-            className="rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-sm font-black text-neutral-600 hover:bg-neutral-50 disabled:opacity-50"
+            className="rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-sm font-extrabold text-neutral-600 hover:bg-neutral-50 disabled:opacity-50"
           >
             انصراف
           </button>
@@ -1035,7 +1095,7 @@ const stats = useMemo(() => {
             type="button"
             onClick={saveEdit}
             disabled={savingPayment}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-primary-600 px-4 py-3 text-sm font-black text-white hover:bg-primary-700 disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-primary-600 px-4 py-3 text-sm font-extrabold text-white hover:bg-primary-700 disabled:opacity-50"
           >
             <Save size={16} />
             {savingPayment ? "در حال ذخیره..." : "ذخیره تغییرات"}

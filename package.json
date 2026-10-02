@@ -2,7 +2,7 @@
   "name": "gym-panel",
   "version": "0.1.0",
   "private": true,
-   "scripts": {
+  "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
@@ -13,7 +13,6 @@
     "db:seed:nutrition": "node prisma/seed-nutrition-foods.js",
     "db:seed:exercises": "node prisma/seeds/exercises.js"
   },
-
   "prisma": {
     "seed": "node prisma/seed.js"
   },
@@ -25,7 +24,8 @@
     "next": "16.3.3",
     "next-auth": "^4.24.15",
     "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "react-icons": "^5.7.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

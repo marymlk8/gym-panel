@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
+import { resolveCoachScope, coachOwnsClass } from "@/lib/auth/coachGuard";
+import { coachCanUsePlan } from "@/lib/plans/visibility";
 
 const ASSIGN_ROLES = ["ADMIN", "RECEPTION", "COACH"];
 
@@ -28,6 +30,7 @@ export async function GET(request, { params }) {
         goal: true,
         daysPerWeek: true,
         isActive: true,
+        visibility: true,
         classId: true,
         coachId: true,
         coach: {
@@ -54,7 +57,26 @@ export async function GET(request, { params }) {
       return errorResponse("قالب برنامه پیدا نشد.", 404);
     }
 
+    // مربی فقط با قالب خودش و شاگردهای کلاس‌های خودش کار می‌کند.
+    const scope = await resolveCoachScope(__auth.user);
+    if (scope.response) return scope.response;
+    const ownCoachId = scope.coachId;
+
+    // دامنه‌ی شاگردان: مربی → شاگردهای خودش؛
+    // ادمین/منشی + برنامه‌ی خصوصی → فقط شاگردهای مربیِ سازنده‌ی برنامه؛
+    // ادمین/منشی + برنامه‌ی عمومی → همه.
+    const memberCoachId =
+      ownCoachId ?? (template.visibility === "PRIVATE" ? template.coachId : null);
+
+    // برنامه‌ی خودش یا برنامه‌ی عمومی؛ برنامه‌ی خصوصیِ دیگران ممنوع.
+    if (ownCoachId && !coachCanUsePlan(template, ownCoachId)) {
+      return errorResponse("این برنامه برای شما در دسترس نیست.", 403);
+    }
+
     const members = await prisma.member.findMany({
+      where: memberCoachId
+        ? { enrollments: { some: { isActive: true, class: { coachId: memberCoachId } } } }
+        : undefined,
       orderBy: [
         { firstname: "asc" },
         { lastname: "asc" },
@@ -63,12 +85,13 @@ export async function GET(request, { params }) {
         id: true,
         firstname: true,
         lastname: true,
-        nationalCode: true,
+        nationalCode: !ownCoachId,
         tuitionPeriods: {
           where: {
             isActive: true,
             startDate: { lte: new Date() },
             endDate: { gte: new Date() },
+            ...(memberCoachId ? { class: { coachId: memberCoachId } } : {}),
           },
           orderBy: { startDate: "desc" },
           select: {
@@ -194,6 +217,34 @@ export async function POST(request, { params }) {
       return errorResponse("دوره شهریه پیدا نشد.", 404);
     }
 
+    // مربی فقط قالب خودش را به شاگردِ کلاس خودش اختصاص می‌دهد.
+    const scope = await resolveCoachScope(__auth.user);
+    if (scope.response) return scope.response;
+
+    if (scope.coachId) {
+      if (!coachCanUsePlan(template, scope.coachId)) {
+        return errorResponse("این برنامه برای شما در دسترس نیست.", 403);
+      }
+      if (!(await coachOwnsClass(scope.coachId, tuitionPeriod.classId))) {
+        return errorResponse("این شاگرد در کلاس‌های شما نیست.", 403);
+      }
+    } else if (template.visibility === "PRIVATE") {
+      // ادمین/منشی: برنامه‌ی خصوصی فقط به شاگرد مربیِ سازنده‌اش اختصاص می‌یابد.
+      if (!(await coachOwnsClass(template.coachId, tuitionPeriod.classId))) {
+        return errorResponse(
+          "این برنامه خصوصی است و فقط برای شاگردان مربیِ سازنده‌اش قابل اختصاص است.",
+          403
+        );
+      }
+    }
+
+    // قالبِ عمومیِ مربی دیگر: به کلاس مربی سازنده وابسته نیست و
+    // برنامه‌ی اختصاص‌یافته به نام مربیِ اختصاص‌دهنده ثبت می‌شود.
+    const isForeignTemplate =
+      Boolean(scope.coachId) && template.coachId !== scope.coachId;
+    const effectiveTemplateClassId = isForeignTemplate ? null : template.classId;
+    const planCoachId = scope.coachId ?? template.coachId;
+
     const now = new Date();
 
     if (!tuitionPeriod.isActive) {
@@ -218,8 +269,8 @@ export async function POST(request, { params }) {
     }
 
     if (
-      template.classId != null &&
-      tuitionPeriod.classId !== template.classId
+      effectiveTemplateClassId != null &&
+      tuitionPeriod.classId !== effectiveTemplateClassId
     ) {
       return errorResponse(
         "قالب برنامه به کلاس دیگری متصل است و با دوره شهریه انتخاب‌شده مطابقت ندارد.",
@@ -252,8 +303,8 @@ export async function POST(request, { params }) {
         data: {
           templateId: template.id,
           memberId,
-          coachId: template.coachId,
-          classId: template.classId ?? tuitionPeriod.classId ?? null,
+          coachId: planCoachId,
+          classId: effectiveTemplateClassId ?? tuitionPeriod.classId ?? null,
           tuitionPeriodId,
           title: template.title,
           description: template.description,

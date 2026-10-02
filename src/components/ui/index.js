@@ -1,8 +1,12 @@
 export { default as Button } from "./Button";
 export { default as Card } from "./Card";
 export { default as SectionHeader } from "./SectionHeader";
+export { default as PageHeader } from "./PageHeader";
 export { default as Alert } from "./Alert";
 export { default as Badge } from "./badge";
 export { default as StatCard } from "./stat-card";
+export { default as EmptyState } from "./empty-state";
+export { default as Segmented } from "./Segmented";
 export { Table, TableBody, TableCell, TableHead, TableRow } from "./table";
 export { Field, Input, Textarea, Select } from "./FormField";
+export { default as Avatar } from "./avatar";

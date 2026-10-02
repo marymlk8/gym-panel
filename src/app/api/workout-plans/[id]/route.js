@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
+import { parseVisibility, coachCanUsePlan } from "@/lib/plans/visibility";
 
 const MUSCLE_GROUPS = [
   "CHEST", "BACK", "SHOULDERS", "BICEPS", "TRICEPS", "FOREARMS",
@@ -28,6 +29,29 @@ async function getCoachIdForUser(user) {
   return coach?.id ?? null;
 }
 
+/**
+ * ارجاع تمرین‌های برنامه‌ی شاگردان (exerciseId) به تمرین‌های قالب را خالی می‌کند.
+ * خود برنامه‌ی شاگرد (روزها/تمرین‌ها) کپی مستقل است و دست نمی‌خورد.
+ */
+async function detachMemberPlansFromTemplateExercises(tx, templateId) {
+  const days = await tx.workoutPlanDay.findMany({
+    where: { templateId },
+    select: { id: true },
+  });
+  if (days.length === 0) return;
+
+  const exercises = await tx.workoutExercise.findMany({
+    where: { dayId: { in: days.map((d) => d.id) } },
+    select: { id: true },
+  });
+  if (exercises.length === 0) return;
+
+  await tx.memberWorkoutExercise.updateMany({
+    where: { exerciseId: { in: exercises.map((e) => e.id) } },
+    data: { exerciseId: null },
+  });
+}
+
 async function getPlan(id) {
   return prisma.workoutPlanTemplate.findUnique({
     where: { id },
@@ -39,6 +63,7 @@ async function getPlan(id) {
       goal: true,
       daysPerWeek: true,
       isActive: true,
+      visibility: true,
       _count: {
         select: {
           memberPlans: true,
@@ -135,15 +160,21 @@ export async function GET(_req, { params }) {
     if (__auth.user.role === "COACH") {
       const coachId = await getCoachIdForUser(__auth.user);
 
-      if (!coachId || coachId !== plan.coachId) {
+      // صاحب برنامه یا برنامه‌ی عمومی؛ برنامه‌ی خصوصیِ دیگران ممنوع.
+      if (!coachCanUsePlan(plan, coachId)) {
         return NextResponse.json(
           { error: "شما به این برنامه دسترسی ندارید." },
           { status: 403 }
         );
       }
+
+      return NextResponse.json({
+        ...plan,
+        isOwner: plan.coachId === coachId,
+      });
     }
 
-    return NextResponse.json(plan);
+    return NextResponse.json({ ...plan, isOwner: true });
   } catch (error) {
     console.error(
       "GET /api/workout-plans/[id] error:",
@@ -218,17 +249,40 @@ export async function PATCH(req, { params }) {
     }
 
     /*
-     * برنامه اختصاص داده شده کاملاً قفل است.
+     * تغییر سطح دسترسی (خصوصی/عمومی):
+     * چون شاگردان از روی «کپی» برنامه کار می‌کنند، حتی بعد از اختصاص هم
+     * تغییر آن مشکلی ایجاد نمی‌کند؛ پس قفلِ برنامه‌ی اختصاص‌داده‌شده شامل آن نمی‌شود.
      */
-    if (existingPlan._count.memberPlans > 0) {
-      return NextResponse.json(
-        {
-          error:
-            "این برنامه به شاگرد اختصاص داده شده و قابل ویرایش، حذف یا غیرفعال‌سازی نیست.",
-        },
-        { status: 409 }
-      );
+    const onlyVisibilityChange =
+      body.visibility !== undefined &&
+      body.title === undefined &&
+      body.days === undefined &&
+      body.isActive === undefined;
+
+    if (onlyVisibilityChange) {
+      const visibility = parseVisibility(body.visibility);
+
+      if (!visibility) {
+        return NextResponse.json(
+          { error: "سطح دسترسی باید «خصوصی» یا «عمومی» باشد." },
+          { status: 400 }
+        );
+      }
+
+      const updated = await prisma.workoutPlanTemplate.update({
+        where: { id },
+        data: { visibility },
+        select: { id: true, visibility: true },
+      });
+
+      return NextResponse.json(updated);
     }
+
+    /*
+     * قالب برنامه حتی بعد از اختصاص به شاگرد قابل ویرایش/غیرفعال‌سازی است.
+     * هنگام اختصاص، از قالب «کپی مستقل» برای شاگرد ساخته می‌شود؛ پس تغییر
+     * قالب هیچ اثری روی برنامه‌ی شاگردان قبلی ندارد.
+     */
 
     /*
      * حالت اول:
@@ -270,6 +324,15 @@ export async function PATCH(req, { params }) {
 
     const coachId = Number(body.coachId);
     const daysPerWeek = Number(body.daysPerWeek);
+
+    const editVisibility = parseVisibility(body.visibility);
+
+    if (body.visibility !== undefined && !editVisibility) {
+      return NextResponse.json(
+        { error: "سطح دسترسی باید «خصوصی» یا «عمومی» باشد." },
+        { status: 400 }
+      );
+    }
 
     if (!title) {
       return NextResponse.json(
@@ -562,8 +625,13 @@ export async function PATCH(req, { params }) {
             description: description || null,
             coachId,
             daysPerWeek,
+            ...(editVisibility ? { visibility: editVisibility } : {}),
           },
         });
+
+        // برنامه‌ی شاگردان کپی مستقل است؛ فقط ارجاع به تمرین‌های قالب را قبل از
+        // بازسازی روزها خالی می‌کنیم تا برنامه‌ی شاگردان دست‌نخورده بماند.
+        await detachMemberPlansFromTemplateExercises(tx, id);
 
         await tx.workoutPlanDay.deleteMany({
           where: {
@@ -724,18 +792,18 @@ export async function DELETE(_req, { params }) {
       }
     }
 
-    if (plan._count.memberPlans > 0) {
-      return NextResponse.json(
-        {
-          error:
-            "این برنامه به شاگرد اختصاص داده شده و قابل ویرایش، حذف یا غیرفعال‌سازی نیست.",
-        },
-        { status: 409 }
-      );
-    }
+    // حذف قالب: برنامه‌ی شاگردان (کپی مستقل) باقی می‌ماند و فقط ارتباطش با قالب قطع می‌شود.
+    await prisma.$transaction(async (tx) => {
+      await detachMemberPlansFromTemplateExercises(tx, id);
 
-    await prisma.workoutPlanTemplate.delete({
-      where: { id },
+      await tx.memberWorkoutPlan.updateMany({
+        where: { templateId: id },
+        data: { templateId: null },
+      });
+
+      await tx.workoutPlanTemplate.delete({
+        where: { id },
+      });
     });
 
     return NextResponse.json({
@@ -747,6 +815,17 @@ export async function DELETE(_req, { params }) {
       "DELETE /api/workout-plans/[id] error:",
       error
     );
+
+    // اگر templateId در MemberWorkoutPlan اختیاری نباشد، Prisma مقدار null را رد می‌کند.
+    if (error?.name === "PrismaClientValidationError") {
+      return NextResponse.json(
+        {
+          error:
+            "حذف قالبِ اختصاص‌یافته نیاز به تغییر schema دارد: templateId در MemberWorkoutPlan باید اختیاری (Int?) باشد.",
+        },
+        { status: 409 }
+      );
+    }
 
     return NextResponse.json(
       { error: "خطا در حذف برنامه تمرینی." },

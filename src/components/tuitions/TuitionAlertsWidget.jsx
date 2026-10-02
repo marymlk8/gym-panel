@@ -1,29 +1,132 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, Clock, XCircle } from "lucide-react";
+import { AlertCircle, CheckCircle2, ChevronLeft, CreditCard } from "lucide-react";
+import { Badge } from "@/components/ui";
+
+const STATUS = {
+  EXPIRED: { label: "سررسید گذشته", variant: "danger", rank: 0 },
+  NO_TUITION: { label: "پرداخت ثبت‌نشده", variant: "warning", rank: 1 },
+  EXPIRING: { label: "نزدیک به اتمام", variant: "premium", rank: 2 },
+};
 
 export default function TuitionAlertsWidget({ alerts = [] }) {
+  const [showAll, setShowAll] = useState(false);
+
+  const sorted = [...alerts].sort(
+    (a, b) => (STATUS[a.status]?.rank ?? 2) - (STATUS[b.status]?.rank ?? 2)
+  );
+
+  const visible = showAll ? sorted : sorted.slice(0, 4);
+
   return (
-    <section className="mt-8 overflow-hidden rounded-[28px] border border-neutral-200/80 bg-white p-6 shadow-sm sm:p-8" dir="rtl">
-      <div className="flex items-center gap-3 border-b border-neutral-100 pb-4">
-        <div className="rounded-2xl border border-warning-100 bg-warning-50 p-2.5 text-warning-600"><AlertTriangle className="h-5 w-5" /></div>
-        <div>
-          <h3 className="text-base font-black text-neutral-900 sm:text-lg">هشدار پرداخت‌ها</h3>
-          <p className="mt-0.5 text-xs font-medium text-neutral-400">پرداخت‌هایی که نیاز به پیگیری دارند</p>
+    <section className="ui-card overflow-hidden" dir="rtl">
+      {/* هدر ویجت هماهنگ با ویجت حضور و غیاب */}
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--border-soft)] px-5 py-4">
+        <div className="flex items-center gap-3">
+          <span
+            className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors ${
+              alerts.length
+                ? "bg-rose-500/10 text-rose-500"
+                : "bg-emerald-500/10 text-emerald-500"
+            }`}
+          >
+            {alerts.length ? <AlertCircle size={20} /> : <CheckCircle2 size={20} />}
+          </span>
+          <div>
+            <h2 className="t-section-title">شهریه‌های نیازمند پیگیری</h2>
+            <p className="t-caption t-num">
+              {alerts.length
+                ? `${alerts.length.toLocaleString("fa-IR")} مورد معوق یا نیازمند تمدید`
+                : "همه وضعیت‌های شهریه منظم و به‌روز است"}
+            </p>
+          </div>
         </div>
+
+        <Link
+          href="/payments"
+          className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-soft)] bg-[var(--surface)] px-3 py-1.5 text-xs font-bold text-[var(--foreground)] transition-all hover:border-[var(--primary-border)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)]"
+        >
+          <span>همه پرداخت‌ها</span>
+          <ChevronLeft size={13} className="text-[var(--text-muted)]" />
+        </Link>
       </div>
-      {alerts.length === 0 ? (
-        <div className="flex items-center justify-center gap-2 py-8 text-sm font-bold text-success-600"><CheckCircle2 className="h-5 w-5" /> موردی برای نمایش وجود ندارد.</div>
+
+      {/* وضعیت خالی */}
+      {sorted.length === 0 ? (
+        <div className="flex items-center justify-center gap-2 px-5 py-9 text-sm font-bold text-emerald-600 dark:text-emerald-400">
+          <CheckCircle2 size={18} /> موردی برای پیگیری وجود ندارد.
+        </div>
       ) : (
-        <div className="mt-2 divide-y divide-neutral-100">
-          {alerts.map((item, index) => {
-            const expired = item.status === "EXPIRED";
-            const noTuition = item.status === "NO_TUITION";
-            const Icon = expired ? XCircle : noTuition ? AlertTriangle : Clock;
-            const label = expired ? "سررسید گذشته" : noTuition ? "پرداخت ثبت نشده" : "نزدیک به اتمام";
-            return <div key={item.id || index} className="flex items-center justify-between gap-4 px-3 py-3.5"><div className="flex items-center gap-3"><span className="flex items-center gap-1.5 rounded-xl bg-neutral-50 px-2.5 py-2 text-xs font-bold text-neutral-600"><Icon className="h-4 w-4" />{label}</span><div><div className="text-sm font-black text-neutral-900">{item.memberName || item.studentName || "شاگرد"}</div><div className="mt-0.5 text-xs text-neutral-400">کلاس: {item.classTitle || "—"}</div></div></div>{item.memberId || item.studentId ? <Link href={`/members/${item.memberId || item.studentId}`} className="rounded-xl bg-[var(--primary-soft)] px-3.5 py-2 text-xs font-bold text-[var(--primary)]">ثبت پرداخت</Link> : null}</div>;
-          })}
+        /* لیست سطرها */
+        <div className="divide-y divide-[var(--border-soft)]">
+          <ul className="divide-y divide-[var(--border-soft)]">
+            {visible.map((item, index) => {
+              const st = STATUS[item.status] || STATUS.EXPIRING;
+              const memberId = item.memberId || item.studentId;
+              const memberName = item.memberName || item.studentName || "شاگرد";
+              const targetHref = memberId
+                ? `/members/${memberId}?tab=classes&panel=tuition${item.classId ? `&classId=${item.classId}` : ""}`
+                : null;
+
+              const content = (
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--surface-muted)] text-[var(--text-muted)] transition-colors group-hover:bg-[var(--primary-soft)] group-hover:text-[var(--primary)]">
+                      <CreditCard size={16} />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-extrabold text-[var(--foreground)] group-hover:text-[var(--primary)]">
+                        {memberName}
+                      </div>
+                      <div className="t-caption truncate text-[var(--text-muted)]">
+                        {item.classTitle || "بدون کلاس انتخابی"}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Badge variant={st.variant}>{st.label}</Badge>
+                    {memberId && (
+                      <span className="flex items-center gap-1 rounded-lg bg-[var(--surface-muted)] px-2.5 py-1 text-xs font-bold text-[var(--foreground)] transition-all group-hover:bg-[var(--primary)] group-hover:text-white">
+                        ثبت
+                        <ChevronLeft size={12} />
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+
+              return (
+                <li key={item.id || `${memberId}-${index}`}>
+                  {targetHref ? (
+                    <Link
+                      href={targetHref}
+                      className="group block px-5 py-3.5 transition-colors hover:bg-[var(--primary-soft)]/50"
+                    >
+                      {content}
+                    </Link>
+                  ) : (
+                    <div className="px-5 py-3.5">{content}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+
+          {/* کلید نمایش موارد بیشتر */}
+          {sorted.length > 4 && (
+            <button
+              type="button"
+              onClick={() => setShowAll((v) => !v)}
+              className="w-full px-5 py-3 text-center text-xs font-bold text-[var(--primary)] transition-colors hover:bg-[var(--primary-soft)]"
+            >
+              {showAll
+                ? "نمایش کمتر"
+                : `نمایش ${(sorted.length - 4).toLocaleString("fa-IR")} مورد دیگر`}
+            </button>
+          )}
         </div>
       )}
     </section>

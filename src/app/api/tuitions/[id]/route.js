@@ -1,195 +1,159 @@
-
-
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
-import {
-  computeExtendedEndDate,
-  getRemainingSessions,
-} from "@/lib/tuitionPeriods";
 
 // ==========================================================
-// POST /api/tuition-periods/[id]/extend
+// /api/tuitions/[id]
 //
-// تمدید مهلت یک دوره‌ی شهریه (بدون پرداخت، بدون ساخت دوره‌ی جدید).
+//  PUT    ویرایش روش پرداخت و توضیح (مبلغ و تخفیف قابل ویرایش نیست)
+//  DELETE حذف نرم (soft delete): پرداخت به تاریخچه می‌رود و در گزارش‌ها نمی‌آید
 //
-// مثال: ماه تمام شده و شاگرد ۲ جلسه باقی دارد؛ باشگاه یک هفته مهلت
-// می‌دهد تا همان دو جلسه را بگذراند.
-//
-// body: { days: 7 }     (عدد صحیح، ۱ تا ۳۰؛ پیش‌فرض ۷)
-//
-// قوانین:
-//  - دوره باید «پرداخت‌شده» باشد (پرداخت حذف‌نشده)
-//  - باید حداقل یک جلسه‌ی باقی‌مانده داشته باشد
-//  - اگر شهریه‌ی جدیدتری برای همین شاگرد/کلاس ثبت شده باشد، دوره‌ی
-//    قدیمی قابل تمدید نیست
-//  - دوره‌ی منقضی‌شده: مهلت از «امروز» حساب می‌شود
-//    دوره‌ی هنوز فعال: به تاریخ پایان فعلی اضافه می‌شود
+// قانون مشترک: اگر حتی یک جلسه از دوره‌ی این پرداخت استفاده شده باشد،
+// نه ویرایش مجاز است و نه حذف (هم‌راستا با دکمه‌های صفحه‌ی پرداخت‌ها).
 // ==========================================================
 
-const MIN_DAYS = 1;
-const MAX_DAYS = 30;
-const DEFAULT_DAYS = 7;
+const PAYMENT_METHODS = ["CASH", "POS", "ONLINE"];
 
-export async function POST(request, { params }) {
+function fail(status, userMessage) {
+  const err = new Error(userMessage);
+  err.status = status;
+  err.userMessage = userMessage;
+  return err;
+}
+
+async function parseId(params) {
+  const { id } = await params;
+  const tuitionId = Number(id);
+  if (!Number.isInteger(tuitionId) || tuitionId <= 0) {
+    throw fail(400, "شناسه پرداخت معتبر نیست.");
+  }
+  return tuitionId;
+}
+
+// پرداخت را می‌خواند و قوانین «قابل تغییر بودن» را چک می‌کند.
+async function loadEditableTuition(tx, tuitionId, actionLabel) {
+  const tuition = await tx.tuition.findUnique({
+    where: { id: tuitionId },
+    include: {
+      tuitionPeriods: { select: { id: true, usedSessions: true } },
+    },
+  });
+
+  if (!tuition) throw fail(404, "پرداخت پیدا نشد.");
+
+  if (tuition.deletedAt) {
+    throw fail(409, "این پرداخت قبلاً حذف شده است.");
+  }
+
+  const used = tuition.tuitionPeriods.some((p) => Number(p.usedSessions || 0) > 0);
+  if (used) {
+    throw fail(
+      409,
+      `از جلسات این شهریه استفاده شده است و ${actionLabel} آن ممکن نیست.`
+    );
+  }
+
+  // حضور و غیابی که به این دوره‌ها وصل است هم یعنی «استفاده شده».
+  const periodIds = tuition.tuitionPeriods.map((p) => p.id);
+  if (periodIds.length > 0) {
+    const attendanceCount = await tx.attendance.count({
+      where: { tuitionPeriodId: { in: periodIds } },
+    });
+    if (attendanceCount > 0) {
+      throw fail(
+        409,
+        `برای این شهریه حضور و غیاب ثبت شده است و ${actionLabel} آن ممکن نیست.`
+      );
+    }
+  }
+
+  return tuition;
+}
+
+function handleError(error, label) {
+  if (error?.userMessage) {
+    return NextResponse.json({ error: error.userMessage }, { status: error.status || 400 });
+  }
+
+  console.error(`${label} error:`, error);
+  return NextResponse.json({ error: "خطای غیرمنتظره در سرور رخ داد." }, { status: 500 });
+}
+
+// ------------------------------------------------------------
+// PUT /api/tuitions/[id]   body: { paymentMethod, note }
+// ------------------------------------------------------------
+export async function PUT(request, { params }) {
   const __auth = await requireAuth(["ADMIN", "RECEPTION"]);
   if (__auth.response) return __auth.response;
 
   try {
-    const { id } = await params;
-    const periodId = Number(id);
+    const tuitionId = await parseId(params);
+    const body = await request.json().catch(() => ({}));
 
-    if (!Number.isInteger(periodId) || periodId <= 0) {
-      return NextResponse.json(
-        { error: "شناسه دوره شهریه معتبر نیست." },
-        { status: 400 }
-      );
+    if (!PAYMENT_METHODS.includes(body.paymentMethod)) {
+      throw fail(400, "روش پرداخت معتبر نیست.");
     }
 
-    let body = {};
-    try {
-      body = await request.json();
-    } catch {
-      body = {};
-    }
+    const note = typeof body.note === "string" && body.note.trim() ? body.note.trim() : null;
 
-    const days =
-      body?.days === undefined || body?.days === null || body?.days === ""
-        ? DEFAULT_DAYS
-        : Number(body.days);
+    const updated = await prisma.$transaction(async (tx) => {
+      await loadEditableTuition(tx, tuitionId, "ویرایش");
 
-    if (!Number.isInteger(days) || days < MIN_DAYS || days > MAX_DAYS) {
-      return NextResponse.json(
-        {
-          error: `تعداد روز تمدید باید عدد صحیح بین ${MIN_DAYS} تا ${MAX_DAYS} باشد.`,
+      return tx.tuition.update({
+        where: { id: tuitionId },
+        data: {
+          paymentMethod: body.paymentMethod,
+          note,
+          editedAt: new Date(),
         },
-        { status: 400 }
-      );
-    }
+      });
+    });
 
-    const result = await prisma.$transaction(
-      async (tx) => {
-        const period = await tx.tuitionPeriod.findUnique({
-          where: { id: periodId },
-          include: {
-            tuition: { select: { id: true, deletedAt: true } },
-          },
-        });
+    return NextResponse.json({ success: true, tuition: updated }, { status: 200 });
+  } catch (error) {
+    return handleError(error, "PUT /api/tuitions/[id]");
+  }
+}
 
-        if (!period) {
-          const err = new Error("NOT_FOUND");
-          err.status = 404;
-          err.userMessage = "دوره شهریه پیدا نشد.";
-          throw err;
-        }
+// ------------------------------------------------------------
+// DELETE /api/tuitions/[id]
+// ------------------------------------------------------------
+export async function DELETE(_request, { params }) {
+  const __auth = await requireAuth(["ADMIN", "RECEPTION"]);
+  if (__auth.response) return __auth.response;
 
-        // فقط دوره‌ی پرداخت‌شده
-        if (!period.tuitionId || !period.tuition || period.tuition.deletedAt) {
-          const err = new Error("NOT_PAID");
-          err.status = 409;
-          err.userMessage =
-            "این دوره پرداخت‌شده نیست (یا پرداخت آن حذف شده)؛ تمدید مهلت ممکن نیست.";
-          throw err;
-        }
+  try {
+    const tuitionId = await parseId(params);
 
-        const remaining = getRemainingSessions(period);
+    await prisma.$transaction(async (tx) => {
+      const tuition = await loadEditableTuition(tx, tuitionId, "حذف");
 
-        if (remaining <= 0) {
-          const err = new Error("NO_REMAINING");
-          err.status = 409;
-          err.userMessage =
-            "همه‌ی جلسات این دوره استفاده شده است؛ تمدید مهلت لازم نیست.";
-          throw err;
-        }
+      // ۱) حذف نرم: در لیست اصلی و گزارش‌ها نمی‌آید، در تاریخچه «حذف‌شده» دیده می‌شود.
+      await tx.tuition.update({
+        where: { id: tuitionId },
+        data: { deletedAt: new Date() },
+      });
 
-        // اگر شهریه‌ی جدیدتری ثبت شده، دوره‌ی قدیمی قابل تمدید نیست.
-        const newerPaidPeriod = await tx.tuitionPeriod.findFirst({
-          where: {
-            memberId: period.memberId,
-            classId: period.classId,
-            id: { not: period.id },
-            tuitionId: { not: null },
-            tuition: { deletedAt: null },
-            startDate: { gt: period.startDate },
-          },
-          select: { id: true },
-        });
-
-        if (newerPaidPeriod) {
-          const err = new Error("NEWER_PERIOD_EXISTS");
-          err.status = 409;
-          err.userMessage =
-            "برای این شاگرد در این کلاس شهریه‌ی جدیدتری ثبت شده است؛ این دوره‌ی قدیمی قابل تمدید نیست.";
-          throw err;
-        }
-
-        const now = new Date();
-
-        const newEndDate = computeExtendedEndDate({
-          endDate: period.endDate,
-          now,
-          days,
-        });
-
-        // این دوره آخرین دوره‌ی پرداخت‌شده است؛ هر دوره‌ی فعال دیگر
-        // قدیمی‌تر است و بسته می‌شود تا فقط یک دوره‌ی فعال بماند.
+      // ۲) دوره‌های این پرداخت غیرفعال می‌شوند تا دوره‌ی «زنده»ای باقی نماند
+      //    که جلوی ثبت شهریه‌ی جدید را بگیرد یا شاگرد را بدون پرداخت فعال نگه دارد.
+      if (tuition.tuitionPeriods.length > 0) {
         await tx.tuitionPeriod.updateMany({
-          where: {
-            memberId: period.memberId,
-            classId: period.classId,
-            isActive: true,
-            id: { not: period.id },
-          },
+          where: { id: { in: tuition.tuitionPeriods.map((p) => p.id) } },
           data: { isActive: false },
         });
+      }
 
-        const updated = await tx.tuitionPeriod.update({
-          where: { id: period.id },
-          data: {
-            endDate: newEndDate,
-            isActive: true,
-          },
+      // ۳) اگر کد تخفیف استفاده شده بود، یک ظرفیت به آن برگردد.
+      if (tuition.discountCodeId) {
+        await tx.discountCode.updateMany({
+          where: { id: tuition.discountCodeId, usedCount: { gt: 0 } },
+          data: { usedCount: { decrement: 1 } },
         });
+      }
+    });
 
-        return {
-          period: updated,
-          previousEndDate: period.endDate,
-          newEndDate,
-          remainingSessions: remaining,
-          days,
-        };
-      },
-      { isolationLevel: "Serializable" }
-    );
-
-    return NextResponse.json(
-      {
-        success: true,
-        message: `مهلت دوره ${result.days} روز تمدید شد (${result.remainingSessions} جلسه باقی‌مانده).`,
-        ...result,
-      },
-      { status: 200 }
-    );
+    return NextResponse.json({ success: true }, { status: 200 });
   } catch (error) {
-    if (error?.userMessage) {
-      return NextResponse.json(
-        { error: error.userMessage },
-        { status: error.status || 400 }
-      );
-    }
-
-    console.error("POST /api/tuition-periods/[id]/extend error:", error);
-
-    if (error?.code === "P2034") {
-      return NextResponse.json(
-        { error: "همزمان عملیات دیگری روی این دوره انجام شده است. لطفاً دوباره تلاش کنید." },
-        { status: 409 }
-      );
-    }
-
-    return NextResponse.json(
-      { error: "خطا در تمدید مهلت دوره" },
-      { status: 500 }
-    );
+    return handleError(error, "DELETE /api/tuitions/[id]");
   }
 }

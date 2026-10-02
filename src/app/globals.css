@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
-:root {
+/* ۱. تم پیش‌فرض: سبز زمردی اصیل */
+:root,
+[data-theme="emerald"] {
   --primary: #063b2e;
   --primary-hover: #052f25;
   --primary-active: #04271e;
@@ -27,24 +29,157 @@
   --border-soft: #eeeae2;
   --border-strong: #d2cec4;
 
+  --shadow-card: 0 1px 2px rgb(23 35 30 / .035), 0 10px 30px rgb(23 35 30 / .045);
+  --shadow-card-hover: 0 14px 36px rgb(23 35 30 / .09);
+
+  --primary-50:#edf5f1; --primary-100:#dceae4; --primary-200:#b9d1c7; --primary-300:#8eafa1; --primary-400:#5f8e7c; --primary-500:#3a715e; --primary-600:#205b49; --primary-700:#0d4a38; --primary-800:#063b2e; --primary-900:#052f25; --primary-950:#03231b;
+  --premium-50:#fbf7ee; --premium-100:#f5ecd9; --premium-200:#e7d5ad; --premium-300:#dcc48e; --premium-400:#d1b471; --premium-500:#c6a15b; --premium-600:#b28b49; --premium-700:#956f38; --premium-800:#75572e; --premium-900:#5e4628; --premium-950:#382917;
+  --neutral-50:#fbf9f4; --neutral-100:#f5f2eb; --neutral-200:#e5e1d8; --neutral-300:#d2cec4; --neutral-400:#a6afa9; --neutral-500:#718078; --neutral-600:#52625a; --neutral-700:#405048; --neutral-800:#2c3a34; --neutral-900:#17231e; --neutral-950:#0b1511;
+
+  --focus-ring: 0 0 0 3px var(--primary-100);
+}
+
+/* ۲. تم سایبر ویولت (بنفش و ارغوانی فیتنس مدرن) */
+[data-theme="violet"] {
+  --primary: #6366f1;
+  --primary-hover: #4f46e5;
+  --primary-active: #4338ca;
+  --primary-soft: #f5f3ff;
+  --primary-soft-hover: #ede9fe;
+  --primary-border: #c4b5fd;
+
+  --premium: #a855f7;
+  --premium-hover: #9333ea;
+  --premium-soft: #faf5ff;
+  --premium-border: #e9d5ff;
+
+  --background: #f8fafc;
+  --background-soft: #ffffff;
+  --surface: #ffffff;
+  --surface-muted: #f1f5f9;
+
+  --foreground: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --text-subtle: #94a3b8;
+
+  --border: #e2e8f0;
+  --border-soft: #f1f5f9;
+  --border-strong: #cbd5e1;
+
+  --shadow-card: 0 1px 2px rgb(99 102 241 / .04), 0 10px 30px rgb(99 102 241 / .06);
+  --shadow-card-hover: 0 14px 36px rgb(99 102 241 / .12);
+
+  --primary-50:#f5f3ff; --primary-100:#ede9fe; --primary-200:#ddd6fe; --primary-300:#c4b5fd; --primary-400:#a78bfa; --primary-500:#818cf8; --primary-600:#6366f1; --primary-700:#4f46e5; --primary-800:#4338ca; --primary-900:#3730a3; --primary-950:#1e1b4b;
+  --premium-50:#faf5ff; --premium-100:#f3e8ff; --premium-200:#e9d5ff; --premium-300:#d8b4fe; --premium-400:#c084fc; --premium-500:#a855f7; --premium-600:#9333ea; --premium-700:#7e22ce; --premium-800:#6b21a8; --premium-900:#581c87; --premium-950:#3b0764;
+  --neutral-50:#f8fafc; --neutral-100:#f1f5f9; --neutral-200:#e2e8f0; --neutral-300:#cbd5e1; --neutral-400:#94a3b8; --neutral-500:#64748b; --neutral-600:#475569; --neutral-700:#334155; --neutral-800:#1e293b; --neutral-900:#0f172a; --neutral-950:#020617;
+
+  --focus-ring: 0 0 0 3px #ede9fe;
+}
+
+/* ========================================================
+   1. تم دارک لوکس و اصلاح‌شده (کربن بلک با کنتراست عالی)
+   ======================================================== */
+[data-theme="stealth"] {
+  --background: #090d16;
+  --foreground: #f8fafc;
+  --surface: #0f172a;
+  --surface-muted: #1e293b;
+  --border-soft: #334155;
+  --text-muted: #94a3b8;
+  --text-secondary: #cbd5e1;
+
+  --primary-50: #1e293b;
+  --primary-100: #334155;
+  --primary-200: #475569;
+  --primary-300: #64748b;
+  --primary-400: #94a3b8;
+  --primary-500: #cbd5e1;
+  --primary-600: #e2e8f0;
+  --primary-700: #f1f5f9;
+  --primary-800: #38bdf8; /* آبی یخی هایلایت برای دیده‌شدن عالی دکمه‌ها و نشانگرها */
+  --primary-900: #0284c7;
+}
+
+/* ========================================================
+   2. تم جدید دخترانه / باشگاه بانوان (Blush Berry / رز و تمشکی)
+   ======================================================== */
+[data-theme="berry"] {
+  --background: #fff5f7;
+  --foreground: #4a044e;
+  --surface: #ffffff;
+  --surface-muted: #fce7f3;
+  --border-soft: #fbcfe8;
+  --text-muted: #9d174d;
+  --text-secondary: #701a75;
+
+  --primary-50: #fdf2f8;
+  --primary-100: #fce7f3;
+  --primary-200: #fbcfe8;
+  --primary-300: #f472b6;
+  --primary-400: #e11d48;
+  --primary-500: #db2777;
+  --primary-600: #be185d;
+  --primary-700: #9d174d;
+  --primary-800: #db2777; /* سرخابی رز بسیار شیک و باوقار */
+  --primary-900: #831843;
+}
+
+
+/* ۴. تم ولت الکتریک (سبز پرانرژی و فسفری چربی‌سوزی/کراس‌فیت) */
+[data-theme="volt"] {
+  --primary: #16a34a;
+  --primary-hover: #15803d;
+  --primary-active: #166534;
+  --primary-soft: #f0fdf4;
+  --primary-soft-hover: #dcfce7;
+  --primary-border: #86efac;
+
+  --premium: #84cc16;
+  --premium-hover: #65a30d;
+  --premium-soft: #f7fee7;
+  --premium-border: #bef264;
+
+  --background: #f8fafc;
+  --background-soft: #ffffff;
+  --surface: #ffffff;
+  --surface-muted: #f1f5f9;
+
+  --foreground: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --text-subtle: #94a3b8;
+
+  --border: #e2e8f0;
+  --border-soft: #f1f5f9;
+  --border-strong: #cbd5e1;
+
+  --shadow-card: 0 1px 2px rgb(22 163 74 / .04), 0 10px 30px rgb(22 163 74 / .06);
+  --shadow-card-hover: 0 14px 36px rgb(22 163 74 / .12);
+
+  --primary-50:#f0fdf4; --primary-100:#dcfce7; --primary-200:#bbf7d0; --primary-300:#86efac; --primary-400:#4ade80; --primary-500:#22c55e; --primary-600:#16a34a; --primary-700:#15803d; --primary-800:#166534; --primary-900:#14532d; --primary-950:#052e16;
+  --premium-50:#f7fee7; --premium-100:#ecfccb; --premium-200:#d9f99d; --premium-300:#bef264; --premium-400:#a3e635; --premium-500:#84cc16; --premium-600:#65a30d; --premium-700:#4d7c0f; --premium-800:#3f6212; --premium-900:#365314; --premium-950:#1a2e05;
+  --neutral-50:#f8fafc; --neutral-100:#f1f5f9; --neutral-200:#e2e8f0; --neutral-300:#cbd5e1; --neutral-400:#94a3b8; --neutral-500:#64748b; --neutral-600:#475569; --neutral-700:#334155; --neutral-800:#1e293b; --neutral-900:#0f172a; --neutral-950:#020617;
+
+  --focus-ring: 0 0 0 3px #dcfce7;
+}
+
+/* مقادیر ثابت ساختاری و مقیاس‌ها */
+:root {
   --radius-sm: .625rem;
   --radius-md: .875rem;
   --radius-lg: 1.125rem;
   --radius-xl: 1.5rem;
   --radius-2xl: 1.75rem;
+  --radius-control: .75rem;
+  --radius-card: 1.125rem;
+  --shadow-soft: 0 1px 2px rgb(23 35 30 / .04);
 
-  --shadow-card: 0 1px 2px rgb(23 35 30 / .035), 0 10px 30px rgb(23 35 30 / .045);
-  --shadow-card-hover: 0 14px 36px rgb(23 35 30 / .09);
-
-  --primary-50:#edf5f1; --primary-100:#dceae4; --primary-200:#b9d1c7; --primary-300:#8eafa1; --primary-400:#5f8e7c; --primary-500:#3a715e; --primary-600:#205b49; --primary-700:#0d4a38; --primary-800:#063b2e; --primary-900:#052f25; --primary-950:#03231b;
-
-  /* alias: many components reference "brand-*" utilities — keep them mapped to the primary scale */
   --brand-50:var(--primary-50); --brand-100:var(--primary-100); --brand-200:var(--primary-200); --brand-300:var(--primary-300); --brand-400:var(--primary-400); --brand-500:var(--primary-500); --brand-600:var(--primary-600); --brand-700:var(--primary-700); --brand-800:var(--primary-800); --brand-900:var(--primary-900); --brand-950:var(--primary-950);
   --text: var(--foreground);
-  --premium-50:#fbf7ee; --premium-100:#f5ecd9; --premium-200:#e7d5ad; --premium-300:#dcc48e; --premium-400:#d1b471; --premium-500:#c6a15b; --premium-600:#b28b49; --premium-700:#956f38; --premium-800:#75572e; --premium-900:#5e4628; --premium-950:#382917;
+
   --accent-50:#eef0fb; --accent-100:#dde1f6; --accent-200:#b8c0ea; --accent-300:#8f9ddc; --accent-400:#6478c8; --accent-500:#4a5cae; --accent-600:#3a4790; --accent-700:#2f3973; --accent-800:#262d5c; --accent-900:#1e2449; --accent-950:#12162c;
   --info-50:#eef6fb; --info-100:#d9ecf6; --info-200:#b3d8ed; --info-300:#84bfe0; --info-400:#57a3d1; --info-500:#3387bd; --info-600:#276a9a; --info-700:#20567d; --info-800:#1c4665; --info-900:#193a53; --info-950:#0f2436;
-  --neutral-50:#fbf9f4; --neutral-100:#f5f2eb; --neutral-200:#e5e1d8; --neutral-300:#d2cec4; --neutral-400:#a6afa9; --neutral-500:#718078; --neutral-600:#52625a; --neutral-700:#405048; --neutral-800:#2c3a34; --neutral-900:#17231e; --neutral-950:#0b1511;
   --success-50:#edf8f1; --success-100:#d8efdf; --success-200:#b4dfc1; --success-600:#2f7d55; --success-700:#276443; --success-800:#225138;
   --warning-50:#fbf6e9; --warning-100:#f6eccd; --warning-200:#edd89b; --warning-600:#a87924; --warning-700:#875e20; --warning-800:#6e4d20;
   --danger-50:#faeeee; --danger-100:#f5dada; --danger-200:#ebbbbb; --danger-600:#b34b4b; --danger-700:#923e3e; --danger-800:#783636;
@@ -68,13 +203,28 @@
 }
 
 * { box-sizing: border-box; }
-html, body { min-height: 100%; }
+html, body { min-height: 100%; transition: background-color 200ms ease, color 200ms ease; }
 body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-vazirmatn), Vazirmatn, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
 button, input, select, textarea { font: inherit; }
 button, a, select { -webkit-tap-highlight-color: transparent; }
 ::selection { background: var(--primary-200); color: var(--primary-950); }
 
-.ui-card { border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface); box-shadow: var(--shadow-card); }
+.ui-card { border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-soft); transition: background-color 200ms ease, border-color 200ms ease; }
+.ui-card-flat { border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
+.ui-muted-box { border-radius: var(--radius-control); background: var(--surface-muted); }
+
 .ui-input { width:100%; border:1px solid var(--border); border-radius:var(--radius-md); background:var(--surface); color:var(--foreground); outline:none; transition:border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease; }
 .ui-input::placeholder { color: var(--text-subtle); }
 .ui-input:focus { border-color:var(--primary-600); box-shadow:0 0 0 3px var(--primary-100); outline:none; }
+
+.t-page-title { font-size: 1.375rem; line-height: 1.5; font-weight: 800; color: var(--foreground); letter-spacing: -.01em; }
+.t-section-title { font-size: .9375rem; line-height: 1.5; font-weight: 800; color: var(--foreground); }
+.t-caption { font-size: .75rem; line-height: 1.6; font-weight: 500; color: var(--text-muted); }
+.t-num { font-variant-numeric: tabular-nums; }
+
+:where(a, button, [role="tab"], summary):focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-control); }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+@media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+@media print { aside, header, footer, .no-print { display: none !important; } }

@@ -1,54 +1,67 @@
-"use client";
+import prisma from "@/lib/prisma";
+import MemberShell from "../components/MemberShell";
+import TuitionList from "../components/TuitionList";
 
-import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import TuitionForm from "../components/TuitionForm";
+export default async function TuitionPage({ params }) {
+  const { id } = await params;
+  const memberId = Number(id);
 
-export default function TuitionPage() {
-  const params = useParams();
-  const memberId = Number(params.id);
+  const [tuitions, periods] = Number.isInteger(memberId)
+    ? await Promise.all([
+        prisma.tuition.findMany({
+          where: { memberId, deletedAt: null },
+          orderBy: { paidAt: "desc" },
+          include: {
+            class: true,
+            coach: true,
+            discountCode: {
+              select: {
+                id: true,
+                code: true,
+                bearer: true,
+                coach: { select: { id: true, firstname: true, lastname: true } },
+              },
+            },
+          },
+        }),
+        prisma.tuitionPeriod.findMany({ where: { memberId } }),
+      ])
+    : [[], []];
 
-  const [memberName, setMemberName] = useState("");
-  const [enrollments, setEnrollments] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (!memberId) {
-      return;
-    }
-
-    async function fetchMember() {
-      try {
-        const res = await fetch(`/api/members/${memberId}`);
-        const data = await res.json();
-        if (res.ok) {
-          setMemberName(`${data.firstname || ""} ${data.lastname || ""}`.trim());
-          setEnrollments(data.enrollments || []);
+  const plainTuitions = tuitions.map((t) => ({
+    id: t.id,
+    classId: t.classId,
+    amount: Number(t.amount) || 0,
+    discountAmount: Number(t.discountAmount) || 0,
+    paymentMethod: t.paymentMethod,
+    discountCode: t.discountCode
+      ? {
+          code: t.discountCode.code,
+          bearer: t.discountCode.bearer,
+          coach: t.discountCode.coach
+            ? {
+                firstname: t.discountCode.coach.firstname,
+                lastname: t.discountCode.coach.lastname,
+              }
+            : null,
         }
-      } catch (err) {
-        console.error("خطا در دریافت اطلاعات شاگرد:", err);
-      } finally {
-        setLoading(false);
-      }
-    }
+      : null,
+    paidAt: t.paidAt ? t.paidAt.toISOString() : null,
+    class: t.class ? { id: t.class.id, title: t.class.title } : null,
+    coach: t.coach ? { firstname: t.coach.firstname, lastname: t.coach.lastname } : null,
+  }));
 
-    fetchMember();
-  }, [memberId]);
-
-  if (!memberId) {
-    return (
-      <div className="p-6 max-w-2xl mx-auto bg-danger-50 text-danger-600 rounded">
-        شناسه شاگرد نامعتبر است.
-      </div>
-    );
-  }
+  const plainPeriods = periods.map((p) => ({
+    tuitionId: p.tuitionId,
+    isActive: p.isActive,
+    endDate: p.endDate ? p.endDate.toISOString() : null,
+    usedSessions: p.usedSessions,
+    totalSessions: p.totalSessions,
+  }));
 
   return (
-    <div className="p-6 max-w-2xl mx-auto bg-neutral-100 rounded shadow-sm">
-      <h1 className="text-2xl font-bold mb-4 text-neutral-800">
-        ثبت شهریه برای شاگرد: {loading ? "در حال بارگذاری..." : memberName || "—"}
-      </h1>
-      <TuitionForm memberId={memberId} enrollments={enrollments} />
-    </div>
+    <MemberShell memberId={memberId} activeTab="finance">
+      <TuitionList tuitions={plainTuitions} tuitionPeriods={plainPeriods} />
+    </MemberShell>
   );
 }

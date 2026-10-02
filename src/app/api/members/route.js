@@ -24,6 +24,8 @@ const LEVELS = new Set([
   "PROFESSIONAL",
 ]);
 
+const GENDERS = new Set(["MALE", "FEMALE"]);
+
 const FITNESS_GOALS = new Set([
   "WEIGHT_LOSS",
   "MUSCLE_GAIN",
@@ -113,6 +115,14 @@ export async function POST(request) {
       );
     }
 
+    const gender = body.gender || null;
+    if (gender && !GENDERS.has(gender)) {
+      return NextResponse.json(
+        { error: "جنسیت نامعتبر است." },
+        { status: 400 }
+      );
+    }
+
     const fitnessGoal = body.fitnessGoal || null;
     if (fitnessGoal && !FITNESS_GOALS.has(fitnessGoal)) {
       return NextResponse.json(
@@ -166,6 +176,7 @@ export async function POST(request) {
           ? String(body.coachOpinion ?? body.coachOpinion).trim()
           : null,
         birthDay,
+        gender,
         insuranceCode: body.insuranceCode
           ? String(body.insuranceCode).trim()
           : null,

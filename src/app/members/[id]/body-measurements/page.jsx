@@ -365,7 +365,7 @@ return ( <div className="space-y-6"> <SectionHeader
 return ( <div className="space-y-6">
 {/* Header */} <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between"> <div className="flex items-start gap-3">
 <Link
-href={`/members/${memberId}`}
+href={`/members/${memberId}?tab=body`}
 className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50"
 title="بازگشت به صفحه شاگرد"
 > <ArrowRight size={18} /> </Link>
@@ -979,7 +979,7 @@ ratio *
             x={point.x}
             y={height - 8}
             textAnchor="middle"
-            className="fill-slate-400 text-[10px]"
+            className="fill-slate-400 text-[11px]"
           >
             {formatDate(point.date)}
           </text>

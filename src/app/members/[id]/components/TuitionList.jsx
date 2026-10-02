@@ -1,7 +1,9 @@
 
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
+import ClassFilter from "./ClassFilter";
+import DiscountCodeBadge from "@/components/payments/DiscountCodeBadge";
 import {
   AlertCircle,
   Banknote,
@@ -82,7 +84,7 @@ function StatCard({
 
   return (
     <div
-      className={`rounded-3xl border p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${selectedTone.wrapper}`}
+      className={`rounded-2xl border p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${selectedTone.wrapper}`}
     >
       <div className="flex items-center justify-between gap-3" dir="rtl">
         <div className="min-w-0 text-right">
@@ -164,7 +166,8 @@ export default function TuitionList({
     return tuitions.filter(Boolean);
   }, [tuitions]);
 
-  const displayedTuitions = validTuitions.slice(0, 4);
+  const [classFilter, setClassFilter] = useState("all");
+  const [showAll, setShowAll] = useState(false);
 
   const validPeriods = useMemo(() => {
     if (!Array.isArray(tuitionPeriods)) return [];
@@ -172,16 +175,34 @@ export default function TuitionList({
     return tuitionPeriods.filter(Boolean);
   }, [tuitionPeriods]);
 
+  const classOptions = useMemo(() => {
+    const map = new Map();
+    validTuitions.forEach((t) => {
+      if (t.class?.id && !map.has(t.class.id)) map.set(t.class.id, { id: t.class.id, title: t.class.title });
+    });
+    return [...map.values()];
+  }, [validTuitions]);
+
+  const filteredTuitions = useMemo(
+    () =>
+      classFilter === "all"
+        ? validTuitions
+        : validTuitions.filter((t) => String(t.class?.id) === classFilter),
+    [validTuitions, classFilter]
+  );
+
+  const displayedTuitions = showAll ? filteredTuitions : filteredTuitions.slice(0, 5);
+
   const totalAmount = useMemo(() => {
-    return validTuitions.reduce(
+    return filteredTuitions.reduce(
       (sum, tuition) => sum + Number(tuition.amount || 0),
       0
     );
-  }, [validTuitions]);
+  }, [filteredTuitions]);
 
   const lastPayment = useMemo(() => {
     return (
-      [...validTuitions]
+      [...filteredTuitions]
         .filter((tuition) => tuition.paidAt)
         .sort(
           (first, second) =>
@@ -189,7 +210,7 @@ export default function TuitionList({
             new Date(first.paidAt).getTime()
         )[0]?.paidAt || null
     );
-  }, [validTuitions]);
+  }, [filteredTuitions]);
 
   const getTuitionPeriod = (tuitionId) => {
     return validPeriods.find(
@@ -201,7 +222,7 @@ export default function TuitionList({
   if (validTuitions.length === 0) {
     return (
       <div
-        className="mt-4 flex items-start gap-3 rounded-3xl border border-neutral-100 bg-white p-5 text-right shadow-sm"
+        className="mt-4 flex items-start gap-3 rounded-2xl border border-neutral-100 bg-white p-5 text-right shadow-sm"
         dir="rtl"
       >
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-neutral-100 text-neutral-500">
@@ -235,22 +256,26 @@ export default function TuitionList({
           </h2>
 
           <p className="mt-1 text-[11px] text-neutral-400">
-            نمایش ۴ پرداخت اخیر از{" "}
-            {toPersianDigits(validTuitions.length)} پرداخت
-          </p>
-
-          <p className="mt-0.5 text-[11px] text-neutral-400">
             گزارش پرداخت‌ها و وضعیت دوره‌های آموزشی
           </p>
         </div>
       </div>
+
+      <ClassFilter
+        classes={classOptions}
+        value={classFilter}
+        onChange={(v) => {
+          setClassFilter(v);
+          setShowAll(false);
+        }}
+      />
 
       {/* کارت‌های آماری */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatCard
           icon={CreditCard}
           label="تعداد پرداخت‌ها"
-          value={toPersianDigits(validTuitions.length)}
+          value={toPersianDigits(filteredTuitions.length)}
           tone="indigo"
         />
 
@@ -270,7 +295,7 @@ export default function TuitionList({
       </div>
 
       {/* جدول */}
-      <div className="overflow-hidden rounded-3xl border border-neutral-100 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-2xl border border-neutral-100 bg-white shadow-sm">
         {/* هدر جدول */}
         <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-4">
           <div>
@@ -279,7 +304,7 @@ export default function TuitionList({
             </h3>
 
             <p className="mt-1 text-[11px] text-neutral-400">
-              {toPersianDigits(validTuitions.length)} پرداخت ثبت‌شده
+              نمایش {toPersianDigits(displayedTuitions.length)} از {toPersianDigits(filteredTuitions.length)} پرداخت
             </p>
           </div>
 
@@ -343,8 +368,11 @@ export default function TuitionList({
                     </td>
 
                     {/* مبلغ */}
-                    <td className="whitespace-nowrap px-5 py-4 font-bold text-neutral-700">
-                      {formatAmount(tuition.amount)}
+                    <td className="px-5 py-4 font-bold text-neutral-700">
+                      <div className="whitespace-nowrap">{formatAmount(tuition.amount)}</div>
+                      {tuition.discountCode && (
+                        <DiscountCodeBadge discountCode={tuition.discountCode} className="mt-1.5 font-normal" />
+                      )}
                     </td>
 
                     {/* استاد */}
@@ -422,6 +450,10 @@ export default function TuitionList({
                   </strong>
                 </div>
 
+                {tuition.discountCode && (
+                  <DiscountCodeBadge discountCode={tuition.discountCode} />
+                )}
+
                 {/* جزئیات */}
                 <div className="grid grid-cols-2 gap-2 rounded-2xl bg-neutral-50/80 p-3 text-[11px]">
                   <div>
@@ -470,6 +502,18 @@ export default function TuitionList({
             );
           })}
         </div>
+
+        {filteredTuitions.length > 5 && (
+          <div className="border-t border-neutral-100 p-4 text-center">
+            <button
+              type="button"
+              onClick={() => setShowAll((v) => !v)}
+              className="inline-flex h-10 items-center justify-center rounded-2xl border border-primary-100 bg-primary-50 px-4 text-xs font-bold text-primary-600 transition hover:bg-primary-600 hover:text-white"
+            >
+              {showAll ? "نمایش کمتر" : "نمایش همه پرداخت‌ها"}
+            </button>
+          </div>
+        )}
       </div>
     </section>
   );

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
+import { parseCoachFinance, serializeCoachFinance } from "@/lib/tuitionShare";
 
 function parseDate(value) {
   if (!value) return null;
@@ -35,10 +36,16 @@ export async function GET() {
         address: true,
         bio: true,
         image: true,
+        classShareType: true,
+        classShareValue: true,
+        planShareType: true,
+        planShareValue: true,
+        workoutPlanPrice: true,
+        nutritionPlanPrice: true,
       },
     });
 
-    return NextResponse.json({ coaches });
+    return NextResponse.json({ coaches: coaches.map(serializeCoachFinance) });
   } catch (error) {
     console.error("GET /api/coaches error:", error);
     return NextResponse.json({ error: "خطا در دریافت فهرست مربی‌ها." }, { status: 500 });
@@ -81,6 +88,11 @@ export async function POST(request) {
       }
     }
 
+    const finance = parseCoachFinance(body);
+    if (finance.error) {
+      return NextResponse.json({ error: finance.error }, { status: 400 });
+    }
+
     const coach = await prisma.coach.create({
       data: {
         firstname,
@@ -95,10 +107,11 @@ export async function POST(request) {
         address: body.address ? String(body.address).trim() : null,
         bio: body.bio ? String(body.bio).trim() : null,
         image: body.image ? String(body.image).trim() : null,
+        ...finance.data,
       },
     });
 
-    return NextResponse.json(coach, { status: 201 });
+    return NextResponse.json(serializeCoachFinance(coach), { status: 201 });
   } catch (error) {
     console.error("POST /api/coaches error:", error);
 

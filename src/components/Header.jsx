@@ -89,8 +89,11 @@ export default function Header() {
     .filter((group) => group.items.length > 0);
 
   return (
-    <header dir="rtl" className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur-xl">
-      <div className="mx-auto flex min-h-[70px] items-center gap-4 px-4 sm:px-6 lg:px-8">
+    <header
+      dir="rtl"
+      className="sticky top-0 z-30 border-b border-[var(--border-soft)] bg-[var(--surface)]/90 backdrop-blur-xl transition-colors"
+    >
+      <div className="mx-auto flex min-h-[68px] items-center gap-4 px-4 sm:px-6 lg:px-8">
         <div className="min-w-0 shrink-0">
           <PageTitle pathname={pathname} />
         </div>
@@ -108,8 +111,12 @@ export default function Header() {
                 <UserRound size={18} strokeWidth={2} />
               </div>
               <div className="text-right leading-none">
-                <div className="max-w-[120px] truncate text-xs font-black text-[var(--foreground)]">{user.username || "کاربر"}</div>
-                <span className="mt-1 inline-flex rounded-md bg-[var(--primary-soft)] px-1.5 py-0.5 text-[9px] font-bold text-[var(--primary)]">{roleLabel}</span>
+                <div className="max-w-[120px] truncate text-xs font-extrabold text-[var(--foreground)]">
+                  {user.username || "کاربر"}
+                </div>
+                <span className="mt-1 inline-flex rounded-md bg-[var(--primary-soft)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--primary)]">
+                  {roleLabel}
+                </span>
               </div>
             </div>
           )}
@@ -117,13 +124,23 @@ export default function Header() {
           {status !== "loading" && (
             <>
               {isLoggedIn ? (
-                <button type="button" onClick={handleLogout} title="خروج" aria-label="خروج"
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] transition-all duration-200 hover:border-danger-200 hover:bg-danger-50 hover:text-danger-700">
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  title="خروج"
+                  aria-label="خروج"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border-soft)] bg-[var(--surface)] text-[var(--text-muted)] transition-all duration-200 hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-500"
+                >
                   <LogOut size={18} strokeWidth={2} />
                 </button>
               ) : (
-                <button type="button" onClick={handleLogin} title="ورود" aria-label="ورود"
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--primary-border)] bg-[var(--primary-soft)] text-[var(--primary)] transition-all duration-200 hover:bg-[var(--primary-soft-hover)]">
+                <button
+                  type="button"
+                  onClick={handleLogin}
+                  title="ورود"
+                  aria-label="ورود"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--primary-border)] bg-[var(--primary-soft)] text-[var(--primary)] transition-all duration-200 hover:bg-[var(--primary-soft-hover)]"
+                >
                   <LogIn size={18} strokeWidth={2} />
                 </button>
               )}
@@ -131,14 +148,20 @@ export default function Header() {
           )}
 
           {isLoggedIn && (
-            <button type="button" onClick={() => setOpen((v) => !v)} aria-label={open ? "بستن منو" : "باز کردن منو"} aria-expanded={open}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] transition-all duration-200 hover:border-[var(--primary-border)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] lg:hidden">
+            <button
+              type="button"
+              onClick={() => setOpen((v) => !v)}
+              aria-label={open ? "بستن منو" : "باز کردن منو"}
+              aria-expanded={open}
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border-soft)] bg-[var(--surface)] text-[var(--text-secondary)] transition-all duration-200 hover:border-[var(--primary-border)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] lg:hidden"
+            >
               {open ? <X size={20} strokeWidth={2} /> : <Menu size={20} strokeWidth={2} />}
             </button>
           )}
         </div>
       </div>
 
+      {/* نوار کاربری موبایل */}
       {isLoggedIn && user && (
         <div className="border-t border-[var(--border-soft)] bg-[var(--surface-muted)]/70 px-4 py-3 sm:hidden">
           <div className="flex items-center gap-3">
@@ -146,8 +169,12 @@ export default function Header() {
               <UserRound size={19} />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-black text-[var(--foreground)]">{user.username || "کاربر"}</div>
-              <span className="mt-1 inline-flex rounded-md bg-[var(--primary-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--primary)]">{roleLabel}</span>
+              <div className="truncate text-sm font-extrabold text-[var(--foreground)]">
+                {user.username || "کاربر"}
+              </div>
+              <span className="mt-1 inline-flex rounded-md bg-[var(--primary-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--primary)]">
+                {roleLabel}
+              </span>
             </div>
           </div>
           <div className="mt-3">
@@ -156,20 +183,37 @@ export default function Header() {
         </div>
       )}
 
+      {/* منوی بازشونده موبایل */}
       {open && isLoggedIn && (
         <div className="border-t border-[var(--border-soft)] bg-[var(--surface)] px-4 py-4 shadow-lg lg:hidden">
           <nav aria-label="منوی موبایل" className="space-y-6">
             {visibleGroups.map((group) => (
               <div key={group.title}>
-                <p className="mb-2 px-2 text-[10px] font-black tracking-wide text-[var(--text-muted)]">{group.title}</p>
+                <p className="mb-2 px-2 text-[11px] font-extrabold tracking-wide text-[var(--text-muted)]">
+                  {group.title}
+                </p>
                 <div className="space-y-1">
                   {group.items.map((item) => {
                     const Icon = item.icon;
                     const active = isActive(item.href);
                     return (
-                      <Link key={item.href} href={item.href} onClick={() => setOpen(false)}
-                        className={`group flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-bold transition-all duration-200 ${active ? "bg-[var(--primary-soft)] text-[var(--primary)]" : "text-[var(--text-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)]"}`}>
-                        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-all ${active ? "bg-[var(--primary)] text-white shadow-sm" : "bg-[var(--surface-muted)] text-[var(--text-muted)] group-hover:bg-white group-hover:text-[var(--primary)]"}`}>
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setOpen(false)}
+                        className={`group flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold transition-all ${
+                          active
+                            ? "bg-[var(--primary-soft)] text-[var(--primary)]"
+                            : "text-[var(--text-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)]"
+                        }`}
+                      >
+                        <span
+                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-all ${
+                            active
+                              ? "bg-[var(--primary)] text-white shadow-sm"
+                              : "bg-[var(--surface-muted)] text-[var(--text-muted)] group-hover:bg-[var(--surface)] group-hover:text-[var(--primary)]"
+                          }`}
+                        >
                           <Icon size={18} strokeWidth={2} />
                         </span>
                         <span className="flex-1">{item.label}</span>
@@ -189,9 +233,9 @@ export default function Header() {
 
 function PageTitle({ pathname }) {
   const titles = [
-    { href: "/members", label: "مدیریت اعضا", icon: Users },
+    { href: "/members/new", label: "ثبت شاگرد جدید", icon: UserPlus },
+    { href: "/members", label: "شاگردها", icon: Users },
     { href: "/classes", label: "مدیریت کلاس‌ها", icon: Dumbbell },
-    { href: "/members/new", label: "ثبت عضو جدید", icon: UserPlus },
     { href: "/payments", label: "شهریه و پرداخت‌ها", icon: WalletCards },
     { href: "/reports/payments", label: "گزارش مالی", icon: BarChart3 },
     { href: "/attendances", label: "حضور و غیاب", icon: ClipboardCheck },
@@ -208,8 +252,9 @@ function PageTitle({ pathname }) {
         <Icon size={18} strokeWidth={2} />
       </div>
       <div>
-        <h2 className="text-sm font-black text-[var(--foreground)] sm:text-base">{current?.label || "داشبورد مدیریت باشگاه"}</h2>
-        <p className="mt-0.5 hidden text-[10px] font-semibold text-[var(--text-muted)] sm:block">سامانه مدیریت باشگاه</p>
+        <p className="text-sm font-extrabold text-[var(--foreground)] sm:text-base">
+          {current?.label || "داشبورد"}
+        </p>
       </div>
     </div>
   );

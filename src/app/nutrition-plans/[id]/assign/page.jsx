@@ -1,34 +1,591 @@
+
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, UserPlus } from "lucide-react";
+
+function getInitialMemberId() {
+  if (typeof window === "undefined") {
+    return "";
+  }
+
+  const id = Number(
+    new URLSearchParams(window.location.search).get("memberId")
+  );
+
+  return Number.isInteger(id) && id > 0 ? String(id) : "";
+}
+
+function getInitialLocked() {
+  return Boolean(getInitialMemberId());
+}
+
+function normalizeTargetValue(value) {
+  return value ?? "";
+}
 
 export default function AssignNutritionPlanPage({ params }) {
   const [id, setId] = useState(null);
   const [data, setData] = useState(null);
-  const [memberId, setMemberId] = useState("");
+
+  const [memberId, setMemberId] = useState(getInitialMemberId);
   const [periodId, setPeriodId] = useState("");
+
+  const [targetCalories, setTargetCalories] = useState("");
+  const [targetProtein, setTargetProtein] = useState("");
+  const [targetCarbs, setTargetCarbs] = useState("");
+  const [targetFat, setTargetFat] = useState("");
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
+  const [locked, setLocked] = useState(getInitialLocked);
+
+  /*
+   * دریافت اطلاعات برنامه و شاگردها
+   */
   useEffect(() => {
     let cancelled = false;
-    Promise.resolve(params).then(({ id: routeId }) => { setId(routeId); return fetch(`/api/nutrition-plans/${routeId}/assign`, { cache: "no-store" }); }).then(async (res) => { const json = await res.json(); if (!res.ok) throw new Error(json?.error || "دریافت اطلاعات اختصاص انجام نشد."); if (!cancelled) setData(json); }).catch((err) => !cancelled && setError(err.message)).finally(() => !cancelled && setLoading(false));
-    return () => { cancelled = true; };
+
+    async function loadData() {
+      try {
+        const resolvedParams = await Promise.resolve(params);
+        const routeId = resolvedParams?.id;
+
+        if (!routeId) {
+          throw new Error("شناسه برنامه غذایی معتبر نیست.");
+        }
+
+        if (cancelled) {
+          return;
+        }
+
+        setId(routeId);
+
+        const res = await fetch(
+          `/api/nutrition-plans/${routeId}/assign`,
+          {
+            cache: "no-store",
+          }
+        );
+
+        const json = await res.json().catch(() => null);
+
+        if (!res.ok) {
+          throw new Error(
+            json?.error ||
+              "دریافت اطلاعات اختصاص انجام نشد."
+          );
+        }
+
+        if (cancelled) {
+          return;
+        }
+
+        setData(json);
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err?.message ||
+              "دریافت اطلاعات اختصاص انجام نشد."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void loadData();
+
+    return () => {
+      cancelled = true;
+    };
   }, [params]);
 
-  const selectedMember = useMemo(() => data?.members?.find((member) => Number(member.id) === Number(memberId)) || null, [data, memberId]);
+  /*
+   * شاگرد انتخاب‌شده
+   */
+  const selectedMember = useMemo(() => {
+    if (!data?.members?.length || !memberId) {
+      return null;
+    }
 
-  function selectMember(value) { setMemberId(value); setPeriodId(""); setMessage(""); }
+    return (
+      data.members.find(
+        (member) =>
+          Number(member.id) === Number(memberId)
+      ) || null
+    );
+  }, [data, memberId]);
 
-  async function assign(event) {
-    event.preventDefault(); setSaving(true); setError(""); setMessage("");
-    try { const res = await fetch(`/api/nutrition-plans/${id}/assign`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ memberId: Number(memberId), tuitionPeriodId: Number(periodId) }) }); const json = await res.json(); if (!res.ok) throw new Error(json?.error || "اختصاص برنامه انجام نشد."); setMessage("برنامه با موفقیت به شاگرد اختصاص داده شد."); } catch (err) { setError(err.message); } finally { setSaving(false); }
+  /*
+   * اگر memberId از URL آمده باشد و شاگرد در لیست پیدا شود،
+   * آن شاگرد قفل می‌شود.
+   *
+   * توجه:
+   * این effect فقط بعد از دریافت اطلاعات سرور اجرا می‌شود.
+   * setState داخل callback async انجام می‌شود تا با rule جدید
+   * set-state-in-effect تداخل نداشته باشد.
+   */
+  useEffect(() => {
+    if (!data?.members?.length || !memberId) {
+      return;
+    }
+
+    const preselected = data.members.find(
+      (member) =>
+        Number(member.id) === Number(memberId)
+    );
+
+    if (!preselected) {
+      return;
+    }
+
+    const singlePeriod =
+      preselected.tuitionPeriods?.length === 1
+        ? preselected.tuitionPeriods[0]
+        : null;
+
+    queueMicrotask(() => {
+      setLocked(true);
+
+      if (
+        singlePeriod &&
+        !periodId
+      ) {
+        setPeriodId(String(singlePeriod.id));
+      }
+    });
+  }, [data, memberId, periodId]);
+
+  /*
+   * مقدارهای هدف تغذیه‌ای قالب.
+   *
+   * اگر کاربر قبلاً چیزی وارد کرده باشد، آن مقدار دست‌نخورده
+   * می‌ماند. فقط مقدار خالی از مقدار قالب پر می‌شود.
+   */
+  useEffect(() => {
+    if (!data?.template) {
+      return;
+    }
+
+    const template = data.template;
+
+    queueMicrotask(() => {
+      setTargetCalories((current) =>
+        current === ""
+          ? normalizeTargetValue(
+              template.targetCalories
+            )
+          : current
+      );
+
+      setTargetProtein((current) =>
+        current === ""
+          ? normalizeTargetValue(
+              template.targetProtein
+            )
+          : current
+      );
+
+      setTargetCarbs((current) =>
+        current === ""
+          ? normalizeTargetValue(
+              template.targetCarbs
+            )
+          : current
+      );
+
+      setTargetFat((current) =>
+        current === ""
+          ? normalizeTargetValue(
+              template.targetFat
+            )
+          : current
+      );
+    });
+  }, [data]);
+
+  function selectMember(value) {
+    setMemberId(value);
+    setPeriodId("");
+    setMessage("");
+    setLocked(false);
   }
 
-  if (loading) return <div dir="rtl" className="p-10 text-center text-sm font-bold">در حال دریافت...</div>;
-  return <main dir="rtl" className="min-h-screen bg-neutral-50 p-4 md:p-8"><div className="mx-auto max-w-4xl space-y-6"><Link href={`/nutrition-plans/${id}`} className="inline-flex items-center gap-2 text-xs font-bold text-neutral-500"><ArrowRight size={16}/>بازگشت</Link><section className="rounded-3xl bg-neutral-900 p-6 text-white"><div className="text-xs text-white/50">اختصاص برنامه غذایی</div><h1 className="mt-2 text-2xl font-black">{data?.template?.title}</h1><p className="mt-2 text-sm text-white/60">نسخه مستقل برای شاگرد ساخته می‌شود و تغییرات بعدی قالب اصلی روی آن اعمال نمی‌شود.</p></section>{error && <div className="rounded-2xl bg-red-50 p-4 text-sm font-bold text-red-700">{error}</div>}{message && <div className="rounded-2xl bg-emerald-50 p-4 text-sm font-bold text-emerald-700">{message}</div>}<form onSubmit={assign} className="rounded-3xl border border-neutral-200 bg-white p-6 shadow-sm space-y-5"><label className="block space-y-2"><span className="text-xs font-black">شاگرد</span><select className="h-12 w-full rounded-xl border border-neutral-200 px-3 text-sm outline-none" value={memberId} onChange={(e) => selectMember(e.target.value)}><option value="">انتخاب شاگرد</option>{data?.members?.map((member) => <option key={member.id} value={member.id}>{member.firstname} {member.lastname} — {member.nationalCode}</option>)}</select></label><label className="block space-y-2"><span className="text-xs font-black">دوره شهریه فعال</span><select className="h-12 w-full rounded-xl border border-neutral-200 px-3 text-sm outline-none" value={periodId} onChange={(e) => setPeriodId(e.target.value)} disabled={!selectedMember}><option value="">انتخاب دوره</option>{selectedMember?.tuitionPeriods?.map((period) => <option key={period.id} value={period.id}>{period.class?.title || "بدون کلاس"} — تا {new Date(period.endDate).toLocaleDateString("fa-IR")}</option>)}</select></label>{selectedMember && !selectedMember.tuitionPeriods?.length && <div className="rounded-xl bg-amber-50 p-4 text-xs font-bold text-amber-700">این شاگرد دوره شهریه فعال ندارد.</div>}<button disabled={saving || !memberId || !periodId} className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary-600 px-5 text-sm font-black text-white"><UserPlus size={16}/>{saving ? "در حال اختصاص..." : "اختصاص برنامه"}</button></form></div></main>;
+  /*
+   * وقتی فقط یک دوره فعال وجود دارد،
+   * آن دوره به‌صورت پیش‌فرض انتخاب می‌شود.
+   */
+  const availablePeriods =
+    selectedMember?.tuitionPeriods || [];
+
+  const effectivePeriodId = periodId
+    ? periodId
+    : availablePeriods.length === 1
+      ? String(availablePeriods[0].id)
+      : "";
+
+  const canSubmit = Boolean(
+    memberId && effectivePeriodId
+  );
+
+  async function assign(event) {
+    event.preventDefault();
+
+    if (saving) {
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    setMessage("");
+
+    try {
+      if (!id) {
+        throw new Error(
+          "شناسه برنامه غذایی مشخص نیست."
+        );
+      }
+
+      if (!memberId) {
+        throw new Error("شاگرد را انتخاب کنید.");
+      }
+
+      if (!effectivePeriodId) {
+        throw new Error(
+          "دوره شهریه فعال را انتخاب کنید."
+        );
+      }
+
+      const res = await fetch(
+        `/api/nutrition-plans/${id}/assign`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            memberId: Number(memberId),
+            tuitionPeriodId: Number(
+              effectivePeriodId
+            ),
+            targetCalories,
+            targetProtein,
+            targetCarbs,
+            targetFat,
+          }),
+        }
+      );
+
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok) {
+        throw new Error(
+          json?.error ||
+            "اختصاص برنامه انجام نشد."
+        );
+      }
+
+      setMessage(
+        "برنامه با موفقیت به شاگرد اختصاص داده شد."
+      );
+    } catch (err) {
+      setError(
+        err?.message ||
+          "خطا در اختصاص برنامه غذایی."
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div
+        dir="rtl"
+        className="p-10 text-center text-sm font-bold"
+      >
+        در حال دریافت...
+      </div>
+    );
+  }
+
+  return (
+    <main
+      dir="rtl"
+      className="min-h-screen bg-neutral-50 p-4 md:p-8"
+    >
+      <div className="mx-auto max-w-4xl space-y-6">
+        {/* بازگشت */}
+        <Link
+          href={`/nutrition-plans/${id}`}
+          className="inline-flex items-center gap-2 text-xs font-bold text-neutral-500"
+        >
+          <ArrowRight size={16} />
+          بازگشت
+        </Link>
+
+        {/* هدر */}
+        <section className="rounded-2xl bg-neutral-900 p-6 text-white">
+          <div className="text-xs text-white/50">
+            اختصاص برنامه غذایی
+          </div>
+
+          <h1 className="mt-2 text-2xl font-extrabold">
+            {data?.template?.title}
+          </h1>
+
+          <p className="mt-2 text-sm text-white/60">
+            نسخه مستقل برای شاگرد ساخته می‌شود و
+            تغییرات بعدی قالب اصلی روی آن اعمال
+            نمی‌شود.
+          </p>
+        </section>
+
+        {/* خطا */}
+        {error && (
+          <div className="rounded-2xl bg-red-50 p-4 text-sm font-bold text-red-700">
+            {error}
+          </div>
+        )}
+
+        {/* پیام موفقیت */}
+        {message && (
+          <div className="rounded-2xl bg-emerald-50 p-4 text-sm font-bold text-emerald-700">
+            {message}
+          </div>
+        )}
+
+        {/* فرم */}
+        <form
+          onSubmit={assign}
+          className="space-y-5 rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm"
+        >
+          {/* شاگرد */}
+          <label className="block space-y-2">
+            <span className="text-xs font-extrabold">
+              شاگرد
+            </span>
+
+            {locked && selectedMember ? (
+              <div className="flex h-12 items-center justify-between rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-sm font-bold">
+                <span>
+                  {selectedMember.firstname}{" "}
+                  {selectedMember.lastname}
+
+                  {selectedMember.nationalCode
+                    ? ` — ${selectedMember.nationalCode}`
+                    : ""}
+                </span>
+
+                <Link
+                  href={`/nutrition-plans/${id}/assign`}
+                  className="text-xs font-bold text-primary-600"
+                >
+                  تغییر شاگرد
+                </Link>
+              </div>
+            ) : (
+              <select
+                className="h-12 w-full rounded-xl border border-neutral-200 px-3 text-sm outline-none"
+                value={memberId}
+                onChange={(e) =>
+                  selectMember(e.target.value)
+                }
+              >
+                <option value="">
+                  انتخاب شاگرد
+                </option>
+
+                {data?.members?.map((member) => (
+                  <option
+                    key={member.id}
+                    value={member.id}
+                  >
+                    {member.firstname}{" "}
+                    {member.lastname}
+
+                    {member.nationalCode
+                      ? ` — ${member.nationalCode}`
+                      : ""}
+                  </option>
+                ))}
+              </select>
+            )}
+          </label>
+
+          {/* دوره شهریه */}
+          <label className="block space-y-2">
+            <span className="text-xs font-extrabold">
+              دوره شهریه فعال
+            </span>
+
+            <select
+              className="h-12 w-full rounded-xl border border-neutral-200 px-3 text-sm outline-none"
+              value={effectivePeriodId}
+              onChange={(e) =>
+                setPeriodId(e.target.value)
+              }
+              disabled={!selectedMember}
+            >
+              <option value="">
+                انتخاب دوره
+              </option>
+
+              {selectedMember?.tuitionPeriods?.map(
+                (period) => (
+                  <option
+                    key={period.id}
+                    value={period.id}
+                  >
+                    {period.class?.title ||
+                      "بدون کلاس"}{" "}
+                    — تا{" "}
+                    {new Date(
+                      period.endDate
+                    ).toLocaleDateString(
+                      "fa-IR"
+                    )}
+                  </option>
+                )
+              )}
+            </select>
+          </label>
+
+          {/* اهداف تغذیه‌ای */}
+          <div className="space-y-3 rounded-2xl border border-neutral-200 bg-neutral-50 p-4">
+            <div>
+              <div className="text-xs font-extrabold">
+                هدف تغذیه‌ای برنامه
+              </div>
+
+              <p className="mt-1 text-[11px] leading-5 text-neutral-500">
+                در لحظه اختصاص روی نسخه مستقل
+                شاگرد ذخیره می‌شود و بعداً قابل
+                ویرایش است. اگر قالب هدف داشته
+                باشد، به‌صورت پیش‌فرض از قالب پر
+                می‌شود.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              {/* کالری */}
+              <label className="space-y-1">
+                <span className="text-[11px] font-bold text-neutral-500">
+                  کالری
+                </span>
+
+                <input
+                  type="number"
+                  min="800"
+                  max="6000"
+                  value={targetCalories}
+                  onChange={(e) =>
+                    setTargetCalories(
+                      e.target.value
+                    )
+                  }
+                  className="h-10 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm font-bold"
+                  placeholder="اختیاری"
+                />
+              </label>
+
+              {/* پروتئین */}
+              <label className="space-y-1">
+                <span className="text-[11px] font-bold text-neutral-500">
+                  پروتئین (g)
+                </span>
+
+                <input
+                  type="number"
+                  min="0"
+                  max="500"
+                  value={targetProtein}
+                  onChange={(e) =>
+                    setTargetProtein(
+                      e.target.value
+                    )
+                  }
+                  className="h-10 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm font-bold"
+                  placeholder="اختیاری"
+                />
+              </label>
+
+              {/* کربوهیدرات */}
+              <label className="space-y-1">
+                <span className="text-[11px] font-bold text-neutral-500">
+                  کربوهیدرات (g)
+                </span>
+
+                <input
+                  type="number"
+                  min="0"
+                  max="1000"
+                  value={targetCarbs}
+                  onChange={(e) =>
+                    setTargetCarbs(
+                      e.target.value
+                    )
+                  }
+                  className="h-10 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm font-bold"
+                  placeholder="اختیاری"
+                />
+              </label>
+
+              {/* چربی */}
+              <label className="space-y-1">
+                <span className="text-[11px] font-bold text-neutral-500">
+                  چربی (g)
+                </span>
+
+                <input
+                  type="number"
+                  min="0"
+                  max="400"
+                  value={targetFat}
+                  onChange={(e) =>
+                    setTargetFat(
+                      e.target.value
+                    )
+                  }
+                  className="h-10 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm font-bold"
+                  placeholder="اختیاری"
+                />
+              </label>
+            </div>
+          </div>
+
+          {/* نبودن دوره */}
+          {selectedMember &&
+            !selectedMember.tuitionPeriods
+              ?.length && (
+              <div className="rounded-xl bg-amber-50 p-4 text-xs font-bold text-amber-700">
+                این شاگرد دوره شهریه فعال ندارد.
+              </div>
+            )}
+
+          {/* ثبت */}
+          <button
+            type="submit"
+            disabled={
+              saving || !canSubmit
+            }
+            className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary-600 px-5 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <UserPlus size={16} />
+
+            {saving
+              ? "در حال اختصاص..."
+              : "اختصاص برنامه"}
+          </button>
+        </form>
+      </div>
+    </main>
+  );
 }

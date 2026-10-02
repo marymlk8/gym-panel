@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
+import { resolveCoachScope } from "@/lib/auth/coachGuard";
 
 function getId(params) {
   const id = Number(params?.id);
@@ -18,8 +19,40 @@ function nullableNumber(value) {
   return Number.isFinite(number) ? number : null;
 }
 
+
+/**
+ * مربی فقط به اندازه‌گیری‌های دوره‌های کلاس‌های خودش دسترسی دارد.
+ * برای غیرمالک 404 برمی‌گردد تا وجود رکورد لو نرود.
+ */
+async function denyCoachIfNotOwner(auth, id) {
+  const scope = await resolveCoachScope(auth.user);
+  if (scope.response) return scope.response;
+  if (!scope.coachId) return null;
+
+  const owned = await prisma.memberBodyMeasurement.findFirst({
+    where: { id, tuitionPeriod: { class: { coachId: scope.coachId } } },
+    select: { id: true },
+  });
+
+  return owned
+    ? null
+    : NextResponse.json(
+        { error: "اندازه‌گیری موردنظر پیدا نشد." },
+        { status: 404 }
+      );
+}
+
+// مربی نباید کدملی شاگرد را ببیند.
+function sanitizeForRole(auth, measurement) {
+  if (auth.user.role === "COACH" && measurement?.member) {
+    const { nationalCode, ...safeMember } = measurement.member;
+    return { ...measurement, member: safeMember };
+  }
+  return measurement;
+}
+
 export async function GET(request, { params }) {
-  const __auth = await requireAuth(["ADMIN", "RECEPTION"]);
+  const __auth = await requireAuth(["ADMIN", "RECEPTION", "COACH"]);
   if (__auth.response) return __auth.response;
 
   try {
@@ -32,6 +65,9 @@ export async function GET(request, { params }) {
         { status: 400 }
       );
     }
+
+    const denied = await denyCoachIfNotOwner(__auth, id);
+    if (denied) return denied;
 
     const measurement = await prisma.memberBodyMeasurement.findUnique({
       where: { id },
@@ -66,7 +102,7 @@ export async function GET(request, { params }) {
       );
     }
 
-    return NextResponse.json(measurement);
+    return NextResponse.json(sanitizeForRole(__auth, measurement));
   } catch (error) {
     console.error("GET BODY MEASUREMENT ERROR:", error);
 
@@ -78,7 +114,7 @@ export async function GET(request, { params }) {
 }
 
 export async function PATCH(request, { params }) {
-  const __auth = await requireAuth(["ADMIN", "RECEPTION"]);
+  const __auth = await requireAuth(["ADMIN", "RECEPTION", "COACH"]);
   if (__auth.response) return __auth.response;
 
   try {
@@ -91,6 +127,9 @@ export async function PATCH(request, { params }) {
         { status: 400 }
       );
     }
+
+    const denied = await denyCoachIfNotOwner(__auth, id);
+    if (denied) return denied;
 
     const body = await request.json();
 
@@ -175,7 +214,7 @@ export async function PATCH(request, { params }) {
       },
     });
 
-    return NextResponse.json(measurement);
+    return NextResponse.json(sanitizeForRole(__auth, measurement));
   } catch (error) {
     console.error("PATCH BODY MEASUREMENT ERROR:", error);
 

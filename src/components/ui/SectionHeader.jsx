@@ -1,16 +1,40 @@
-export default function SectionHeader({ number, eyebrow, title, description }) {
+// number / eyebrow حفظ شده‌اند تا صفحات قدیمی نشکنند، ولی دیگر نمایش داده نمی‌شوند.
+import React from "react";
+import { renderIcon } from "./renderIcon";
+
+export default function SectionHeader({ title, description, action, icon }) {
   return (
-    <div className="mb-7 flex items-start gap-4">
-      {number ? (
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-premium-200 bg-premium-50 text-xs font-extrabold text-premium-700">
-          {number}
+    <div className="mb-5 flex items-start justify-between gap-4">
+      <div className="flex min-w-0 items-start gap-3">
+        {icon && (
+          <span
+            style={{
+              backgroundColor: "var(--surface-muted)",
+              color: "var(--primary-800)",
+            }}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-xs"
+          >
+            {renderIcon(icon, 19)}
+          </span>
+        )}
+        <div className="min-w-0">
+          <h2
+            style={{ color: "var(--foreground)" }}
+            className="text-base sm:text-lg font-bold tracking-tight"
+          >
+            {title}
+          </h2>
+          {description && (
+            <p
+              style={{ color: "var(--text-muted)" }}
+              className="mt-0.5 max-w-2xl text-xs sm:text-sm leading-6"
+            >
+              {description}
+            </p>
+          )}
         </div>
-      ) : null}
-      <div className="min-w-0">
-        <div className="text-[10px] font-bold tracking-[0.18em] text-premium-700">{eyebrow}</div>
-        <h2 className="mt-1.5 text-base font-extrabold tracking-tight text-neutral-950 sm:text-lg">{title}</h2>
-        {description && <p className="mt-1.5 max-w-2xl text-xs leading-6 text-text-muted">{description}</p>}
       </div>
+      {action && <div className="shrink-0">{action}</div>}
     </div>
   );
 }

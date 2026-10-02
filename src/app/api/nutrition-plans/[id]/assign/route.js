@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
+import { coachOwnsClass } from "@/lib/auth/coachGuard";
+import { coachCanUsePlan } from "@/lib/plans/visibility";
 
 const ROLES = ["ADMIN", "RECEPTION", "COACH"];
 const MEALS = ["BREAKFAST", "SNACK_1", "LUNCH", "SNACK_2", "DINNER", "SUPPLEMENTS"];
@@ -31,7 +33,7 @@ export async function GET(_request, { params }) {
     const template = await prisma.nutritionPlanTemplate.findUnique({
       where: { id },
       select: {
-        id: true, title: true, description: true, duration: true, isActive: true, coachId: true,
+        id: true, title: true, description: true, duration: true, isActive: true, coachId: true, visibility: true,
         coach: { select: { id: true, firstname: true, lastname: true } },
         days: { orderBy: { dayNumber: "asc" }, select: { id: true, dayNumber: true, _count: { select: { meals: true } } } },
       },
@@ -39,14 +41,25 @@ export async function GET(_request, { params }) {
     if (!template) return errorResponse("برنامه غذایی پیدا نشد.", 404);
 
     const ownCoach = await coachForAuth(auth);
-    if (ownCoach && ownCoach.id !== template.coachId) return errorResponse("این برنامه متعلق به شما نیست.", 403);
+    if (ownCoach && !coachCanUsePlan(template, ownCoach.id)) return errorResponse("این برنامه برای شما در دسترس نیست.", 403);
+
+    // مربی فقط شاگردهای کلاس‌های خودش را می‌بیند (و بدون کدملی)؛
+    // قبلاً کل شاگردهای باشگاه با کدملی برای هر مربی برگردانده می‌شد.
+    // مربی → شاگردهای خودش؛ ادمین/منشی + برنامه‌ی خصوصی → فقط شاگردهای مربیِ سازنده؛ برنامه‌ی عمومی → همه.
+    const memberCoachId = ownCoach?.id ?? (template.visibility === "PRIVATE" ? template.coachId : null);
 
     const members = await prisma.member.findMany({
+      where: memberCoachId
+        ? { enrollments: { some: { isActive: true, class: { coachId: memberCoachId } } } }
+        : undefined,
       orderBy: [{ firstname: "asc" }, { lastname: "asc" }],
       select: {
-        id: true, firstname: true, lastname: true, nationalCode: true,
+        id: true, firstname: true, lastname: true, nationalCode: !ownCoach,
         tuitionPeriods: {
-          where: { isActive: true, startDate: { lte: new Date() }, endDate: { gte: new Date() } },
+          where: {
+            isActive: true, startDate: { lte: new Date() }, endDate: { gte: new Date() },
+            ...(memberCoachId ? { class: { coachId: memberCoachId } } : {}),
+          },
           orderBy: { startDate: "desc" },
           select: {
             id: true, memberId: true, classId: true, startDate: true, endDate: true, totalSessions: true, usedSessions: true, isActive: true,
@@ -77,6 +90,22 @@ export async function POST(request, { params }) {
     if (!Number.isInteger(memberId) || memberId <= 0) return errorResponse("شاگرد انتخاب‌شده معتبر نیست.");
     if (!Number.isInteger(tuitionPeriodId) || tuitionPeriodId <= 0) return errorResponse("دوره شهریه انتخاب‌شده معتبر نیست.");
 
+    const optionalTarget = (value, min, max) => {
+      if (value === undefined || value === null || value === "") return undefined;
+      const n = Math.round(Number(value));
+      return Number.isFinite(n) && n >= min && n <= max ? n : null;
+    };
+    const requestedTargets = {
+      targetCalories: optionalTarget(body.targetCalories, 800, 6000),
+      targetProtein: optionalTarget(body.targetProtein, 0, 500),
+      targetCarbs: optionalTarget(body.targetCarbs, 0, 1000),
+      targetFat: optionalTarget(body.targetFat, 0, 400),
+    };
+    if (requestedTargets.targetCalories === null) return errorResponse("کالری هدف باید بین ۸۰۰ تا ۶۰۰۰ باشد.");
+    if (requestedTargets.targetProtein === null) return errorResponse("پروتئین هدف نامعتبر است.");
+    if (requestedTargets.targetCarbs === null) return errorResponse("کربوهیدرات هدف نامعتبر است.");
+    if (requestedTargets.targetFat === null) return errorResponse("چربی هدف نامعتبر است.");
+
     const [template, member, period] = await Promise.all([
       prisma.nutritionPlanTemplate.findUnique({
         where: { id: templateId },
@@ -93,7 +122,13 @@ export async function POST(request, { params }) {
     if (period.memberId !== memberId) return errorResponse("دوره شهریه متعلق به این شاگرد نیست.", 400);
 
     const ownCoach = await coachForAuth(auth);
-    if (ownCoach && ownCoach.id !== template.coachId) return errorResponse("این برنامه متعلق به شما نیست.", 403);
+    if (ownCoach && !coachCanUsePlan(template, ownCoach.id)) return errorResponse("این برنامه برای شما در دسترس نیست.", 403);
+    // مربی فقط به شاگردِ کلاس خودش برنامه بدهد (قبلاً هر memberId/periodId پذیرفته می‌شد).
+    if (ownCoach && !(await coachOwnsClass(ownCoach.id, period.classId))) return errorResponse("این شاگرد در کلاس‌های شما نیست.", 403);
+    // ادمین/منشی: برنامه‌ی خصوصی فقط به شاگرد مربیِ سازنده‌اش اختصاص می‌یابد.
+    if (!ownCoach && template.visibility === "PRIVATE" && !(await coachOwnsClass(template.coachId, period.classId))) {
+      return errorResponse("این برنامه خصوصی است و فقط برای شاگردان مربیِ سازنده‌اش قابل اختصاص است.", 403);
+    }
 
     const now = new Date();
     if (!period.isActive || period.startDate > now || period.endDate < now) return errorResponse("دوره شهریه انتخاب‌شده در حال حاضر فعال نیست.", 409);
@@ -106,11 +141,17 @@ export async function POST(request, { params }) {
         data: {
           templateId: template.id,
           memberId,
-          coachId: template.coachId,
+          // برنامه‌ی شاگرد به نام مربیِ اختصاص‌دهنده ثبت می‌شود (نه لزوماً سازنده‌ی قالب)
+          coachId: ownCoach?.id ?? template.coachId,
           tuitionPeriodId,
           title: template.title,
           description: template.description,
           isActive: true,
+          // هدف برنامه در لحظه‌ی اختصاص snapshot می‌شود؛ اگر از فرم اختصاص مقدار صریح آمده باشد، همان اولویت دارد.
+          targetCalories: requestedTargets.targetCalories ?? (template.targetCalories == null ? null : Math.round(template.targetCalories)),
+          targetProtein: requestedTargets.targetProtein ?? (template.targetProtein == null ? null : Math.round(template.targetProtein)),
+          targetCarbs: requestedTargets.targetCarbs ?? (template.targetCarbs == null ? null : Math.round(template.targetCarbs)),
+          targetFat: requestedTargets.targetFat ?? (template.targetFat == null ? null : Math.round(template.targetFat)),
         },
       });
 

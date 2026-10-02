@@ -25,7 +25,20 @@ export async function GET(request) {
       prisma.coach.findMany({ select: { id: true, firstname: true, lastname: true } }),
       prisma.class.findMany({ select: { id: true, title: true, type: true, coachId: true } }),
       prisma.attendance.findMany({ where: { date: { gte: startDate, lte: endDate }, status: { in: ["PRESENT", "ABSENT", "EXCUSED"] } }, select: { id: true, memberId: true, classId: true, status: true, date: true } }),
-      prisma.memberEvaluation.findMany({ where: { createdAt: { gte: startDate, lte: endDate } }, select: { id: true, memberId: true, classId: true, grade: true, createdAt: true } }),
+      prisma.memberEvaluation.findMany({
+        // مدل MemberEvaluation فیلد createdAt ندارد؛ بازه از تاریخ حضورِ مرتبط،
+        // و اگر حضوری وصل نبود از هم‌پوشانی با بازه‌ی دوره‌ی شهریه تعیین می‌شود.
+        where: {
+          OR: [
+            { attendance: { date: { gte: startDate, lte: endDate } } },
+            {
+              attendanceId: null,
+              tuitionPeriod: { startDate: { lte: endDate }, endDate: { gte: startDate } },
+            },
+          ],
+        },
+        select: { id: true, memberId: true, classId: true, grade: true },
+      }),
       prisma.tuition.findMany({ where: { paidAt: { gte: startDate, lte: endDate }, deletedAt: null }, select: { id: true, classId: true, amount: true, paidAt: true } }),
     ]);
     const coachMap = new Map(coaches.map((c) => [c.id, `${c.firstname || ""} ${c.lastname || ""}`.trim() || "بدون نام"]));

@@ -5,7 +5,7 @@ import { getToken } from "next-auth/jwt";
 const PUBLIC_PATHS = ["/login"];
 
 // فقط ADMIN
-const ADMIN_ONLY_PAGES = ["/reports", "/settings"];
+const ADMIN_ONLY_PAGES = ["/reports", "/settings", "/discount-codes"];
 
 // ADMIN + RECEPTION
 const STAFF_PAGES = [
@@ -18,12 +18,52 @@ const STAFF_PAGES = [
   "/tuition",
 ];
 
-// فقط TEACHER
-const TEACHER_PATH = "/teacher";
+// پنل اختصاصی مربی
+const COACH_HOME = "/coach";
+
+// صفحه‌های مشترکی که ویرایشگرها/فرم‌های مربی به آن‌ها لینک می‌دهند.
+// امنیت واقعی این‌ها در APIهاست (مربی فقط قالب/شاگرد خودش را می‌بیند و تغییر می‌دهد).
+const COACH_SHARED_PAGES = [
+  /^\/workout-plans\/\d+(\/(edit|print|assign))?\/?$/,
+  /^\/nutrition-plans(\/new|\/\d+(\/(edit|print|assign))?)?\/?$/,
+];
+
+/**
+ * تنها APIهایی که نقش COACH اجازه دارد صدا بزند.
+ * هر چیزی خارج از این لیست برای مربی 403 می‌شود (لایه‌ی اول دفاع؛
+ * لایه‌ی دوم چک مالکیت داخل خود route هاست).
+ */
+const COACH_API_PREFIXES = [
+  "/api/auth", // (matcher هم کنار می‌گذارد، برای اطمینان)
+  "/api/coach", // پنل مربی + برنامه‌های تمرینی/غذایی خودش
+  "/api/upload/coach",
+  "/api/attendances",
+  "/api/assessments",
+  "/api/schedules",
+  "/api/exercises",
+  "/api/nutrition-foods",
+  "/api/nutrition-plans",
+  "/api/workout-plans",
+  "/api/body-measurements",
+  "/api/members/", // فقط زیرمسیرهای attendance / evaluations (پایین‌تر چک می‌شود)
+  "/api/images",
+];
+
+// از زیرمسیرهای /api/members/ فقط این‌ها برای مربی باز است
+const COACH_MEMBER_API = /^\/api\/members\/\d+\/(attendance|evaluations)(\/|$)/;
 
 function matchesPage(pathname, list) {
   return list.some(
     (path) => pathname === path || pathname.startsWith(`${path}/`)
+  );
+}
+
+function coachApiAllowed(pathname) {
+  if (pathname.startsWith("/api/members/")) {
+    return COACH_MEMBER_API.test(pathname);
+  }
+  return COACH_API_PREFIXES.some(
+    (p) => pathname === p || pathname.startsWith(`${p}/`)
   );
 }
 
@@ -41,21 +81,27 @@ export default async function proxy(req) {
 
   // 2. احراز هویت JWT.
   const token = await getToken({
-  req,
-  secret: process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET,
-  secureCookie: process.env.NODE_ENV === "production",
-});
+    req,
+    secret: process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET,
+    secureCookie: process.env.NODE_ENV === "production",
+  });
 
-
-
-  // 3. APIها: کاربر لاگین‌نشده باید 401 بگیرد، نه redirect.
+  const role = token?.role;
   const isApiRoute = pathname.startsWith("/api/");
 
+  // 3. APIها: لاگین‌نشده → 401 ، مربی خارج از محدوده‌اش → 403.
   if (isApiRoute) {
     if (!token) {
       return NextResponse.json(
         { error: "دسترسی غیرمجاز است." },
         { status: 401 }
+      );
+    }
+
+    if (role === "COACH" && !coachApiAllowed(pathname)) {
+      return NextResponse.json(
+        { error: "شما دسترسی لازم برای این بخش را ندارید." },
+        { status: 403 }
       );
     }
 
@@ -69,25 +115,21 @@ export default async function proxy(req) {
       "callbackUrl",
       `${pathname}${req.nextUrl.search}`
     );
-
     return NextResponse.redirect(loginUrl);
   }
 
-  const role = token.role;
+  const isCoachPage =
+    pathname === COACH_HOME || pathname.startsWith(`${COACH_HOME}/`);
 
-  // 5. TEACHER فقط پنل خودش را ببیند.
-  const isTeacherPage =
-    pathname === TEACHER_PATH || pathname.startsWith(`${TEACHER_PATH}/`);
-
-  if (role === "TEACHER") {
-    if (!isTeacherPage) {
-      return redirectTo(req, TEACHER_PATH);
-    }
-    return NextResponse.next();
+  // 5. COACH فقط پنل خودش (/coach/**) را ببیند؛ هر مسیر دیگر → داشبورد مربی.
+  if (role === "COACH") {
+    return isCoachPage || COACH_SHARED_PAGES.some((re) => re.test(pathname))
+      ? NextResponse.next()
+      : redirectTo(req, COACH_HOME);
   }
 
-  // ADMIN و RECEPTION اجازه ورود به پنل Teacher ندارند.
-  if (isTeacherPage) {
+  // ADMIN و RECEPTION اجازه ورود به پنل مربی ندارند.
+  if (isCoachPage) {
     return redirectTo(req, "/");
   }
 

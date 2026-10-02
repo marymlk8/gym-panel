@@ -5,7 +5,6 @@ import { notFound } from "next/navigation";
 import MemberActionsWrapper from "../MemberActionsWrapper";
 import {
   formatPersianDate,
-  formatPersianNumber,
   toPersianDigits,
 } from "@/lib/formatters";
 
@@ -19,33 +18,19 @@ const LEVEL_LABELS = {
 };
 
 const EDUCATION_LABELS = {
-  STUDENT: "شاگرد",
+  STUDENT: "دانش‌آموز / دانشجو",
   CURRENTLY_STUDYING: "در حال تحصیل",
   DIPLOMA: "دیپلم",
-  ASSOCIATE: "کاردانی",
+  ASSOCIATE: "فوق دیپلم / کاردانی",
   BACHELOR: "کارشناسی",
   MASTER: "کارشناسی ارشد",
   PHD: "دکترا",
-};
-
-const FITNESS_GOAL_LABELS = {
-  WEIGHT_LOSS: "کاهش وزن",
-  MUSCLE_GAIN: "افزایش حجم عضلانی",
-  FAT_LOSS: "کاهش چربی",
-  FITNESS: "تناسب اندام",
-  STRENGTH: "افزایش قدرت",
-  ENDURANCE: "افزایش استقامت",
-  FLEXIBILITY: "افزایش انعطاف‌پذیری",
-  REHABILITATION: "توان‌بخشی",
-  HEALTH: "سلامتی",
-  OTHER: "سایر",
 };
 
 function valueOrDash(value) {
   if (value === null || value === undefined || value === "") {
     return "—";
   }
-
   return value;
 }
 
@@ -53,57 +38,49 @@ function formatDate(value) {
   return value ? formatPersianDate(value) : "—";
 }
 
-function InfoRow({ label, value, multiline = false }) {
+// کامپوننت اختصاصی ردیف مشخصات سمانتیک (Key-Value Item)
+function InfoItem({ label, value, multiline = false, highlight = false }) {
   return (
     <div
-      className={`flex gap-5 border-b border-neutral-100 py-3.5 last:border-0 ${
-        multiline ? "items-start" : "items-center"
-      }`}
+      className="group flex flex-col gap-1 rounded-xl p-3 transition-colors hover:bg-[var(--surface-muted)]/50 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4"
     >
-      <span className="w-32 shrink-0 text-xs font-medium text-neutral-400">
+      <dt className="text-[12px] font-medium text-[var(--text-muted)] select-none">
         {label}
-      </span>
-
-      <span
-        className={`min-w-0 flex-1 text-xs font-bold leading-6 text-neutral-800 ${
-          multiline ? "whitespace-pre-wrap" : ""
-        }`}
+      </dt>
+      <dd
+        className={`text-xs font-semibold leading-relaxed text-[var(--foreground)] ${
+          multiline ? "whitespace-pre-wrap text-right sm:max-w-[70%]" : "text-left"
+        } ${highlight ? "font-bold text-[var(--primary)]" : ""}`}
       >
         {valueOrDash(value)}
-      </span>
+      </dd>
     </div>
   );
 }
 
-function Section({ title, icon, children }) {
+// بخش‌بندی مینیمال و شیک
+function InfoCard({ title, icon, badge, children, className = "" }) {
   return (
-    <section className="rounded-3xl border border-neutral-100 bg-white p-5 shadow-sm sm:p-6">
-      <div className="mb-4 flex items-center gap-3 border-b border-neutral-100 pb-4">
-        <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-neutral-50 text-lg">
-          {icon}
-        </span>
-
-        <h2 className="text-sm font-black text-neutral-900">{title}</h2>
-      </div>
-
-      {children}
-    </section>
-  );
-}
-
-function Metric({ label, value, suffix }) {
-  return (
-    <div className="rounded-2xl border border-neutral-100 bg-neutral-50 p-4">
-      <div className="text-[10px] font-bold text-neutral-400">{label}</div>
-      <div className="mt-1 text-base font-black text-neutral-800">
-        {valueOrDash(value)}
-        {suffix && (
-          <span className="mr-1 text-[10px] font-bold text-neutral-400">
-            {suffix}
+    <section
+      className={`relative overflow-hidden rounded-3xl border border-[var(--border-soft)] bg-[var(--surface)] p-6 shadow-sm backdrop-blur-sm transition-all duration-300 hover:shadow-md ${className}`}
+    >
+      <header className="mb-5 flex items-center justify-between border-b border-[var(--border-soft)] pb-4">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--primary-soft)] text-base text-[var(--primary)] ring-1 ring-[var(--primary)]/20">
+            {icon}
+          </div>
+          <h2 className="text-sm font-extrabold text-[var(--foreground)] tracking-tight">
+            {title}
+          </h2>
+        </div>
+        {badge && (
+          <span className="rounded-full bg-[var(--surface-muted)] px-3 py-1 text-[11px] font-bold text-[var(--text-muted)]">
+            {badge}
           </span>
         )}
-      </div>
-    </div>
+      </header>
+      {children}
+    </section>
   );
 }
 
@@ -123,38 +100,20 @@ export default async function MemberInformationPage({ params }) {
     notFound();
   }
 
-  const fullName = `${member.firstname || ""} ${
-    member.lastname || ""
-  }`.trim();
+  const fullName = `${member.firstname || ""} ${member.lastname || ""}`.trim();
+  const level = LEVEL_LABELS[member.level] || member.level || "—";
+  const educationLevel = EDUCATION_LABELS[member.educationLevel] || member.educationLevel || "—";
 
-  const level =
-    LEVEL_LABELS[member.level] || member.level || "—";
-
-  const educationLevel =
-    EDUCATION_LABELS[member.educationLevel] ||
-    member.educationLevel ||
-    "—";
-
-  const fitnessGoal =
-    FITNESS_GOAL_LABELS[member.fitnessGoal] ||
-    member.fitnessGoal ||
-    "—";
-
-  const goalText =
-    member.fitnessGoal === "OTHER" && member.fitnessGoalOther
-      ? member.fitnessGoalOther
-      : fitnessGoal;
-
-  const traits =
-    Array.isArray(member.traits)
-      ? member.traits.join("، ")
-      : member.traits || "—";
+  // مدیریت نمایش ویژگی‌ها به صورت برچسب‌های مجزا
+  const rawTraits = Array.isArray(member.traits)
+    ? member.traits
+    : typeof member.traits === "string"
+    ? member.traits.split(/[،,]/).map((t) => t.trim()).filter(Boolean)
+    : [];
 
   const photo =
-    member.profileImage &&
-    typeof member.profileImage === "string"
-      ? member.profileImage.startsWith("/") ||
-        member.profileImage.startsWith("http")
+    member.profileImage && typeof member.profileImage === "string"
+      ? member.profileImage.startsWith("/") || member.profileImage.startsWith("http")
         ? member.profileImage
         : `/${member.profileImage}`
       : null;
@@ -162,203 +121,198 @@ export default async function MemberInformationPage({ params }) {
   return (
     <main
       dir="rtl"
-      className="min-h-screen bg-background p-4 text-right font-sans antialiased md:p-8"
+      className="min-h-screen bg-[var(--background)] px-4 py-8 antialiased md:px-8 lg:px-12"
     >
-      <div className="mx-auto max-w-6xl space-y-5">
-        {/* Header */}
-        <section className="rounded-[28px] border border-neutral-100 bg-white p-5 shadow-sm sm:p-6">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-4">
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-primary-100 bg-primary-50">
+      <div className="mx-auto max-w-6xl space-y-6">
+
+        {/* Navigation Breadcrumb & Back action */}
+        <nav className="flex items-center justify-between text-xs font-semibold text-[var(--text-muted)]">
+          <div className="flex items-center gap-2">
+            <Link
+              href="/members"
+              className="transition hover:text-[var(--primary)]"
+            >
+              شاگردان
+            </Link>
+            <span className="text-[var(--border-soft)]">/</span>
+            <Link
+              href={`/members/${member.id}`}
+              className="transition hover:text-[var(--primary)]"
+            >
+              پروفایل {member.firstname || "شاگرد"}
+            </Link>
+            <span className="text-[var(--border-soft)]">/</span>
+            <span className="text-[var(--foreground)] font-bold">شناسنامه کامل</span>
+          </div>
+
+          <Link
+            href={`/members/${member.id}`}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-soft)] bg-[var(--surface)] px-3.5 py-1.5 text-xs font-bold text-[var(--foreground)] shadow-sm backdrop-blur-sm transition hover:bg-[var(--surface-muted)]"
+          >
+            <span>بازگشت به داشبورد شاگرد</span>
+            <span aria-hidden="true" className="text-xs">←</span>
+          </Link>
+        </nav>
+
+        {/* Hero Profile Card */}
+        <section className="relative overflow-hidden rounded-3xl border border-[var(--border-soft)] bg-[var(--surface)] p-6 shadow-sm sm:p-8">
+          <div className="absolute top-0 right-0 h-32 w-32 -translate-y-12 translate-x-12 rounded-full bg-[var(--primary)]/10 blur-2xl pointer-events-none" />
+
+          <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-5">
+              <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl border-2 border-[var(--surface)] shadow-md ring-2 ring-[var(--primary)]/20">
                 {photo ? (
                   <img
                     src={photo}
-                    alt={fullName}
+                    alt={fullName || "تصویر شاگرد"}
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  <span className="text-2xl font-black text-primary-600">
+                  <div className="flex h-full w-full items-center justify-center bg-[var(--primary)] text-2xl font-black text-white">
                     {member.firstname?.charAt(0) || "ش"}
-                  </span>
+                  </div>
                 )}
               </div>
 
               <div>
-                <h1 className="text-xl font-black text-neutral-950 sm:text-2xl">
-                  اطلاعات کلی شاگرد
-                </h1>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h1 className="text-2xl font-black tracking-tight text-[var(--foreground)]">
+                    {fullName || "شاگرد بدون نام"}
+                  </h1>
+                  <span className="rounded-full bg-[var(--primary-soft)] px-3 py-0.5 text-[11px] font-extrabold text-[var(--primary)] ring-1 ring-[var(--primary)]/20">
+                    سطح: {level}
+                  </span>
+                </div>
 
-                <p className="mt-1 text-xs font-bold text-neutral-500">
-                  {fullName || "بدون نام"} · کد شاگرد:{" "}
-                  {toPersianDigits(member.id)}
-                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-muted)] font-medium">
+                  <span className="t-num font-semibold text-[var(--foreground)]">
+                    کد پرونده: #{toPersianDigits(member.id)}
+                  </span>
+                  <span>•</span>
+                  <span>ثبت‌نام: {formatDate(member.createdAt)}</span>
+                </div>
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              <Link
-                href={`/members/${member.id}`}
-                className="inline-flex h-10 items-center justify-center rounded-xl border border-neutral-200 bg-white px-4 text-xs font-bold text-neutral-700 transition hover:bg-neutral-50"
-              >
-                بازگشت به جزئیات شاگرد
-              </Link>
-
+            <div className="flex items-center gap-3">
               <MemberActionsWrapper member={member} />
             </div>
           </div>
         </section>
 
-        {/* Identity */}
-        <Section title="اطلاعات هویتی" icon="👤">
-          <div className="grid gap-x-8 md:grid-cols-2">
-            <InfoRow label="نام" value={member.firstname} />
-            <InfoRow label="نام خانوادگی" value={member.lastname} />
-            <InfoRow label="نام پدر" value={member.fathername} />
-            <InfoRow label="کد ملی" value={member.nationalCode} />
-            <InfoRow
-              label="تاریخ تولد"
-              value={formatDate(member.birthDay)}
-            />
-            <InfoRow label="سطح" value={level} />
-            <InfoRow
-              label="تاریخ ثبت اطلاعات"
-              value={formatDate(member.createdAt)}
-            />
-          </div>
-        </Section>
+        {/* Bento Grid: 2 Columns */}
+        <div className="grid gap-6 md:grid-cols-2">
 
-        {/* Contact */}
-        <Section title="اطلاعات تماس و آدرس" icon="📍">
-          <div className="grid gap-x-8 md:grid-cols-2">
-            <InfoRow label="تلفن همراه" value={member.phone} />
-            <InfoRow
-              label="شماره اضطراری"
-              value={member.emergencyPhone}
-            />
-            <div className="md:col-span-2">
-              <InfoRow
-                label="آدرس"
-                value={member.address}
-                multiline
-              />
+          {/* Identity & Legal Info */}
+          <InfoCard title="اطلاعات هویتی و ثبت احوال" icon="🪪">
+            <dl className="divide-y divide-[var(--border-soft)]">
+              <InfoItem label="نام" value={member.firstname} />
+              <InfoItem label="نام خانوادگی" value={member.lastname} />
+              <InfoItem label="نام پدر" value={member.fathername} />
+              <InfoItem label="کد ملی" value={member.nationalCode} />
+              <InfoItem label="تاریخ تولد" value={formatDate(member.birthDay)} />
+              <InfoItem label="مقطع تحصیلی" value={educationLevel} />
+              <InfoItem label="رشته تحصیلی" value={member.educationField} />
+            </dl>
+          </InfoCard>
+
+          {/* Contact & Insurance */}
+          <div className="space-y-6">
+            <InfoCard title="اطلاعات ارتباطی و بیمه" icon="📞">
+              <dl className="divide-y divide-[var(--border-soft)]">
+                <InfoItem label="تلفن همراه" value={member.phone} highlight />
+                <InfoItem label="شماره اضطراری" value={member.emergencyPhone} />
+                <InfoItem label="کد بیمه ورزشی" value={member.insuranceCode} />
+                <InfoItem label="انقضای بیمه" value={formatDate(member.insuranceExpiryDate)} />
+                <InfoItem label="نشانی محل سکونت" value={member.address} multiline />
+              </dl>
+            </InfoCard>
+
+            {/* Traits Pills Section */}
+            <InfoCard title="ویژگی‌ها و برچسب‌های فردی" icon="✨">
+              {rawTraits.length > 0 ? (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {rawTraits.map((trait, index) => (
+                    <span
+                      key={index}
+                      className="rounded-xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/70 px-3 py-1.5 text-xs font-bold text-[var(--foreground)] transition hover:border-[var(--primary)]/30"
+                    >
+                      {trait}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-[var(--text-muted)]">ویژگی خاصی ثبت نشده است.</p>
+              )}
+            </InfoCard>
+          </div>
+
+          {/* Medical & Health (Full-width on Mobile, spans as needed) */}
+          <InfoCard
+            title="پرونده پزشکی و ملاحظات تمرینی"
+            icon="🩺"
+            badge="نیازمند توجه مربی"
+            className="md:col-span-2"
+          >
+            <div className="grid gap-6 sm:grid-cols-2">
+              <div className="rounded-2xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/50 p-4">
+                <span className="text-[11px] font-bold text-[var(--text-muted)]">بیماری‌ها و سوابق خاص</span>
+                <p className="mt-2 text-xs font-semibold leading-relaxed text-[var(--foreground)]">
+                  {valueOrDash(member.medicalConditions)}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/50 p-4">
+                <span className="text-[11px] font-bold text-[var(--text-muted)]">داروهای مصرفی</span>
+                <p className="mt-2 text-xs font-semibold leading-relaxed text-[var(--foreground)]">
+                  {valueOrDash(member.medications)}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/50 p-4">
+                <span className="text-[11px] font-bold text-[var(--text-muted)]">محدودیت‌های حرکتی و جسمانی</span>
+                <p className="mt-2 text-xs font-semibold leading-relaxed text-[var(--foreground)]">
+                  {valueOrDash(member.physicalLimitations)}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/50 p-4">
+                <span className="text-[11px] font-bold text-[var(--text-muted)]">یادداشت حرکات اصلاحی</span>
+                <p className="mt-2 text-xs font-semibold leading-relaxed text-[var(--foreground)]">
+                  {valueOrDash(member.correctiveExerciseNotes)}
+                </p>
+              </div>
             </div>
-          </div>
-        </Section>
+          </InfoCard>
 
-        {/* Education */}
-        <Section title="تحصیلات" icon="🎓">
-          <div className="grid gap-x-8 md:grid-cols-2">
-            <InfoRow label="مقطع تحصیلی" value={educationLevel} />
-            <InfoRow
-              label="رشته تحصیلی"
-              value={member.educationField}
-            />
-          </div>
-        </Section>
+          {/* Coach Notes */}
+          <InfoCard title="یادداشت‌ها و ارزیابی مربی" icon="📝" className="md:col-span-2">
+            <div className="grid gap-6 sm:grid-cols-2">
+              <div className="border-r-2 border-[var(--primary)] pr-3.5">
+                <h3 className="text-xs font-bold text-[var(--text-muted)]">یادداشت‌های عمومی پرونده</h3>
+                <p className="mt-2 text-xs font-medium leading-relaxed text-[var(--foreground)] whitespace-pre-wrap">
+                  {valueOrDash(member.notes)}
+                </p>
+              </div>
 
-        {/* Registration / notes */}
-        <Section title="ویژگی‌ها و ملاحظات" icon="⭐">
-          <div className="space-y-0">
-            <InfoRow label="ویژگی‌ها" value={traits} multiline />
-            <InfoRow
-              label="یادداشت‌ها"
-              value={member.notes}
-              multiline
-            />
-            <InfoRow
-              label="نظر مربی"
-              value={member.coachOpinion}
-              multiline
-            />
-          </div>
-        </Section>
+              <div className="border-r-2 border-[var(--primary)]/60 pr-3.5">
+                <h3 className="text-xs font-bold text-[var(--text-muted)]">نظر و دستور مربی مسئول</h3>
+                <p className="mt-2 text-xs font-medium leading-relaxed text-[var(--foreground)] whitespace-pre-wrap">
+                  {valueOrDash(member.coachOpinion)}
+                </p>
+              </div>
+            </div>
+          </InfoCard>
 
-        {/* Fitness goal */}
-        <Section title="هدف و اطلاعات بدنی اولیه" icon="🎯">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Metric label="هدف اصلی" value={goalText} />
-            <Metric
-              label="وزن اولیه"
-              value={
-                member.initialWeight != null
-                  ? formatPersianNumber(member.initialWeight)
-                  : null
-              }
-              suffix="کیلو"
-            />
-            <Metric
-              label="قد"
-              value={
-                member.height != null
-                  ? formatPersianNumber(member.height)
-                  : null
-              }
-              suffix="سانتی‌متر"
-            />
-            <Metric
-              label="درصد چربی اولیه"
-              value={
-                member.bodyFat != null
-                  ? formatPersianNumber(member.bodyFat)
-                  : null
-              }
-              suffix="%"
-            />
-            <Metric
-              label="BMI اولیه"
-              value={
-                member.bmi != null
-                  ? formatPersianNumber(member.bmi)
-                  : null
-              }
-            />
-          </div>
-        </Section>
-
-        {/* Medical */}
-        <Section title="اطلاعات پزشکی و محدودیت‌های ورزشی" icon="🩺">
-          <div className="space-y-0">
-            <InfoRow
-              label="بیماری‌ها و شرایط پزشکی"
-              value={member.medicalConditions}
-              multiline
-            />
-            <InfoRow
-              label="داروها"
-              value={member.medications}
-              multiline
-            />
-            <InfoRow
-              label="محدودیت‌های جسمی"
-              value={member.physicalLimitations}
-              multiline
-            />
-            <InfoRow
-              label="یادداشت تمرین اصلاحی"
-              value={member.correctiveExerciseNotes}
-              multiline
-            />
-          </div>
-        </Section>
-
-        {/* Insurance */}
-        <Section title="اطلاعات بیمه" icon="🛡️">
-          <div className="grid gap-x-8 md:grid-cols-2">
-            <InfoRow
-              label="کد بیمه"
-              value={member.insuranceCode}
-            />
-            <InfoRow
-              label="تاریخ اعتبار بیمه"
-              value={formatDate(member.insuranceExpiryDate)}
-            />
-          </div>
-        </Section>
-
-        <div className="pb-4 text-center text-[11px] font-medium text-neutral-400">
-          این صفحه فقط اطلاعات پایه و ثبت‌نامی شاگرد را نمایش می‌دهد.
-          اطلاعات دوره فعال و سوابق در صفحات مربوط به خودشان مدیریت می‌شوند.
         </div>
+
+        {/* Footer info note */}
+        <footer className="pt-4 text-center">
+          <p className="text-[11px] font-medium text-[var(--text-muted)]">
+            این سند حاوی اطلاعات محرمانه ثبتی شاگرد بوده و تغییرات فقط توسط مربی مجاز اعمال می‌شود.
+          </p>
+        </footer>
+
       </div>
     </main>
   );

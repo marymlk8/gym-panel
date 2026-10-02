@@ -61,7 +61,7 @@ async function getMember(id) {
         orderBy: { date: "desc" },
       },
       evaluations: {
-        orderBy: { createdAt: "desc" },
+        orderBy: { id: "desc" }, // مدل MemberEvaluation فیلد createdAt ندارد
       },
       enrollments: {
         include: {
@@ -205,6 +205,14 @@ export async function PUT(request, { params }) {
 
     const fitnessGoal = body.fitnessGoal ?? undefined;
 
+    let gender = undefined;
+    if (body.gender !== undefined) {
+      gender = body.gender || null;
+      if (gender && !["MALE", "FEMALE"].includes(gender)) {
+        return NextResponse.json({ error: "جنسیت نامعتبر است." }, { status: 400 });
+      }
+    }
+
     const member = await prisma.member.update({
       where: { id },
       data: {
@@ -237,6 +245,7 @@ export async function PUT(request, { params }) {
           ? String(body.coachOpinion ?? body.coachOpinion ?? "").trim() || null
           : undefined,
         birthDay,
+        gender,
         insuranceCode: body.insuranceCode !== undefined
           ? (body.insuranceCode ? String(body.insuranceCode).trim() : null)
           : undefined,

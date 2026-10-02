@@ -12,7 +12,8 @@ import {
   SectionHeader,
   Textarea,
 } from "@/components/ui";
-import { MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, LINK_TYPE_LABELS } from "@/lib/muscleGroups";
+import { MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, LINK_TYPE_LABELS } from "@/lib/workout/muscleGroups.js";
+import { VisibilityPicker } from "@/components/plans/PlanVisibility";
 
 const INITIAL_EXERCISES = 6;
 const WEEK_DAYS = [3, 4, 5, 6];
@@ -54,6 +55,7 @@ export default function NewWorkoutPlanPage() {
     description: "",
     coachId: "",
     daysPerWeek: "3",
+    visibility: "PRIVATE",
   });
 
   const [days, setDays] = useState(() => createDays(3));
@@ -362,6 +364,13 @@ export default function NewWorkoutPlanPage() {
 
       <Card>
         <form onSubmit={submit} className="space-y-8">
+          {/* سطح دسترسی: خصوصی یا عمومی */}
+          <VisibilityPicker
+            value={form.visibility}
+            onChange={(value) => change("visibility", value)}
+            disabled={saving}
+          />
+
           {/* اطلاعات اصلی برنامه */}
           <div className="grid gap-5 md:grid-cols-2">
             <Field label="نام برنامه" required>
@@ -456,7 +465,7 @@ export default function NewWorkoutPlanPage() {
                   {/* عنوان روز */}
                   <div className="mb-5 flex items-center justify-between gap-3">
                     <div>
-                      <h2 className="text-base font-black text-text">
+                      <h2 className="text-base font-extrabold text-text">
                         روز {day.dayNumber}
                       </h2>
 
@@ -466,7 +475,7 @@ export default function NewWorkoutPlanPage() {
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className="rounded-full bg-primary-50 px-3 py-1 text-xs font-black text-primary-700">
+                      <span className="rounded-full bg-primary-50 px-3 py-1 text-xs font-extrabold text-primary-700">
                         {day.exercises.length} تمرین
                       </span>
 
@@ -535,12 +544,12 @@ export default function NewWorkoutPlanPage() {
                               />
                             )}
 
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-sm font-black text-primary-700">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-sm font-extrabold text-primary-700">
                               {exerciseIndex + 1}
                             </div>
 
                             <div>
-                              <h3 className="text-sm font-black text-text">
+                              <h3 className="text-sm font-extrabold text-text">
                                 تمرین {exerciseIndex + 1}
                               </h3>
 
@@ -550,7 +559,7 @@ export default function NewWorkoutPlanPage() {
                             </div>
 
                             {exercise.linkGroup && (
-                              <span className="flex items-center gap-1 rounded-full bg-primary-50 px-2.5 py-1 text-[11px] font-black text-primary-700">
+                              <span className="flex items-center gap-1 rounded-full bg-primary-50 px-2.5 py-1 text-[11px] font-extrabold text-primary-700">
                                 {LINK_TYPE_LABELS[exercise.linkType]} {groupNumbers[exercise.linkGroup]}
                                 <button
                                   type="button"

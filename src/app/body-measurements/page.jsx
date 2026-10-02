@@ -316,7 +316,7 @@ icon={<Plus size={17} />}
           </div>
 
           <div>
-            <div className="text-sm font-black text-neutral-800">
+            <div className="text-sm font-extrabold text-neutral-800">
               {`${selectedMember.firstname || ""} ${
                 selectedMember.lastname || ""
               }`.trim()}
@@ -344,7 +344,7 @@ icon={<Plus size={17} />}
   <Card>
     <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h2 className="text-sm font-black text-neutral-800">
+        <h2 className="text-sm font-extrabold text-neutral-800">
           سوابق اندازه‌گیری
         </h2>
 
@@ -367,7 +367,7 @@ icon={<Plus size={17} />}
     <Ruler size={24} />
   </div>
 
-  <h3 className="text-sm font-black text-neutral-800">
+  <h3 className="text-sm font-extrabold text-neutral-800">
     هنوز اندازه‌گیری ثبت نشده است
   </h3>
 
@@ -502,7 +502,7 @@ icon={<Plus size={17} />}
             آخرین وزن
           </div>
 
-          <div className="mt-1 text-lg font-black text-neutral-800">
+          <div className="mt-1 text-lg font-extrabold text-neutral-800">
             {filteredMeasurements[0]?.weight
               ? `${filteredMeasurements[0].weight} kg`
               : "—"}
@@ -522,7 +522,7 @@ icon={<Plus size={17} />}
             آخرین درصد چربی
           </div>
 
-          <div className="mt-1 text-lg font-black text-neutral-800">
+          <div className="mt-1 text-lg font-extrabold text-neutral-800">
             {filteredMeasurements[0]?.bodyFat
               ? `${filteredMeasurements[0].bodyFat} %`
               : "—"}
@@ -542,7 +542,7 @@ icon={<Plus size={17} />}
             تعداد سوابق
           </div>
 
-          <div className="mt-1 text-lg font-black text-neutral-800">
+          <div className="mt-1 text-lg font-extrabold text-neutral-800">
             {filteredMeasurements.length}
           </div>
         </div>

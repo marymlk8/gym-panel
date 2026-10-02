@@ -370,7 +370,7 @@ useEffect(() => {
             </div>
 
             <div>
-              <h2 className="text-sm font-black text-neutral-800">
+              <h2 className="text-sm font-extrabold text-neutral-800">
                 اطلاعات شاگرد
               </h2>
               <p className="mt-1 text-xs text-neutral-400">
@@ -474,7 +474,7 @@ useEffect(() => {
             </div>
 
             <div>
-              <h2 className="text-sm font-black text-neutral-800">
+              <h2 className="text-sm font-extrabold text-neutral-800">
                 وزن و ترکیب بدنی
               </h2>
               <p className="mt-1 text-xs text-neutral-400">
@@ -537,7 +537,7 @@ useEffect(() => {
             </div>
 
             <div>
-              <h2 className="text-sm font-black text-neutral-800">
+              <h2 className="text-sm font-extrabold text-neutral-800">
                 اندازه‌های بدن
               </h2>
               <p className="mt-1 text-xs text-neutral-400">
@@ -571,7 +571,7 @@ useEffect(() => {
             </div>
 
             <div>
-              <h2 className="text-sm font-black text-neutral-800">یادداشت</h2>
+              <h2 className="text-sm font-extrabold text-neutral-800">یادداشت</h2>
               <p className="mt-1 text-xs text-neutral-400">
                 توضیحات مربی درباره وضعیت یا روند اندازه‌گیری.
               </p>

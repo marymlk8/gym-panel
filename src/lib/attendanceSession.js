@@ -47,6 +47,9 @@ export async function reconcileSessionOnStatusChange({
       classId,
       startDate: { lte: attendanceDate },
       endDate: { gte: attendanceDate },
+      // فقط دوره‌ی پرداخت‌شده و حذف‌نشده
+      tuitionId: { not: null },
+      tuition: { deletedAt: null },
     },
     orderBy: { startDate: "desc" },
   });

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
+import { ITEM_TYPE_LABELS } from "@/lib/tuitionShare";
 
 const PAYMENT_METHOD_LABELS = {
   CASH: "نقدی",
@@ -105,6 +106,26 @@ export async function GET(request) {
           coachId: true,
           classId: true,
           amount: true,
+          discountAmount: true,
+          discountCoachAmount: true,
+          items: {
+            select: {
+              type: true,
+              amount: true,
+              sharePercent: true,
+              coachShareAmount: true,
+            },
+          },
+          discountCode: {
+            select: {
+              id: true,
+              code: true,
+              bearer: true,
+              coachSharePercent: true,
+              coachId: true,
+              coach: { select: { id: true, firstname: true, lastname: true } },
+            },
+          },
           paymentMethod: true,
           paidAt: true,
           member: {
@@ -132,7 +153,88 @@ export async function GET(request) {
       0
     );
     const paymentCount = payments.length;
+
+    // تخفیف‌ها: amount مبلغ نهایی پرداخت‌شده است، پس مبلغ قبل از تخفیف = amount + discountAmount
+    const totalDiscount = payments.reduce(
+      (sum, p) => sum + toNumber(p.discountAmount),
+      0
+    );
+    const totalCoachDiscount = payments.reduce(
+      (sum, p) => sum + toNumber(p.discountCoachAmount),
+      0
+    );
+    const totalClubDiscount = totalDiscount - totalCoachDiscount;
+    const grossAmount = totalAmount + totalDiscount;
+    const discountedCount = payments.filter(
+      (p) => toNumber(p.discountAmount) > 0
+    ).length;
+
+    const byDiscountCodeMap = new Map();
+    for (const payment of payments) {
+      const discount = toNumber(payment.discountAmount);
+      if (discount <= 0) continue;
+      const label = payment.discountCode?.code || "بدون کد";
+      if (!byDiscountCodeMap.has(label)) {
+        byDiscountCodeMap.set(label, {
+          code: label,
+          bearer: payment.discountCode?.bearer || "CLUB",
+          coachSharePercent: payment.discountCode?.coachSharePercent || 0,
+          ownerCoachId: payment.discountCode?.coachId ?? null,
+          ownerCoachName: payment.discountCode?.coach ? fullName(payment.discountCode.coach) : null,
+          usageCount: 0,
+          totalDiscount: 0,
+          coachDiscount: 0,
+          clubDiscount: 0,
+        });
+      }
+      const row = byDiscountCodeMap.get(label);
+      const coachPart = toNumber(payment.discountCoachAmount);
+      row.usageCount += 1;
+      row.totalDiscount += discount;
+      row.coachDiscount += coachPart;
+      row.clubDiscount += discount - coachPart;
+    }
+    const byDiscountCode = [...byDiscountCodeMap.values()].sort(
+      (a, b) => b.totalDiscount - a.totalDiscount
+    );
     const averagePayment = paymentCount ? totalAmount / paymentCount : 0;
+
+    // ------------------------------------------------------
+    // سهم مربی و سهم آموزشگاه (از ریز اقلام ثبت‌شده‌ی هر پرداخت؛ snapshot لحظه‌ی ثبت)
+    //  • پرداخت‌های قدیمی بدون ریز اقلام: سهم مربی تعریف‌نشده → صفر
+    //  • ردیف با sharePercent = null: درصد برای مربی تعریف نشده بود → صفر
+    // ------------------------------------------------------
+    const paymentCoachShare = (p) =>
+      (p.items || []).reduce((sum, it) => sum + toNumber(it.coachShareAmount), 0);
+
+    const totalCoachShare = payments.reduce((sum, p) => sum + paymentCoachShare(p), 0);
+    const totalClubShare = totalAmount - totalCoachShare;
+
+    const byType = Object.fromEntries(
+      Object.keys(ITEM_TYPE_LABELS).map((type) => [
+        type,
+        { type, label: ITEM_TYPE_LABELS[type], amount: 0, coachShare: 0, count: 0 },
+      ])
+    );
+    let legacyPaymentCount = 0; // پرداخت بدون ریز اقلام
+    let undefinedShareItemCount = 0; // ردیف بدون درصد سهم
+
+    for (const payment of payments) {
+      if (!payment.items || payment.items.length === 0) {
+        legacyPaymentCount += 1;
+        continue;
+      }
+      for (const item of payment.items) {
+        const row = byType[item.type];
+        if (!row) continue;
+        row.amount += toNumber(item.amount);
+        row.coachShare += toNumber(item.coachShareAmount);
+        row.count += 1;
+        if (item.sharePercent === null || item.sharePercent === undefined) {
+          undefinedShareItemCount += 1;
+        }
+      }
+    }
 
     const paymentMethods = {
       CASH: { amount: 0, count: 0 },
@@ -170,10 +272,14 @@ export async function GET(request) {
           coachId: id,
           coachName: fullName(payment.coach),
           totalAmount: 0,
+          coachDiscount: 0,
+          coachShare: 0,
           paymentCount: 0,
         });
       }
       const row = byCoachMap.get(id);
+      row.coachShare += paymentCoachShare(payment);
+      row.coachDiscount += toNumber(payment.discountCoachAmount);
       row.totalAmount += toNumber(payment.amount);
       row.paymentCount += 1;
     }
@@ -182,6 +288,7 @@ export async function GET(request) {
       .sort((a, b) => b.totalAmount - a.totalAmount)
       .map((row) => ({
         ...row,
+        clubShare: row.totalAmount - row.coachShare,
         sharePercent: totalAmount ? round((row.totalAmount / totalAmount) * 100, 1) : 0,
       }));
 
@@ -229,14 +336,39 @@ export async function GET(request) {
       paymentMethod: payment.paymentMethod,
       paymentMethodLabel: PAYMENT_METHOD_LABELS[payment.paymentMethod] || "—",
       amount: toNumber(payment.amount),
+      discountAmount: toNumber(payment.discountAmount),
+      discountCoachAmount: toNumber(payment.discountCoachAmount),
+      discountClubAmount: toNumber(payment.discountAmount) - toNumber(payment.discountCoachAmount),
+      discountCode: payment.discountCode?.code || null,
+      discountCodeOwnerName: payment.discountCode?.coach ? fullName(payment.discountCode.coach) : null,
+      discountCodeBearer: payment.discountCode?.bearer || null,
+      originalAmount: toNumber(payment.amount) + toNumber(payment.discountAmount),
+      coachShareAmount: paymentCoachShare(payment),
+      clubShareAmount: toNumber(payment.amount) - paymentCoachShare(payment),
+      items: (payment.items || []).map((item) => ({
+        type: item.type,
+        label: ITEM_TYPE_LABELS[item.type] || item.type,
+        amount: toNumber(item.amount),
+        sharePercent: item.sharePercent === null || item.sharePercent === undefined ? null : Number(item.sharePercent),
+        coachShareAmount: toNumber(item.coachShareAmount),
+      })),
       paidAt: payment.paidAt,
     }));
 
     return NextResponse.json({
       summary: {
         totalAmount,
-        totalCoachShare: 0,
-        totalClubShare: totalAmount,
+        grossAmount,
+        totalDiscount,
+        totalCoachDiscount,
+        totalClubDiscount,
+        discountedCount,
+        byDiscountCode,
+        totalCoachShare,
+        totalClubShare,
+        byType,
+        legacyPaymentCount,
+        undefinedShareItemCount,
         paymentCount,
         averagePayment: round(averagePayment, 0),
         paymentMethods,

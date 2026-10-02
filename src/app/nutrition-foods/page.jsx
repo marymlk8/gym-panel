@@ -2,15 +2,24 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  Apple,
   Check,
+  CheckCircle2,
+  Filter,
+  Flame,
+  Layers,
   Pencil,
   Plus,
+  RotateCcw,
   Search,
   Trash2,
+  UtensilsCrossed,
   X,
+  XCircle,
 } from "lucide-react";
 import {
   Alert,
+  Badge,
   Button,
   Card,
   Field,
@@ -79,9 +88,9 @@ const SERVING_UNIT_LABELS = {
   GLASS: "لیوان",
   CUP: "پیمانه / فنجان",
 };
-function formatNumber(value, maximumFractionDigits = 2) {
-  if (value == null || value === "") return "—";
 
+function formatNumber(value, maximumFractionDigits = 1) {
+  if (value == null || value === "") return "—";
   const number = Number(value);
   if (!Number.isFinite(number)) return "—";
 
@@ -254,7 +263,7 @@ export default function NutritionFoodsPage() {
       if (!res.ok) throw new Error(data.error || "خطا در ثبت ماده غذایی.");
 
       setForm(emptyForm());
-      setNotice(data.message || `«${data.name}» ثبت شد.`);
+      setNotice(data.message || `«${data.name}» با موفقیت افزوده شد.`);
       loadFoods();
     } catch (err) {
       setError(err.message);
@@ -295,7 +304,7 @@ export default function NutritionFoodsPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "خطا در ویرایش.");
 
-      setNotice("با موفقیت ویرایش شد.");
+      setNotice("تغییرات با موفقیت ذخیره شد.");
       setEditingId(null);
       loadFoods();
     } catch (err) {
@@ -322,7 +331,7 @@ export default function NutritionFoodsPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "خطا در تغییر وضعیت.");
 
-      setNotice(food.isActive ? "غیرفعال شد." : "فعال شد.");
+      setNotice(food.isActive ? "ماده غذایی غیرفعال شد." : "ماده غذایی فعال شد.");
       loadFoods();
     } catch (err) {
       setError(err.message);
@@ -345,7 +354,7 @@ export default function NutritionFoodsPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "خطا در انجام عملیات.");
 
-      setNotice(data.message || "انجام شد.");
+      setNotice(data.message || "عملیات با موفقیت انجام شد.");
       loadFoods();
     } catch (err) {
       setError(err.message);
@@ -356,7 +365,7 @@ export default function NutritionFoodsPage() {
 
   async function handleDelete(food) {
     const confirmed = window.confirm(
-      `آیا از حذف «${food.name}» از بانک غذا مطمئن هستید؟`
+      `آیا از حذف ماده غذایی «${food.name}» از بانک غذا مطمئن هستید؟`
     );
     if (!confirmed) return;
 
@@ -371,7 +380,7 @@ export default function NutritionFoodsPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "خطا در حذف.");
 
-      setNotice(`«${food.name}» حذف شد.`);
+      setNotice(`«${food.name}» با موفقیت حذف شد.`);
       setFoods((current) => current.filter((f) => f.id !== food.id));
     } catch (err) {
       setError(err.message);
@@ -401,33 +410,70 @@ export default function NutritionFoodsPage() {
       (a, b) => CATEGORIES.indexOf(a[0]) - CATEGORIES.indexOf(b[0])
     );
   }, [approved]);
+
   const rowNumbers = useMemo(
-  () => new Map(approved.map((food, index) => [food.id, index + 1])),
-  [approved]
-);
+    () => new Map(approved.map((food, index) => [food.id, index + 1])),
+    [approved]
+  );
+
+  const hasFilterActive = Boolean(search.trim() || categoryFilter);
 
   return (
-    <div dir="rtl" className="mx-auto max-w-6xl space-y-6">
-      <SectionHeader
-        eyebrow="NUTRITION LIBRARY"
-        title="بانک غذا"
-        description="بانک آماده مواد غذایی که در برنامه‌های تغذیه قابل انتخاب است. برای هر ماده، واحد پایه و واحد مصرف و اطلاعات تغذیه‌ای ثبت می‌شود."
-      />
+    <div dir="rtl" className="mx-auto max-w-7xl space-y-6 px-4 py-6 text-foreground sm:px-6 lg:px-8">
+      {/* هدر صفحه */}
+      <Card className="p-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="mb-2 flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary-100 text-primary-900">
+                <UtensilsCrossed size={16} />
+              </span>
+              <span className="text-xs font-bold uppercase tracking-wide text-primary-900">
+                NUTRITION LIBRARY
+              </span>
+            </div>
+            <h1 className="text-2xl font-black text-foreground">
+              بانک مواد غذایی
+            </h1>
+            <p className="mt-1 text-xs text-text-muted">
+              بانک آماده مواد غذایی جهت چینش رژیم‌ها؛ شامل درشت‌مغذی‌ها، واحد پایه و واحد مصرف معادل.
+            </p>
+          </div>
 
-      {error && <Alert variant="danger">{error}</Alert>}
-      {notice && <Alert variant="success">{notice}</Alert>}
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              href="/nutrition-plans"
+              className="text-xs"
+            >
+              مدیریت برنامه‌های تغذیه
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      {/* اعلان‌ها */}
+      {error && <Alert variant="danger" className="text-xs">{error}</Alert>}
+      {notice && <Alert variant="success" className="text-xs">{notice}</Alert>}
 
       {!isAdminView && !loading && (
-        <Alert variant="info">
-          ماده‌ای که مربی اضافه می‌کند بلافاصله برای برنامه خودش قابل استفاده است، ولی تا تأیید مدیر وارد بانک سراسری نمی‌شود.
+        <Alert variant="info" className="text-xs">
+          ماده‌ای که توسط مربی اضافه شود، فوراً در برنامه‌های شخصی او قابل انتخاب است، اما ورود به بانک عمومی نیازمند تأیید مدیریت است.
         </Alert>
       )}
 
-      <Card>
-        <h2 className="mb-4 flex items-center gap-2 text-sm font-black text-text">
-          <Plus size={16} />
-          افزودن ماده غذایی جدید
-        </h2>
+      {/* فرم افزودن ماده غذایی جدید */}
+      <Card className="p-6">
+        <div className="mb-5 flex items-center justify-between border-b border-border/60 pb-3">
+          <div className="flex items-center gap-2">
+            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-primary-50 text-primary-900">
+              <Plus size={15} />
+            </span>
+            <h2 className="text-sm font-bold text-foreground">
+              افزودن ماده غذایی جدید به سیستم
+            </h2>
+          </div>
+        </div>
 
         <form onSubmit={handleCreate} className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -435,15 +481,15 @@ export default function NutritionFoodsPage() {
               <Input
                 value={form.name}
                 onChange={(e) => setForm((c) => ({ ...c, name: e.target.value }))}
-                placeholder="مثلاً سینه مرغ گریل‌شده"
+                placeholder="مثلاً سینه مرغ آب‌پز"
               />
             </Field>
 
-            <Field label="دسته">
+            <Field label="دسته‌بندی">
               <select
                 value={form.category}
                 onChange={(e) => setForm((c) => ({ ...c, category: e.target.value }))}
-                className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-bold outline-none focus:border-primary-500"
+                className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-foreground outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-50"
               >
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>
@@ -451,7 +497,7 @@ export default function NutritionFoodsPage() {
               </select>
             </Field>
 
-            <Field label="واحد پایه">
+            <Field label="واحد پایه فرمولاسیون">
               <select
                 value={form.baseUnit}
                 onChange={(e) => {
@@ -463,7 +509,7 @@ export default function NutritionFoodsPage() {
                     servingBaseAmount: "1",
                   }));
                 }}
-                className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-bold outline-none focus:border-primary-500"
+                className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-foreground outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-50"
               >
                 {BASE_UNITS.map((unit) => (
                   <option key={unit} value={unit}>{BASE_UNIT_LABELS[unit]}</option>
@@ -471,7 +517,7 @@ export default function NutritionFoodsPage() {
               </select>
             </Field>
 
-            <Field label="واحد مصرف پیش‌فرض">
+            <Field label="واحد مصرف روزمره پیش‌فرض">
               <select
                 value={form.servingUnit}
                 onChange={(e) => {
@@ -482,7 +528,7 @@ export default function NutritionFoodsPage() {
                     servingBaseAmount: servingUnit === c.baseUnit ? "1" : c.servingBaseAmount,
                   }));
                 }}
-                className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-bold outline-none focus:border-primary-500"
+                className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-foreground outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-50"
               >
                 {SERVING_UNITS.map((unit) => (
                   <option key={unit} value={unit}>{SERVING_UNIT_LABELS[unit]}</option>
@@ -491,8 +537,8 @@ export default function NutritionFoodsPage() {
             </Field>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Field label={`معادل هر واحد مصرف (${BASE_UNIT_LABELS[form.baseUnit]})`}>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
+            <Field label={`معادل هر واحد (${BASE_UNIT_LABELS[form.baseUnit]})`}>
               <Input
                 type="number"
                 min="0.01"
@@ -503,40 +549,73 @@ export default function NutritionFoodsPage() {
               />
             </Field>
 
-            <NumberField label={`کالری / 100 ${BASE_UNIT_LABELS[form.baseUnit]}`} value={form.calories} onChange={(value) => setForm((c) => ({ ...c, calories: value }))} step="0.1" />
-            <NumberField label={`پروتئین / 100 ${BASE_UNIT_LABELS[form.baseUnit]} (g)`} value={form.protein} onChange={(value) => setForm((c) => ({ ...c, protein: value }))} />
-            <NumberField label={`کربوهیدرات / 100 ${BASE_UNIT_LABELS[form.baseUnit]} (g)`} value={form.carbs} onChange={(value) => setForm((c) => ({ ...c, carbs: value }))} />
-            <NumberField label={`چربی / 100 ${BASE_UNIT_LABELS[form.baseUnit]} (g)`} value={form.fat} onChange={(value) => setForm((c) => ({ ...c, fat: value }))} />
-            <NumberField label={`فیبر / 100 ${BASE_UNIT_LABELS[form.baseUnit]} (g)`} value={form.fiber} onChange={(value) => setForm((c) => ({ ...c, fiber: value }))} />
+            <NumberField label={`کالری / ۱۰۰ ${BASE_UNIT_LABELS[form.baseUnit]}`} value={form.calories} onChange={(value) => setForm((c) => ({ ...c, calories: value }))} step="0.1" />
+            <NumberField label={`پروتئین (گرم)`} value={form.protein} onChange={(value) => setForm((c) => ({ ...c, protein: value }))} />
+            <NumberField label={`کربوهیدرات (گرم)`} value={form.carbs} onChange={(value) => setForm((c) => ({ ...c, carbs: value }))} />
+            <NumberField label={`چربی کل (گرم)`} value={form.fat} onChange={(value) => setForm((c) => ({ ...c, fat: value }))} />
+            <NumberField label={`فیبر غذایی (گرم)`} value={form.fiber} onChange={(value) => setForm((c) => ({ ...c, fiber: value }))} />
           </div>
 
-          <p className="text-xs font-bold text-text-muted">
-            اطلاعات تغذیه‌ای بر اساس ۱۰۰ واحد پایه ثبت می‌شود؛ مثلاً ۱۰۰ گرم یا ۱۰۰ میلی‌لیتر.
-          </p>
-
-          <div className="flex justify-end">
-            <Button type="submit" loading={creating} icon={<Plus size={16} />}>
+          <div className="flex flex-col gap-3 rounded-xl border border-primary-100 bg-primary-50/40 p-3 text-xs text-primary-950 sm:flex-row sm:items-center sm:justify-between">
+            <p className="font-medium">
+              💡 مقادیر درشت‌مغذی‌ها بر حسب ۱۰۰ واحد پایه (مثلاً ۱۰۰ گرم یا ۱۰۰ میلی‌لیتر) محاسبه می‌شوند.
+            </p>
+            <Button type="submit" loading={creating} icon={<Plus size={16} />} className="text-xs">
               افزودن به بانک غذا
             </Button>
           </div>
         </form>
       </Card>
 
+      {/* درخواست‌های در انتظار تأیید مدیریت */}
       {isAdminView && pending.length > 0 && (
-        <Card>
-          <h2 className="mb-4 text-sm font-black text-text">در انتظار تأیید ({pending.length})</h2>
-          <div className="space-y-3">
+        <Card className="border-amber-200 bg-amber-50/20 p-5">
+          <div className="mb-4 flex items-center justify-between border-b border-amber-200/60 pb-3">
+            <div className="flex items-center gap-2">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-100 text-amber-800">
+                <Flame size={14} />
+              </span>
+              <h2 className="text-sm font-bold text-foreground">
+                غذاهای در انتظار تأیید مربیان ({formatNumber(pending.length)})
+              </h2>
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
             {pending.map((food) => (
-              <div key={food.id} className="flex flex-col gap-3 rounded-xl border border-warning-200 bg-warning-50/40 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <div
+                key={food.id}
+                className="flex flex-col justify-between gap-3 rounded-xl border border-amber-200 bg-surface p-4 shadow-xs"
+              >
                 <div>
-                  <p className="text-sm font-black text-text">{food.name}</p>
-                  <p className="text-[11px] font-bold text-text-muted">
-                    {CATEGORY_LABELS[food.category]} · {food.baseUnit === "GRAM" ? "گرم" : "میلی‌لیتر"} · ثبت‌شده توسط {food.createdBy?.username || "مربی"}
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-bold text-foreground">{food.name}</p>
+                    <Badge variant="warning">در انتظار بررسی</Badge>
+                  </div>
+                  <p className="mt-1 text-xs text-text-muted">
+                    دسته: {CATEGORY_LABELS[food.category]} · {food.baseUnit === "GRAM" ? "گرم" : "میلی‌لیتر"} · ثبت‌شده توسط {food.createdBy?.username || "مربی"}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Button type="button" size="sm" loading={busyId === food.id} icon={<Check size={14} />} onClick={() => handleApprove(food, "APPROVE")}>تأیید</Button>
-                  <Button type="button" size="sm" variant="danger" disabled={busyId === food.id} icon={<X size={14} />} onClick={() => handleApprove(food, "REJECT")}>رد</Button>
+                <div className="flex items-center justify-end gap-2 border-t border-border/40 pt-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    loading={busyId === food.id}
+                    icon={<Check size={14} />}
+                    onClick={() => handleApprove(food, "APPROVE")}
+                  >
+                    تأیید و انتشار
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="danger"
+                    disabled={busyId === food.id}
+                    icon={<X size={14} />}
+                    onClick={() => handleApprove(food, "REJECT")}
+                  >
+                    رد درخواست
+                  </Button>
                 </div>
               </div>
             ))}
@@ -544,645 +623,620 @@ export default function NutritionFoodsPage() {
         </Card>
       )}
 
-      <Card>
-        <div className="grid gap-4 sm:grid-cols-[1fr_180px]">
+      {/* فیلتر و جستجوی بانک غذا */}
+      <Card className="p-5">
+        <div className="grid gap-3 sm:grid-cols-[1fr_220px]">
           <div className="relative">
-            <Search size={17} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-text-muted" />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="جستجوی نام ماده غذایی..." className="pr-10" />
+            <Search
+              size={17}
+              className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-text-muted"
+            />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="جستجو بر اساس نام ماده غذایی (سینه مرغ، جو دوسر، شیر و...)"
+              className="pr-10"
+            />
             {search && (
-              <button type="button" onClick={() => setSearch("")} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-danger" aria-label="پاک کردن جستجو">
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted transition hover:text-red-500"
+                aria-label="پاک کردن جستجو"
+              >
                 <X size={16} />
               </button>
             )}
           </div>
-          <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="w-full rounded-2xl border border-border bg-white px-4 py-3.5 text-sm font-bold outline-none focus:border-primary-600">
-            <option value="">همه دسته‌ها</option>
-            {CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}
-          </select>
+
+          <div className="flex items-center gap-2">
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-foreground outline-none transition focus:border-primary-500"
+            >
+              <option value="">همه دسته‌بندی‌ها</option>
+              {CATEGORIES.map((c) => (
+                <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>
+              ))}
+            </select>
+
+            {hasFilterActive && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setCategoryFilter("");
+                }}
+                title="پاکسازی فیلترها"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-text-muted transition hover:border-red-300 hover:text-red-600"
+              >
+                <RotateCcw size={15} />
+              </button>
+            )}
+          </div>
         </div>
-        <p className="mt-3 text-xs font-bold text-text-muted">
-          {loading ? "در حال دریافت..." : `${approved.length} ماده غذایی`}
-        </p>
+
+        <div className="mt-3 flex items-center justify-between text-xs text-text-muted">
+          <span>
+            {loading ? "در حال دریافت اطلاعات..." : `${formatNumber(approved.length)} ماده غذایی تأییدشده در سیستم`}
+          </span>
+        </div>
       </Card>
- <Card padding="p-0">
-  {loading ? (
-    <div className="py-14 text-center text-sm font-bold text-text-muted">
-      در حال دریافت اطلاعات...
-    </div>
-  ) : approved.length === 0 ? (
-    <div className="py-14 text-center text-sm font-bold text-text-muted">
-      ماده‌ای پیدا نشد.
-    </div>
-  ) : (
-    <>
-      {/* Desktop */}
-      <div className="hidden lg:block">
-        <div className="overflow-hidden rounded-2xl">
-          <table className="w-full table-fixed border-collapse text-right">
-            <colgroup>
-              <col className="w-[5%]" />
-              <col className="w-[21%]" />
-              <col className="w-[11%]" />
-              <col className="w-[9%]" />
-              <col className="w-[10%]" />
-              <col className="w-[10%]" />
-              <col className="w-[9%]" />
-              <col className="w-[9%]" />
-              <col className="w-[7%]" />
-              <col className="w-[9%]" />
-            </colgroup>
 
-            <thead>
-              <tr className="border-b border-border bg-surface/70 text-[11px] font-black text-text-muted">
-                <th className="border-l border-border px-2 py-3 text-center">
-                  ردیف
-                </th>
-                <th className="border-l border-border px-3 py-3">
-                  نام ماده غذایی
-                </th>
-                <th className="border-l border-border px-3 py-3">
-                  مقدار مرجع
-                </th>
-                <th className="border-l border-border px-2 py-3 text-center">
-                  کالری
-                </th>
-                <th className="border-l border-border px-2 py-3 text-center">
-                  پروتئین (g)
-                </th>
-                <th className="border-l border-border px-2 py-3 text-center">
-                  کربوهیدرات (g)
-                </th>
-                <th className="border-l border-border px-2 py-3 text-center">
-                  چربی (g)
-                </th>
-                <th className="border-l border-border px-2 py-3 text-center">
-                  فیبر (g)
-                </th>
-                <th className="border-l border-border px-2 py-3 text-center">
-                  وضعیت
-                </th>
-                <th className="px-2 py-3 text-center">
-                  عملیات
-                </th>
-              </tr>
-            </thead>
+      {/* جدول نمایش غذاها */}
+      <Card padding="p-0" className="overflow-hidden">
+        {loading ? (
+          <div className="py-16 text-center text-sm font-semibold text-text-muted">
+            در حال دریافت داده‌های بانک غذا...
+          </div>
+        ) : approved.length === 0 ? (
+          <div className="py-16 text-center">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-surface-muted text-text-muted">
+              <UtensilsCrossed size={22} />
+            </div>
+            <p className="text-sm font-bold text-foreground">
+              ماده غذایی مطابق با جستجوی شما یافت نشد.
+            </p>
+            {hasFilterActive && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setSearch("");
+                  setCategoryFilter("");
+                }}
+                className="mt-3 text-xs"
+              >
+                پاک کردن فیلترها
+              </Button>
+            )}
+          </div>
+        ) : (
+          <>
+            {/* Desktop Table */}
+            <div className="hidden lg:block overflow-x-auto">
+              <table className="w-full table-fixed border-collapse text-right">
+                <colgroup>
+                  <col className="w-[5%]" />
+                  <col className="w-[21%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[9%]" />
+                  <col className="w-[9%]" />
+                  <col className="w-[9%]" />
+                  <col className="w-[9%]" />
+                  <col className="w-[8%]" />
+                  <col className="w-[8%]" />
+                  <col className="w-[10%]" />
+                </colgroup>
 
-            <tbody>
-              {grouped.map(([group, items]) => (
-                <React.Fragment key={group}>
-                  <tr className="border-b border-border bg-surface/40">
-                    <td
-                      colSpan={10}
-                      className="px-4 py-2.5 text-[11px] font-black text-text-muted"
-                    >
-                      {CATEGORY_LABELS[group] || group} ({items.length})
-                    </td>
+                <thead>
+                  <tr className="border-b border-border bg-surface-muted/60 text-[11px] font-black text-text-muted">
+                    <th className="border-l border-border px-2 py-3.5 text-center">ردیف</th>
+                    <th className="border-l border-border px-3 py-3.5">نام ماده غذایی</th>
+                    <th className="border-l border-border px-3 py-3.5 text-center">واحد مصرف</th>
+                    <th className="border-l border-border px-2 py-3.5 text-center">کالری (۱۰۰g)</th>
+                    <th className="border-l border-border px-2 py-3.5 text-center">پروتئین</th>
+                    <th className="border-l border-border px-2 py-3.5 text-center">کربوهیدرات</th>
+                    <th className="border-l border-border px-2 py-3.5 text-center">چربی</th>
+                    <th className="border-l border-border px-2 py-3.5 text-center">فیبر</th>
+                    <th className="border-l border-border px-2 py-3.5 text-center">وضعیت</th>
+                    <th className="px-2 py-3.5 text-center">عملیات</th>
                   </tr>
+                </thead>
 
-                  {items.map((food) => (
-                    <React.Fragment key={food.id}>
-                      <tr
-                        className={`border-b border-border last:border-b-0 ${
-                          isAdminView && !food.isActive ? "opacity-50" : ""
-                        }`}
-                      >
-                        {editingId === food.id ? (
-                          <td colSpan={10} className="px-4 py-4">
-                            <div className="space-y-4">
-                              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                                <Field label="نام">
-                                  <Input
-                                    value={editForm.name}
-                                    onChange={(e) =>
-                                      setEditForm((c) => ({
-                                        ...c,
-                                        name: e.target.value,
-                                      }))
-                                    }
-                                    autoFocus
-                                  />
-                                </Field>
-
-                                <Field label="دسته">
-                                  <select
-                                    value={editForm.category}
-                                    onChange={(e) =>
-                                      setEditForm((c) => ({
-                                        ...c,
-                                        category: e.target.value,
-                                      }))
-                                    }
-                                    className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-bold"
-                                  >
-                                    {CATEGORIES.map((c) => (
-                                      <option key={c} value={c}>
-                                        {CATEGORY_LABELS[c]}
-                                      </option>
-                                    ))}
-                                  </select>
-                                </Field>
-
-                                <Field label="واحد پایه">
-                                  <select
-                                    value={editForm.baseUnit}
-                                    onChange={(e) =>
-                                      setEditForm((c) => ({
-                                        ...c,
-                                        baseUnit: e.target.value,
-                                        servingUnit: e.target.value,
-                                        servingBaseAmount: "1",
-                                      }))
-                                    }
-                                    className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-bold"
-                                  >
-                                    {BASE_UNITS.map((u) => (
-                                      <option key={u} value={u}>
-                                        {BASE_UNIT_LABELS[u]}
-                                      </option>
-                                    ))}
-                                  </select>
-                                </Field>
-
-                                <Field label="واحد مصرف">
-                                  <select
-                                    value={editForm.servingUnit}
-                                    onChange={(e) => {
-                                      const servingUnit = e.target.value;
-
-                                      setEditForm((c) => ({
-                                        ...c,
-                                        servingUnit,
-                                        servingBaseAmount:
-                                          servingUnit === c.baseUnit
-                                            ? "1"
-                                            : c.servingBaseAmount,
-                                      }));
-                                    }}
-                                    className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-bold"
-                                  >
-                                    {SERVING_UNITS.map((u) => (
-                                      <option key={u} value={u}>
-                                        {SERVING_UNIT_LABELS[u]}
-                                      </option>
-                                    ))}
-                                  </select>
-                                </Field>
-                              </div>
-
-                              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                                <Field label="معادل واحد">
-                                  <Input
-                                    type="number"
-                                    min="0.01"
-                                    step="0.01"
-                                    disabled={
-                                      editForm.servingUnit ===
-                                      editForm.baseUnit
-                                    }
-                                    value={editForm.servingBaseAmount}
-                                    onChange={(e) =>
-                                      setEditForm((c) => ({
-                                        ...c,
-                                        servingBaseAmount: e.target.value,
-                                      }))
-                                    }
-                                  />
-                                </Field>
-
-                                <NumberField
-                                  label="کالری / 100"
-                                  value={editForm.calories}
-                                  onChange={(value) =>
-                                    setEditForm((c) => ({
-                                      ...c,
-                                      calories: value,
-                                    }))
-                                  }
-                                />
-
-                                <NumberField
-                                  label="پروتئین / 100"
-                                  value={editForm.protein}
-                                  onChange={(value) =>
-                                    setEditForm((c) => ({
-                                      ...c,
-                                      protein: value,
-                                    }))
-                                  }
-                                />
-
-                                <NumberField
-                                  label="کربوهیدرات / 100"
-                                  value={editForm.carbs}
-                                  onChange={(value) =>
-                                    setEditForm((c) => ({
-                                      ...c,
-                                      carbs: value,
-                                    }))
-                                  }
-                                />
-
-                                <NumberField
-                                  label="چربی / 100"
-                                  value={editForm.fat}
-                                  onChange={(value) =>
-                                    setEditForm((c) => ({
-                                      ...c,
-                                      fat: value,
-                                    }))
-                                  }
-                                />
-                              </div>
-
-                              <div className="flex flex-wrap justify-end gap-2">
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  loading={savingEdit}
-                                  onClick={() => handleUpdate(food.id)}
-                                >
-                                  ذخیره
-                                </Button>
-
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={cancelEdit}
-                                >
-                                  انصراف
-                                </Button>
-                              </div>
-                            </div>
-                          </td>
-                        ) : (
-                          <>
-                            <td className="border-l border-border px-2 py-3 text-center text-xs font-bold text-text-muted">
-                              {rowNumbers.get(food.id)}
-                            </td>
-
-                            <td className="border-l border-border px-3 py-3">
-                              <div className="min-w-0">
-                                <p className="truncate text-sm font-bold text-text">
-                                  {food.name}
-                                </p>
-
-                                <p className="mt-0.5 truncate text-[10px] font-bold text-text-muted">
-                                  {CATEGORY_LABELS[food.category] ||
-                                    food.category}
-                                </p>
-                              </div>
-                            </td>
-
-                            <td className="border-l border-border px-3 py-3 text-center text-xs font-bold text-text-muted">
-                              {food.servingBaseAmount}{" "}
-                              {BASE_UNIT_LABELS[food.baseUnit] ||
-                                food.baseUnit}
-                            </td>
-
-                            <td className="border-l border-border px-2 py-3 text-center text-xs font-bold text-text">
-                              {food.calories ?? "—"}
-                            </td>
-
-                            <td className="border-l border-border px-2 py-3 text-center text-xs font-bold text-text">
-                              {food.protein ?? "—"}
-                            </td>
-
-                            <td className="border-l border-border px-2 py-3 text-center text-xs font-bold text-text">
-                              {food.carbs ?? "—"}
-                            </td>
-
-                            <td className="border-l border-border px-2 py-3 text-center text-xs font-bold text-text">
-                              {food.fat ?? "—"}
-                            </td>
-
-                            <td className="border-l border-border px-2 py-3 text-center text-xs font-bold text-text">
-                              {food.fiber ?? "—"}
-                            </td>
-
-                            <td className="border-l border-border px-2 py-3 text-center">
-                              <span
-                                className={`inline-flex rounded-lg px-2 py-1 text-[10px] font-black ${
-                                  food.isActive
-                                    ? "bg-success-50 text-success-700"
-                                    : "bg-neutral-100 text-text-muted"
-                                }`}
-                              >
-                                {food.isActive ? "فعال" : "غیرفعال"}
-                              </span>
-                            </td>
-
-                            <td className="px-2 py-3">
-                              {isAdminView && (
-                                <div className="flex items-center justify-center gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleToggleActive(food)}
-                                    disabled={busyId === food.id}
-                                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-text-muted hover:border-primary-300 hover:text-primary-700 disabled:opacity-40"
-                                    aria-label={
-                                      food.isActive
-                                        ? "غیرفعال کردن"
-                                        : "فعال کردن"
-                                    }
-                                    title={
-                                      food.isActive
-                                        ? "غیرفعال کردن"
-                                        : "فعال کردن"
-                                    }
-                                  >
-                                    {food.isActive ? (
-                                      <X size={14} />
-                                    ) : (
-                                      <Check size={14} />
-                                    )}
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() => startEdit(food)}
-                                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-text-muted hover:border-primary-300 hover:text-primary-700"
-                                    aria-label="ویرایش"
-                                    title="ویرایش"
-                                  >
-                                    <Pencil size={14} />
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDelete(food)}
-                                    disabled={busyId === food.id}
-                                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-text-muted hover:border-danger/30 hover:text-danger disabled:opacity-40"
-                                    aria-label="حذف"
-                                    title="حذف"
-                                  >
-                                    <Trash2 size={14} />
-                                  </button>
-                                </div>
-                              )}
-                            </td>
-                          </>
-                        )}
+                <tbody>
+                  {grouped.map(([group, items]) => (
+                    <React.Fragment key={group}>
+                      <tr className="border-b border-border bg-surface-muted/30">
+                        <td
+                          colSpan={10}
+                          className="px-4 py-2.5 text-[11px] font-black text-primary-900"
+                        >
+                          {CATEGORY_LABELS[group] || group} ({formatNumber(items.length)})
+                        </td>
                       </tr>
+
+                      {items.map((food) => (
+                        <React.Fragment key={food.id}>
+                          <tr
+                            className={`border-b border-border transition-colors hover:bg-surface-muted/20 last:border-b-0 ${
+                              isAdminView && !food.isActive ? "bg-surface-muted/50 opacity-60" : ""
+                            }`}
+                          >
+                            {editingId === food.id ? (
+                              <td colSpan={10} className="bg-primary-50/20 p-5">
+                                <div className="space-y-4">
+                                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                                    <Field label="نام">
+                                      <Input
+                                        value={editForm.name}
+                                        onChange={(e) =>
+                                          setEditForm((c) => ({ ...c, name: e.target.value }))
+                                        }
+                                        autoFocus
+                                      />
+                                    </Field>
+
+                                    <Field label="دسته">
+                                      <select
+                                        value={editForm.category}
+                                        onChange={(e) =>
+                                          setEditForm((c) => ({ ...c, category: e.target.value }))
+                                        }
+                                        className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs font-bold"
+                                      >
+                                        {CATEGORIES.map((c) => (
+                                          <option key={c} value={c}>
+                                            {CATEGORY_LABELS[c]}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </Field>
+
+                                    <Field label="واحد پایه">
+                                      <select
+                                        value={editForm.baseUnit}
+                                        onChange={(e) =>
+                                          setEditForm((c) => ({
+                                            ...c,
+                                            baseUnit: e.target.value,
+                                            servingUnit: e.target.value,
+                                            servingBaseAmount: "1",
+                                          }))
+                                        }
+                                        className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs font-bold"
+                                      >
+                                        {BASE_UNITS.map((u) => (
+                                          <option key={u} value={u}>
+                                            {BASE_UNIT_LABELS[u]}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </Field>
+
+                                    <Field label="واحد مصرف">
+                                      <select
+                                        value={editForm.servingUnit}
+                                        onChange={(e) => {
+                                          const servingUnit = e.target.value;
+                                          setEditForm((c) => ({
+                                            ...c,
+                                            servingUnit,
+                                            servingBaseAmount:
+                                              servingUnit === c.baseUnit ? "1" : c.servingBaseAmount,
+                                          }));
+                                        }}
+                                        className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs font-bold"
+                                      >
+                                        {SERVING_UNITS.map((u) => (
+                                          <option key={u} value={u}>
+                                            {SERVING_UNIT_LABELS[u]}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </Field>
+                                  </div>
+
+                                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                                    <Field label="معادل واحد مصرف">
+                                      <Input
+                                        type="number"
+                                        min="0.01"
+                                        step="0.01"
+                                        disabled={editForm.servingUnit === editForm.baseUnit}
+                                        value={editForm.servingBaseAmount}
+                                        onChange={(e) =>
+                                          setEditForm((c) => ({
+                                            ...c,
+                                            servingBaseAmount: e.target.value,
+                                          }))
+                                        }
+                                      />
+                                    </Field>
+
+                                    <NumberField
+                                      label="کالری / ۱۰۰"
+                                      value={editForm.calories}
+                                      onChange={(value) =>
+                                        setEditForm((c) => ({ ...c, calories: value }))
+                                      }
+                                    />
+
+                                    <NumberField
+                                      label="پروتئین / ۱۰۰"
+                                      value={editForm.protein}
+                                      onChange={(value) =>
+                                        setEditForm((c) => ({ ...c, protein: value }))
+                                      }
+                                    />
+
+                                    <NumberField
+                                      label="کربوهیدرات / ۱۰۰"
+                                      value={editForm.carbs}
+                                      onChange={(value) =>
+                                        setEditForm((c) => ({ ...c, carbs: value }))
+                                      }
+                                    />
+
+                                    <NumberField
+                                      label="چربی / ۱۰۰"
+                                      value={editForm.fat}
+                                      onChange={(value) =>
+                                        setEditForm((c) => ({ ...c, fat: value }))
+                                      }
+                                    />
+                                  </div>
+
+                                  <div className="flex justify-end gap-2 border-t border-border/40 pt-3">
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      loading={savingEdit}
+                                      onClick={() => handleUpdate(food.id)}
+                                    >
+                                      ذخیره تغییرات
+                                    </Button>
+
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="ghost"
+                                      onClick={cancelEdit}
+                                    >
+                                      انصراف
+                                    </Button>
+                                  </div>
+                                </div>
+                              </td>
+                            ) : (
+                              <>
+                                <td className="border-l border-border px-2 py-3 text-center text-xs font-bold text-text-muted">
+                                  {formatNumber(rowNumbers.get(food.id))}
+                                </td>
+
+                                <td className="border-l border-border px-3 py-3">
+                                  <div className="min-w-0">
+                                    <p className="truncate text-xs font-bold text-foreground">
+                                      {food.name}
+                                    </p>
+                                    <p className="mt-0.5 truncate text-[11px] text-text-muted">
+                                      {CATEGORY_LABELS[food.category] || food.category}
+                                    </p>
+                                  </div>
+                                </td>
+
+                                <td className="border-l border-border px-3 py-3 text-center text-xs text-text-muted">
+                                  {formatNumber(food.servingBaseAmount)}{" "}
+                                  {BASE_UNIT_LABELS[food.baseUnit] || food.baseUnit}
+                                </td>
+
+                                <td className="border-l border-border px-2 py-3 text-center text-xs font-semibold text-foreground">
+                                  {formatNumber(food.calories)}
+                                </td>
+
+                                <td className="border-l border-border px-2 py-3 text-center text-xs font-semibold text-foreground">
+                                  {formatNumber(food.protein)}
+                                </td>
+
+                                <td className="border-l border-border px-2 py-3 text-center text-xs font-semibold text-foreground">
+                                  {formatNumber(food.carbs)}
+                                </td>
+
+                                <td className="border-l border-border px-2 py-3 text-center text-xs font-semibold text-foreground">
+                                  {formatNumber(food.fat)}
+                                </td>
+
+                                <td className="border-l border-border px-2 py-3 text-center text-xs font-semibold text-foreground">
+                                  {formatNumber(food.fiber)}
+                                </td>
+
+                                <td className="border-l border-border px-2 py-3 text-center">
+                                  <Badge variant={food.isActive ? "success" : "muted"}>
+                                    {food.isActive ? "فعال" : "غیرفعال"}
+                                  </Badge>
+                                </td>
+
+                                <td className="px-2 py-3">
+                                  {isAdminView && (
+                                    <div className="flex items-center justify-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleToggleActive(food)}
+                                        disabled={busyId === food.id}
+                                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-border text-text-muted transition hover:border-primary-500 hover:text-primary-800 disabled:opacity-40"
+                                        title={food.isActive ? "غیرفعال کردن" : "فعال کردن"}
+                                      >
+                                        {food.isActive ? <X size={13} /> : <Check size={13} />}
+                                      </button>
+
+                                      <button
+                                        type="button"
+                                        onClick={() => startEdit(food)}
+                                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-border text-text-muted transition hover:border-primary-500 hover:text-primary-800"
+                                        title="ویرایش"
+                                      >
+                                        <Pencil size={13} />
+                                      </button>
+
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDelete(food)}
+                                        disabled={busyId === food.id}
+                                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-border text-text-muted transition hover:border-red-400 hover:text-red-600 disabled:opacity-40"
+                                        title="حذف"
+                                      >
+                                        <Trash2 size={13} />
+                                      </button>
+                                    </div>
+                                  )}
+                                </td>
+                              </>
+                            )}
+                          </tr>
+                        </React.Fragment>
+                      ))}
                     </React.Fragment>
                   ))}
-                </React.Fragment>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Mobile / Tablet */}
-      <div className="lg:hidden divide-y divide-border">
-        {grouped.map(([group, items]) => (
-          <div key={group}>
-            <div className="bg-surface/60 px-5 py-2 text-[11px] font-black text-text-muted">
-              {CATEGORY_LABELS[group] || group} ({items.length})
+                </tbody>
+              </table>
             </div>
 
-            {items.map((food) => (
-              <div
-                key={food.id}
-                className={`flex flex-col gap-3 px-5 py-4 ${
-                  isAdminView && !food.isActive ? "opacity-50" : ""
-                }`}
-              >
-                {editingId === food.id ? (
-                  <div className="space-y-4">
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <Field label="نام">
-                        <Input
-                          value={editForm.name}
-                          onChange={(e) =>
-                            setEditForm((c) => ({
-                              ...c,
-                              name: e.target.value,
-                            }))
-                          }
-                          autoFocus
-                        />
-                      </Field>
-
-                      <Field label="دسته">
-                        <select
-                          value={editForm.category}
-                          onChange={(e) =>
-                            setEditForm((c) => ({
-                              ...c,
-                              category: e.target.value,
-                            }))
-                          }
-                          className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-bold"
-                        >
-                          {CATEGORIES.map((c) => (
-                            <option key={c} value={c}>
-                              {CATEGORY_LABELS[c]}
-                            </option>
-                          ))}
-                        </select>
-                      </Field>
-
-                      <Field label="واحد پایه">
-                        <select
-                          value={editForm.baseUnit}
-                          onChange={(e) =>
-                            setEditForm((c) => ({
-                              ...c,
-                              baseUnit: e.target.value,
-                              servingUnit: e.target.value,
-                              servingBaseAmount: "1",
-                            }))
-                          }
-                          className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-bold"
-                        >
-                          {BASE_UNITS.map((u) => (
-                            <option key={u} value={u}>
-                              {BASE_UNIT_LABELS[u]}
-                            </option>
-                          ))}
-                        </select>
-                      </Field>
-
-                      <Field label="واحد مصرف">
-                        <select
-                          value={editForm.servingUnit}
-                          onChange={(e) => {
-                            const servingUnit = e.target.value;
-
-                            setEditForm((c) => ({
-                              ...c,
-                              servingUnit,
-                              servingBaseAmount:
-                                servingUnit === c.baseUnit
-                                  ? "1"
-                                  : c.servingBaseAmount,
-                            }));
-                          }}
-                          className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-bold"
-                        >
-                          {SERVING_UNITS.map((u) => (
-                            <option key={u} value={u}>
-                              {SERVING_UNIT_LABELS[u]}
-                            </option>
-                          ))}
-                        </select>
-                      </Field>
-                    </div>
-
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <Field label="معادل واحد">
-                        <Input
-                          type="number"
-                          min="0.01"
-                          step="0.01"
-                          disabled={
-                            editForm.servingUnit === editForm.baseUnit
-                          }
-                          value={editForm.servingBaseAmount}
-                          onChange={(e) =>
-                            setEditForm((c) => ({
-                              ...c,
-                              servingBaseAmount: e.target.value,
-                            }))
-                          }
-                        />
-                      </Field>
-
-                      <NumberField
-                        label="کالری / 100"
-                        value={editForm.calories}
-                        onChange={(value) =>
-                          setEditForm((c) => ({
-                            ...c,
-                            calories: value,
-                          }))
-                        }
-                      />
-
-                      <NumberField
-                        label="پروتئین / 100"
-                        value={editForm.protein}
-                        onChange={(value) =>
-                          setEditForm((c) => ({
-                            ...c,
-                            protein: value,
-                          }))
-                        }
-                      />
-
-                      <NumberField
-                        label="کربوهیدرات / 100"
-                        value={editForm.carbs}
-                        onChange={(value) =>
-                          setEditForm((c) => ({
-                            ...c,
-                            carbs: value,
-                          }))
-                        }
-                      />
-
-                      <NumberField
-                        label="چربی / 100"
-                        value={editForm.fat}
-                        onChange={(value) =>
-                          setEditForm((c) => ({
-                            ...c,
-                            fat: value,
-                          }))
-                        }
-                      />
-                    </div>
-
-                    <div className="flex flex-wrap justify-end gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        loading={savingEdit}
-                        onClick={() => handleUpdate(food.id)}
-                      >
-                        ذخیره
-                      </Button>
-
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={cancelEdit}
-                      >
-                        انصراف
-                      </Button>
-                    </div>
+            {/* Mobile / Tablet Cards */}
+            <div className="lg:hidden divide-y divide-border">
+              {grouped.map(([group, items]) => (
+                <div key={group}>
+                  <div className="bg-surface-muted/50 px-4 py-2 text-[11px] font-black text-primary-900">
+                    {CATEGORY_LABELS[group] || group} ({formatNumber(items.length)})
                   </div>
-                ) : (
-                  <div className="flex flex-col gap-3">
-                    <div>
-                      <p className="text-sm font-bold text-text">
-                        {food.name}
-                      </p>
 
-                      <p className="text-[11px] font-bold text-text-muted">
-                        {CATEGORY_LABELS[food.category] || food.category} · هر{" "}
-                        {SERVING_UNIT_LABELS[food.servingUnit] ||
-                          food.servingUnit}{" "}
-                        = {food.servingBaseAmount}{" "}
-                        {BASE_UNIT_LABELS[food.baseUnit] || food.baseUnit}
-                        {isAdminView && !food.isActive ? " · غیرفعال" : ""}
-                      </p>
-                    </div>
+                  {items.map((food) => (
+                    <div
+                      key={food.id}
+                      className={`p-4 transition-colors ${
+                        isAdminView && !food.isActive ? "bg-surface-muted/40 opacity-60" : ""
+                      }`}
+                    >
+                      {editingId === food.id ? (
+                        <div className="space-y-4 rounded-xl border border-primary-200 bg-surface p-4">
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <Field label="نام">
+                              <Input
+                                value={editForm.name}
+                                onChange={(e) =>
+                                  setEditForm((c) => ({ ...c, name: e.target.value }))
+                                }
+                                autoFocus
+                              />
+                            </Field>
 
-                    <div className="flex flex-wrap items-center gap-3 text-[11px] font-bold text-text-muted">
-                      <span>{food.calories ?? "—"} kcal / 100</span>
-                      <span>P {food.protein ?? "—"}g</span>
-                      <span>C {food.carbs ?? "—"}g</span>
-                      <span>F {food.fat ?? "—"}g</span>
+                            <Field label="دسته">
+                              <select
+                                value={editForm.category}
+                                onChange={(e) =>
+                                  setEditForm((c) => ({ ...c, category: e.target.value }))
+                                }
+                                className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs font-bold"
+                              >
+                                {CATEGORIES.map((c) => (
+                                  <option key={c} value={c}>
+                                    {CATEGORY_LABELS[c]}
+                                  </option>
+                                ))}
+                              </select>
+                            </Field>
 
-                      {isAdminView && (
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleActive(food)}
-                            disabled={busyId === food.id}
-                            className="rounded-xl border border-border px-3 py-1.5 text-[11px] font-bold text-text-muted hover:border-primary-300 hover:text-primary-700 disabled:opacity-40"
-                          >
-                            {food.isActive
-                              ? "غیرفعال کردن"
-                              : "فعال کردن"}
-                          </button>
+                            <Field label="واحد پایه">
+                              <select
+                                value={editForm.baseUnit}
+                                onChange={(e) =>
+                                  setEditForm((c) => ({
+                                    ...c,
+                                    baseUnit: e.target.value,
+                                    servingUnit: e.target.value,
+                                    servingBaseAmount: "1",
+                                  }))
+                                }
+                                className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs font-bold"
+                              >
+                                {BASE_UNITS.map((u) => (
+                                  <option key={u} value={u}>
+                                    {BASE_UNIT_LABELS[u]}
+                                  </option>
+                                ))}
+                              </select>
+                            </Field>
 
-                          <button
-                            type="button"
-                            onClick={() => startEdit(food)}
-                            className="flex h-9 w-9 items-center justify-center rounded-xl border border-border text-text-muted hover:border-primary-300 hover:text-primary-700"
-                            aria-label="ویرایش"
-                          >
-                            <Pencil size={15} />
-                          </button>
+                            <Field label="واحد مصرف">
+                              <select
+                                value={editForm.servingUnit}
+                                onChange={(e) => {
+                                  const servingUnit = e.target.value;
+                                  setEditForm((c) => ({
+                                    ...c,
+                                    servingUnit,
+                                    servingBaseAmount:
+                                      servingUnit === c.baseUnit ? "1" : c.servingBaseAmount,
+                                  }));
+                                }}
+                                className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs font-bold"
+                              >
+                                {SERVING_UNITS.map((u) => (
+                                  <option key={u} value={u}>
+                                    {SERVING_UNIT_LABELS[u]}
+                                  </option>
+                                ))}
+                              </select>
+                            </Field>
+                          </div>
 
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(food)}
-                            disabled={busyId === food.id}
-                            className="flex h-9 w-9 items-center justify-center rounded-xl border border-border text-text-muted hover:border-danger/30 hover:text-danger disabled:opacity-40"
-                            aria-label="حذف"
-                          >
-                            <Trash2 size={15} />
-                          </button>
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <Field label="معادل واحد مصرف">
+                              <Input
+                                type="number"
+                                min="0.01"
+                                step="0.01"
+                                disabled={editForm.servingUnit === editForm.baseUnit}
+                                value={editForm.servingBaseAmount}
+                                onChange={(e) =>
+                                  setEditForm((c) => ({
+                                    ...c,
+                                    servingBaseAmount: e.target.value,
+                                  }))
+                                }
+                              />
+                            </Field>
+
+                            <NumberField
+                              label="کالری / ۱۰۰"
+                              value={editForm.calories}
+                              onChange={(value) =>
+                                setEditForm((c) => ({ ...c, calories: value }))
+                              }
+                            />
+
+                            <NumberField
+                              label="پروتئین / ۱۰۰"
+                              value={editForm.protein}
+                              onChange={(value) =>
+                                setEditForm((c) => ({ ...c, protein: value }))
+                              }
+                            />
+
+                            <NumberField
+                              label="کربوهیدرات / ۱۰۰"
+                              value={editForm.carbs}
+                              onChange={(value) =>
+                                setEditForm((c) => ({ ...c, carbs: value }))
+                              }
+                            />
+
+                            <NumberField
+                              label="چربی / ۱۰۰"
+                              value={editForm.fat}
+                              onChange={(value) =>
+                                setEditForm((c) => ({ ...c, fat: value }))
+                              }
+                            />
+                          </div>
+
+                          <div className="flex justify-end gap-2 border-t border-border/40 pt-3">
+                            <Button
+                              type="button"
+                              size="sm"
+                              loading={savingEdit}
+                              onClick={() => handleUpdate(food.id)}
+                            >
+                              ذخیره
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              onClick={cancelEdit}
+                            >
+                              انصراف
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col gap-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <p className="text-sm font-bold text-foreground">
+                                {food.name}
+                              </p>
+                              <p className="mt-0.5 text-xs text-text-muted">
+                                {CATEGORY_LABELS[food.category] || food.category} · هر{" "}
+                                {SERVING_UNIT_LABELS[food.servingUnit] || food.servingUnit} ={" "}
+                                {formatNumber(food.servingBaseAmount)}{" "}
+                                {BASE_UNIT_LABELS[food.baseUnit] || food.baseUnit}
+                              </p>
+                            </div>
+                            <Badge variant={food.isActive ? "success" : "muted"}>
+                              {food.isActive ? "فعال" : "غیرفعال"}
+                            </Badge>
+                          </div>
+
+                          <div className="grid grid-cols-4 gap-2 rounded-xl bg-surface-muted/40 p-2 text-center text-xs font-semibold">
+                            <div>
+                              <span className="block text-[10px] text-text-muted">کالری</span>
+                              <span>{formatNumber(food.calories)}</span>
+                            </div>
+                            <div>
+                              <span className="block text-[10px] text-text-muted">پروتئین</span>
+                              <span>{formatNumber(food.protein)}g</span>
+                            </div>
+                            <div>
+                              <span className="block text-[10px] text-text-muted">کربوهیدرات</span>
+                              <span>{formatNumber(food.carbs)}g</span>
+                            </div>
+                            <div>
+                              <span className="block text-[10px] text-text-muted">چربی</span>
+                              <span>{formatNumber(food.fat)}g</span>
+                            </div>
+                          </div>
+
+                          {isAdminView && (
+                            <div className="flex items-center justify-end gap-2 pt-1">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleActive(food)}
+                                disabled={busyId === food.id}
+                                className="rounded-lg border border-border px-2.5 py-1 text-xs font-semibold text-text-muted transition hover:border-primary-500 hover:text-primary-800 disabled:opacity-40"
+                              >
+                                {food.isActive ? "غیرفعال‌سازی" : "فعال‌سازی"}
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => startEdit(food)}
+                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-text-muted transition hover:border-primary-500 hover:text-primary-800"
+                                aria-label="ویرایش"
+                              >
+                                <Pencil size={14} />
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleDelete(food)}
+                                disabled={busyId === food.id}
+                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-text-muted transition hover:border-red-400 hover:text-red-600 disabled:opacity-40"
+                                aria-label="حذف"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        ))}
-      </div>
-    </>
-  )}
-</Card>
-
-
+                  ))}
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </Card>
     </div>
   );
 }

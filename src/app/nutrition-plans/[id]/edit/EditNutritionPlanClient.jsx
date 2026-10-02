@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, Save } from "lucide-react";
+import CalorieAssistant from "@/components/nutrition/CalorieAssistant";
+import { VisibilityPicker } from "@/components/plans/PlanVisibility";
 
 function normalizeDigits(value) {
   return String(value ?? "")
@@ -24,6 +26,7 @@ export default function EditNutritionPlanClient({ id }) {
     title: "",
     description: "",
     isActive: true,
+    visibility: "PRIVATE",
     targetCalories: "",
     targetProtein: "",
     targetCarbs: "",
@@ -47,6 +50,7 @@ export default function EditNutritionPlanClient({ id }) {
             title: data.title || "",
             description: data.description || "",
             isActive: Boolean(data.isActive),
+            visibility: data.visibility === "PUBLIC" ? "PUBLIC" : "PRIVATE",
             targetCalories: toFieldString(data.targetCalories),
             targetProtein: toFieldString(data.targetProtein),
             targetCarbs: toFieldString(data.targetCarbs),
@@ -68,6 +72,18 @@ export default function EditNutritionPlanClient({ id }) {
     setForm((p) => ({ ...p, [field]: value }));
   }
 
+  // مقادیر پیشنهادی محاسبه‌گر فقط داخل فرم پر می‌شوند؛ ذخیره با دکمه‌ی «ذخیره تغییرات» انجام می‌شود.
+  function applyTargets(values) {
+    setForm((p) => ({
+      ...p,
+      targetCalories: String(values.targetCalories ?? ""),
+      targetProtein: String(values.targetProtein ?? ""),
+      targetCarbs: String(values.targetCarbs ?? ""),
+      targetFat: String(values.targetFat ?? ""),
+      targetFiber: String(values.targetFiber ?? ""),
+    }));
+  }
+
   async function save(event) {
     event.preventDefault();
     setSaving(true);
@@ -81,6 +97,7 @@ export default function EditNutritionPlanClient({ id }) {
           title: form.title,
           description: form.description,
           isActive: form.isActive,
+          visibility: form.visibility,
           targetCalories: form.targetCalories === "" ? null : Number(normalizeDigits(form.targetCalories)),
           targetProtein: form.targetProtein === "" ? null : Number(normalizeDigits(form.targetProtein)),
           targetCarbs: form.targetCarbs === "" ? null : Number(normalizeDigits(form.targetCarbs)),
@@ -94,6 +111,7 @@ export default function EditNutritionPlanClient({ id }) {
         title: data.title || form.title,
         description: data.description || "",
         isActive: Boolean(data.isActive),
+        visibility: data.visibility === "PUBLIC" ? "PUBLIC" : "PRIVATE",
         targetCalories: toFieldString(data.targetCalories),
         targetProtein: toFieldString(data.targetProtein),
         targetCarbs: toFieldString(data.targetCarbs),
@@ -114,15 +132,18 @@ export default function EditNutritionPlanClient({ id }) {
     <main dir="rtl" className="min-h-screen bg-neutral-50 p-4 md:p-8">
       <div className="mx-auto max-w-3xl space-y-6">
         <Link href={`/nutrition-plans/${id}`} className="inline-flex items-center gap-2 text-xs font-bold text-neutral-500"><ArrowRight size={16} /> بازگشت به جزئیات برنامه</Link>
-        <div><h1 className="mt-3 text-2xl font-black">ویرایش برنامه غذایی</h1><p className="mt-1 text-sm text-neutral-500">عنوان، توضیحات و هدف روزانه‌ی برنامه را ویرایش کنید.</p></div>
+        <div><h1 className="mt-3 text-2xl font-extrabold">ویرایش برنامه غذایی</h1><p className="mt-1 text-sm text-neutral-500">عنوان، توضیحات و هدف روزانه‌ی برنامه را ویرایش کنید.</p></div>
         {error && <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-bold text-red-700">{error}</div>}
         {message && <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-bold text-emerald-700">{message}</div>}
-        <form onSubmit={save} className="space-y-5 rounded-3xl border border-neutral-200 bg-white p-6 shadow-sm">
-          <label className="block space-y-2"><span className="text-xs font-black">عنوان برنامه</span><input required className={inputClass} value={form.title} onChange={(e) => setField("title", e.target.value)} /></label>
-          <label className="block space-y-2"><span className="text-xs font-black">توضیحات</span><textarea className="min-h-28 w-full rounded-xl border border-neutral-200 p-3 text-sm outline-none focus:border-emerald-500" value={form.description} onChange={(e) => setField("description", e.target.value)} /></label>
+        {/* خارج از <form> است تا Enter داخل فیلدهای محاسبه‌گر فرم را ذخیره نکند */}
+        <CalorieAssistant onApply={applyTargets} />
+        <form onSubmit={save} className="space-y-5 rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm">
+          <VisibilityPicker value={form.visibility} onChange={(value) => setField("visibility", value)} disabled={saving} />
+          <label className="block space-y-2"><span className="text-xs font-extrabold">عنوان برنامه</span><input required className={inputClass} value={form.title} onChange={(e) => setField("title", e.target.value)} /></label>
+          <label className="block space-y-2"><span className="text-xs font-extrabold">توضیحات</span><textarea className="min-h-28 w-full rounded-xl border border-neutral-200 p-3 text-sm outline-none focus:border-emerald-500" value={form.description} onChange={(e) => setField("description", e.target.value)} /></label>
 
           <div className="space-y-2">
-            <span className="text-xs font-black">هدف روزانه (اختیاری)</span>
+            <span className="text-xs font-extrabold">هدف روزانه (اختیاری)</span>
             <p className="text-[11px] text-neutral-400">
               اگر پر شود، در صفحه‌ی برنامه و برگه‌ی چاپ با میانگین محاسبه‌شده از روی مواد غذایی مقایسه می‌شود.
             </p>
@@ -135,8 +156,8 @@ export default function EditNutritionPlanClient({ id }) {
             </div>
           </div>
 
-          <label className="flex items-center gap-3 text-sm font-black"><input type="checkbox" checked={form.isActive} onChange={(e) => setField("isActive", e.target.checked)} /> برنامه فعال باشد</label>
-          <button disabled={saving} className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary-600 px-5 text-sm font-black text-white disabled:opacity-50"><Save size={16} /> {saving ? "در حال ذخیره..." : "ذخیره تغییرات"}</button>
+          <label className="flex items-center gap-3 text-sm font-extrabold"><input type="checkbox" checked={form.isActive} onChange={(e) => setField("isActive", e.target.checked)} /> برنامه فعال باشد</label>
+          <button disabled={saving} className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary-600 px-5 text-sm font-extrabold text-white disabled:opacity-50"><Save size={16} /> {saving ? "در حال ذخیره..." : "ذخیره تغییرات"}</button>
         </form>
       </div>
     </main>

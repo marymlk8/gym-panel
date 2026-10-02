@@ -37,16 +37,16 @@ export default function WorkoutPlanPrintPage({ params }) {
     <main dir="rtl" className="min-h-screen bg-neutral-100 px-3 py-5 text-neutral-900 md:px-8 print:bg-white print:p-0">
       <div className="mx-auto max-w-6xl print:max-w-none">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
-          <Link href={`/workout-plans/${id}`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 text-xs font-black"><ArrowRight size={15}/> بازگشت</Link>
-          <button onClick={printPage} className="inline-flex h-10 items-center gap-2 rounded-xl bg-neutral-900 px-5 text-xs font-black text-white"><Printer size={15}/> چاپ / ذخیره PDF</button>
+          <Link href={`/workout-plans/${id}`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 text-xs font-extrabold"><ArrowRight size={15}/> بازگشت</Link>
+          <button onClick={printPage} className="inline-flex h-10 items-center gap-2 rounded-xl bg-neutral-900 px-5 text-xs font-extrabold text-white"><Printer size={15}/> چاپ / ذخیره PDF</button>
         </div>
 
-        <section className="print-sheet rounded-3xl border border-neutral-200 bg-white p-6 shadow-sm md:p-9 print:rounded-none print:border-0 print:p-7 print:shadow-none">
+        <section className="print-sheet rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm md:p-9 print:rounded-none print:border-0 print:p-7 print:shadow-none">
           <header className="border-b-2 border-neutral-900 pb-5">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <div className="text-xs font-black text-neutral-500">قالب برنامه تمرینی</div>
-                <h1 className="mt-1 text-3xl font-black">{plan.title}</h1>
+                <div className="text-xs font-extrabold text-neutral-500">قالب برنامه تمرینی</div>
+                <h1 className="mt-1 text-3xl font-extrabold">{plan.title}</h1>
                 {plan.goal && <p className="mt-2 text-sm font-bold text-neutral-600">هدف: {plan.goal}</p>}
                 {plan.description && <p className="mt-2 max-w-3xl text-sm leading-7 text-neutral-600">{plan.description}</p>}
               </div>
@@ -61,7 +61,7 @@ export default function WorkoutPlanPrintPage({ params }) {
             {(plan.days || []).map((day) => (
               <section key={day.id} className="break-inside-avoid">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-neutral-300 pb-2">
-                  <h2 className="text-base font-black">روز {day.dayNumber}</h2>
+                  <h2 className="text-base font-extrabold">روز {day.dayNumber}</h2>
                   <DaySummaryBar exercises={day.exercises || []} />
                 </div>
                 <div className="overflow-hidden rounded-xl border border-neutral-300">
@@ -71,7 +71,7 @@ export default function WorkoutPlanPrintPage({ params }) {
             ))}
           </div>
 
-          <footer className="mt-8 border-t border-neutral-200 pt-4 text-center text-[10px] text-neutral-400">
+          <footer className="mt-8 border-t border-neutral-200 pt-4 text-center text-[11px] text-neutral-400">
             این برنامه بر اساس اطلاعات ثبت‌شده در پنل مدیریت باشگاه تهیه شده است. رنگ‌بندی تمرین‌های سوپرست/دراپ‌ست/تری‌ست نشان‌دهنده‌ی اجرای پشت‌سرهم و بدون استراحت میان آن‌هاست.
           </footer>
         </section>
