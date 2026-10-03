@@ -225,6 +225,31 @@ export async function POST(req) {
 
     const daysPerWeek = Number(data.daysPerWeek);
 
+    const isFree = Boolean(data.isFree);
+    const rawPrice = data.price;
+    const hasPrice =
+      rawPrice !== null &&
+      rawPrice !== undefined &&
+      String(rawPrice).trim() !== "";
+
+    let price = null;
+
+    if (!isFree && hasPrice) {
+      const numericPrice = Number(rawPrice);
+
+      if (
+        !Number.isSafeInteger(numericPrice) ||
+        numericPrice < 0
+      ) {
+        return NextResponse.json(
+          { error: "قیمت برنامه باید یک مبلغ صحیح و نامنفی باشد." },
+          { status: 400 }
+        );
+      }
+
+      price = numericPrice;
+    }
+
     if (!title) {
       return NextResponse.json(
         {
@@ -578,6 +603,8 @@ export async function POST(req) {
               daysPerWeek,
               isActive: data.isActive !== false,
               visibility,
+              isFree,
+              price,
             },
           });
 
