@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
-import { resolveCoachScope, coachOwnsClass } from "@/lib/auth/coachGuard";
+import { resolveCoachScope, coachOwnsPeriod, coachPeriodScope } from "@/lib/auth/coachGuard";
+import { checkPlanPayment } from "@/lib/planPayments";
 import { coachCanUsePlan } from "@/lib/plans/visibility";
 
 const ASSIGN_ROLES = ["ADMIN", "RECEPTION", "COACH"];
@@ -74,8 +75,23 @@ export async function GET(request, { params }) {
     }
 
     const members = await prisma.member.findMany({
+      // شاگرد کلاس‌های مربی، یا کسی که از او برنامه‌ی مستقل (بدون کلاس) خریده و هنوز اعتبار دارد
       where: memberCoachId
-        ? { enrollments: { some: { isActive: true, class: { coachId: memberCoachId } } } }
+        ? {
+            OR: [
+              { enrollments: { some: { isActive: true, class: { coachId: memberCoachId } } } },
+              {
+                tuitionPeriods: {
+                  some: {
+                    isActive: true,
+                    endDate: { gte: new Date() },
+                    ...coachPeriodScope(memberCoachId),
+                    classId: null,
+                  },
+                },
+              },
+            ],
+          }
         : undefined,
       orderBy: [
         { firstname: "asc" },
@@ -91,7 +107,7 @@ export async function GET(request, { params }) {
             isActive: true,
             startDate: { lte: new Date() },
             endDate: { gte: new Date() },
-            ...(memberCoachId ? { class: { coachId: memberCoachId } } : {}),
+            ...(memberCoachId ? coachPeriodScope(memberCoachId) : {}),
           },
           orderBy: { startDate: "desc" },
           select: {
@@ -225,12 +241,12 @@ export async function POST(request, { params }) {
       if (!coachCanUsePlan(template, scope.coachId)) {
         return errorResponse("این برنامه برای شما در دسترس نیست.", 403);
       }
-      if (!(await coachOwnsClass(scope.coachId, tuitionPeriod.classId))) {
+      if (!(await coachOwnsPeriod(scope.coachId, tuitionPeriod.id))) {
         return errorResponse("این شاگرد در کلاس‌های شما نیست.", 403);
       }
     } else if (template.visibility === "PRIVATE") {
       // ادمین/منشی: برنامه‌ی خصوصی فقط به شاگرد مربیِ سازنده‌اش اختصاص می‌یابد.
-      if (!(await coachOwnsClass(template.coachId, tuitionPeriod.classId))) {
+      if (!(await coachOwnsPeriod(template.coachId, tuitionPeriod.id))) {
         return errorResponse(
           "این برنامه خصوصی است و فقط برای شاگردان مربیِ سازنده‌اش قابل اختصاص است.",
           403
@@ -268,8 +284,10 @@ export async function POST(request, { params }) {
       );
     }
 
+    // دوره‌ی بدون کلاس (خرید مستقل برنامه) به هیچ کلاسی وابسته نیست؛ مطابقت کلاس فقط برای دوره‌ی کلاس‌دار چک می‌شود.
     if (
       effectiveTemplateClassId != null &&
+      tuitionPeriod.classId != null &&
       tuitionPeriod.classId !== effectiveTemplateClassId
     ) {
       return errorResponse(
@@ -296,6 +314,27 @@ export async function POST(request, { params }) {
         `برای این شاگرد در این دوره قبلاً یک برنامه تمرینی ثبت شده است: «${existing.title}».`,
         409
       );
+    }
+
+    // هشدار نرم: هزینه‌ی برنامه پرداخت نشده؛ با confirmUnpaid=true می‌شود ادامه داد.
+    if (body.confirmUnpaid !== true) {
+      const payment = await checkPlanPayment(prisma, {
+        tuitionPeriodId,
+        planType: "WORKOUT_PLAN",
+      });
+
+      if (payment.unpaid) {
+        return NextResponse.json(
+          {
+            error: payment.message,
+            code: "PLAN_NOT_PAID",
+            planType: "WORKOUT_PLAN",
+            price: payment.price,
+            requiresConfirmation: true,
+          },
+          { status: 409 }
+        );
+      }
     }
 
     const memberPlan = await prisma.$transaction(async (tx) => {
