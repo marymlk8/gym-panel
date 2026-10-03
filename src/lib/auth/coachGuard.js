@@ -86,3 +86,18 @@ export async function coachOwnsPeriod(coachId, periodId) {
   });
   return Boolean(found);
 }
+
+
+/**
+ * دامنه‌ی کامل دوره‌های قابل دسترسی مربی:
+ * ۱) دوره‌های کلاس‌هایی که مربی صاحب آن‌هاست
+ * ۲) دوره‌های خرید مستقل برنامه که بدون کلاس و با coachId همین مربی ثبت شده‌اند.
+ */
+export function coachPeriodScope(coachId) {
+  return {
+    OR: [
+      { class: { coachId } },
+      { classId: null, tuition: { coachId } },
+    ],
+  };
+}
