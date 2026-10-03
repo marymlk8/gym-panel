@@ -130,7 +130,8 @@ export function computeShare({ rule, grossAmount, finalAmount, coachDiscountAmou
  * @param {{type:string, price:number}[]} p.plans  برنامه‌های انتخاب‌شده با قیمت نهایی
  */
 export function buildTuitionItems({
-  grossClassAmount,
+  includeClass = true,
+  grossClassAmount = 0,
   finalClassAmount,
   coachDiscountAmount = 0,
   classRule = null,
@@ -145,13 +146,22 @@ export function buildTuitionItems({
     coachShareAmount: share.coachShareAmount,
   });
 
-  const items = [
-    toItem(
-      ITEM_TYPES.CLASS,
-      Math.round(finalClassAmount),
-      computeShare({ rule: classRule, grossAmount: grossClassAmount, finalAmount: finalClassAmount, coachDiscountAmount })
-    ),
-  ];
+  const items = [];
+
+  if (includeClass) {
+    items.push(
+      toItem(
+        ITEM_TYPES.CLASS,
+        Math.round(finalClassAmount),
+        computeShare({
+          rule: classRule,
+          grossAmount: grossClassAmount,
+          finalAmount: finalClassAmount,
+          coachDiscountAmount,
+        })
+      )
+    );
+  }
 
   // برنامه‌ها تخفیف نمی‌گیرند.
   for (const plan of plans) {
