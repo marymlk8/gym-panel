@@ -325,6 +325,31 @@ export async function PATCH(req, { params }) {
     const coachId = Number(body.coachId);
     const daysPerWeek = Number(body.daysPerWeek);
 
+    const isFree = Boolean(body.isFree);
+    const rawPrice = body.price;
+    const hasPrice =
+      rawPrice !== null &&
+      rawPrice !== undefined &&
+      String(rawPrice).trim() !== "";
+
+    let price = null;
+
+    if (!isFree && hasPrice) {
+      const numericPrice = Number(rawPrice);
+
+      if (
+        !Number.isSafeInteger(numericPrice) ||
+        numericPrice < 0
+      ) {
+        return NextResponse.json(
+          { error: "قیمت برنامه باید یک مبلغ صحیح و نامنفی باشد." },
+          { status: 400 }
+        );
+      }
+
+      price = numericPrice;
+    }
+
     const editVisibility = parseVisibility(body.visibility);
 
     if (body.visibility !== undefined && !editVisibility) {
@@ -625,6 +650,8 @@ export async function PATCH(req, { params }) {
             description: description || null,
             coachId,
             daysPerWeek,
+            isFree,
+            price,
             ...(editVisibility ? { visibility: editVisibility } : {}),
           },
         });
