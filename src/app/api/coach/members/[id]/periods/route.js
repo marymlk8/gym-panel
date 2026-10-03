@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { requireCoach } from "@/lib/auth/coachGuard";
+import { requireCoach, coachPeriodScope } from "@/lib/auth/coachGuard";
 
 // GET /api/coach/members/:id/periods
-// دوره‌های شهریه‌ی این شاگرد فقط در کلاس‌های همین مربی.
+// دوره‌های شهریه‌ی این شاگرد: کلاس‌های همین مربی + برنامه‌ی مستقلی که از او خریده.
 export async function GET(_request, { params }) {
   try {
     const { coach, response } = await requireCoach();
@@ -15,7 +15,7 @@ export async function GET(_request, { params }) {
     }
 
     const periods = await prisma.tuitionPeriod.findMany({
-      where: { memberId, class: { coachId: coach.id } },
+      where: { memberId, ...coachPeriodScope(coach.id) },
       orderBy: { startDate: "desc" },
       select: {
         id: true,
