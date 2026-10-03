@@ -785,6 +785,12 @@ export default function EditWorkoutPlanPage() {
             disabled={saving}
           />
 
+          <PlanPriceFields
+            value={price}
+            onChange={setPrice}
+            disabled={saving}
+          />
+
           {/* اطلاعات اصلی برنامه */}
 
           <div className="grid gap-5 md:grid-cols-2">
