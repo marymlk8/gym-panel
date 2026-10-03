@@ -6,8 +6,10 @@ import {
   ITEM_TYPE_LABELS,
   buildTuitionItems,
   normalizeMoney,
+  resolveShareRule,
   toNum,
 } from "@/lib/tuitionShare";
+import { getClubSetting } from "@/lib/clubSettings";
 
 // ==========================================================
 // POST /api/tuitions/plan-only
