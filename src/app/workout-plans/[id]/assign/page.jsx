@@ -38,7 +38,8 @@ export default function AssignWorkoutPlanPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [lockedMemberId, setLockedMemberId] = useState(null);\n  const [unpaidWarning, setUnpaidWarning] = useState(null);
+  const [lockedMemberId, setLockedMemberId] = useState(null);
+  const [unpaidWarning, setUnpaidWarning] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -59,7 +60,13 @@ export default function AssignWorkoutPlanPage() {
 
         const data = await response.json();
 
-        if (response.status === 409 && data.code === "PLAN_NOT_PAID") {\n        setUnpaidWarning({ message: data.error, price: data.price });\n        setSaving(false);\n        return;\n      }\n\n      if (!response.ok) {
+        if (response.status === 409 && data.code === "PLAN_NOT_PAID") {
+        setUnpaidWarning({ message: data.error, price: data.price });
+        setSaving(false);
+        return;
+      }
+
+      if (!response.ok) {
           throw new Error(
             data.error || "خطا در دریافت اطلاعات اختصاص برنامه."
           );
@@ -136,6 +143,7 @@ export default function AssignWorkoutPlanPage() {
           body: JSON.stringify({
             memberId: Number(memberId),
             tuitionPeriodId: Number(tuitionPeriodId),
+            confirmUnpaid,
           }),
         }
       );
@@ -224,7 +232,18 @@ export default function AssignWorkoutPlanPage() {
         </div>
       </section>
 
-      {unpaidWarning && (\n        <div role="alert" className="rounded-2xl border border-warning-200 bg-warning-50 px-4 py-4 text-sm text-warning-800">\n          <p className="font-extrabold">هزینه‌ی این برنامه پرداخت نشده است.</p>\n          <p className="mt-1 text-xs leading-6">{unpaidWarning.message}</p>\n          <div className="mt-3 flex gap-2">\n            <button type="button" disabled={saving} onClick={() => submit(null, true)} className="rounded-xl bg-warning-600 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-50">ادامه بدون دریافت هزینه</button>\n            <button type="button" onClick={() => setUnpaidWarning(null)} className="rounded-xl border border-warning-200 px-4 py-2 text-xs font-extrabold text-warning-800">انصراف</button>\n          </div>\n        </div>\n      )}\n\n      {error && (
+      {unpaidWarning && (
+        <div role="alert" className="rounded-2xl border border-warning-200 bg-warning-50 px-4 py-4 text-sm text-warning-800">
+          <p className="font-extrabold">هزینه‌ی این برنامه پرداخت نشده است.</p>
+          <p className="mt-1 text-xs leading-6">{unpaidWarning.message}</p>
+          <div className="mt-3 flex gap-2">
+            <button type="button" disabled={saving} onClick={() => submit(null, true)} className="rounded-xl bg-warning-600 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-50">ادامه بدون دریافت هزینه</button>
+            <button type="button" onClick={() => setUnpaidWarning(null)} className="rounded-xl border border-warning-200 px-4 py-2 text-xs font-extrabold text-warning-800">انصراف</button>
+          </div>
+        </div>
+      )}
+
+      {error && (
         <div className="rounded-2xl border border-danger-200 bg-danger-50 px-4 py-3 text-sm font-bold text-danger-700">
           {error}
         </div>
