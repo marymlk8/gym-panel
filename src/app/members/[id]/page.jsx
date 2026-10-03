@@ -8,6 +8,7 @@ import AddPastAttendanceCard from "./components/AddPastAttendanceCard";
 import AttendanceList from "./components/AttendanceList";
 import SessionEvaluations from "./components/SessionEvaluations";
 import TuitionForm from "./components/TuitionForm";
+import PlanPurchaseCard from "./components/PlanPurchaseCard";
 
 import MemberActionsWrapper from "./MemberActionsWrapper";
 import MemberEnrollmentManager from "./components/MemberEnrollmentManager";
