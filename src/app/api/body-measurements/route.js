@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
-import { resolveCoachScope, coachOwnsMember, coachOwnsClass } from "@/lib/auth/coachGuard";
+import { resolveCoachScope, coachOwnsMember, coachOwnsPeriod, coachPeriodScope } from "@/lib/auth/coachGuard";
 
 function nullableNumber(value) {
   if (value === undefined || value === null || value === "") {
@@ -79,7 +79,7 @@ export async function GET(request) {
           memberId,
           // اندازه‌گیری‌های ثبت‌شده در کلاس‌های مربی دیگر برای این مربی مخفی است.
           ...(ownCoachId
-            ? { tuitionPeriod: { class: { coachId: ownCoachId } } }
+            ? { tuitionPeriod: coachPeriodScope(ownCoachId) }
             : {}),
         },
         orderBy: {
@@ -219,7 +219,7 @@ export async function POST(request) {
 
     if (
       scope.coachId &&
-      !(await coachOwnsClass(scope.coachId, tuitionPeriod.classId))
+      !(await coachOwnsPeriod(scope.coachId, tuitionPeriod.id))
     ) {
       return NextResponse.json(
         { error: "این شاگرد در کلاس‌های شما نیست." },
