@@ -1,0 +1,2026 @@
+diff -ruN base/src/app/api/nutrition-plans/[id]/route.js new/src/app/api/nutrition-plans/[id]/route.js
+--- base/src/app/api/nutrition-plans/[id]/route.js	2026-10-03 07:05:51.901338882 +0000
++++ new/src/app/api/nutrition-plans/[id]/route.js	2026-10-03 07:06:27.926432425 +0000
+@@ -2,6 +2,7 @@
+ import prisma from "@/lib/prisma";
+ import { requireAuth } from "@/lib/auth/authGuard";
+ import { parseVisibility, coachCanUsePlan } from "@/lib/plans/visibility";
++import { parsePlanPriceInput } from "@/lib/plans/pricing";
+ import { calculatePlanTotals, calculateShoppingList } from "@/lib/nutrition/calculator";
+ 
+ const READ_ROLES = ["ADMIN", "RECEPTION", "COACH"];
+@@ -129,6 +130,12 @@
+       if (!visibility) return responseError("سطح دسترسی باید «خصوصی» یا «عمومی» باشد.");
+       data.visibility = visibility;
+     }
++    const priceInput = parsePlanPriceInput(body);
++    if (priceInput?.error) return responseError(priceInput.error);
++    if (priceInput?.data) {
++      data.isFree = priceInput.data.isFree;
++      data.price = priceInput.data.price;
++    }
+     if (body.targetCalories !== undefined) data.targetCalories = toOptionalNumber(body.targetCalories);
+     if (body.targetProtein !== undefined) data.targetProtein = toOptionalNumber(body.targetProtein);
+     if (body.targetCarbs !== undefined) data.targetCarbs = toOptionalNumber(body.targetCarbs);
+diff -ruN base/src/app/api/nutrition-plans/route.js new/src/app/api/nutrition-plans/route.js
+--- base/src/app/api/nutrition-plans/route.js	2026-10-03 07:05:51.900069173 +0000
++++ new/src/app/api/nutrition-plans/route.js	2026-10-03 07:06:27.925935901 +0000
+@@ -6,6 +6,7 @@
+   parseVisibility,
+   visibleToCoachWhere,
+ } from "@/lib/plans/visibility";
++import { parsePlanPriceInput } from "@/lib/plans/pricing";
+ import {
+   NUTRITION_DURATIONS,
+   NUTRITION_MEALS,
+@@ -321,6 +322,18 @@
+     }
+ 
+     // -----------------------------
++    // Price (رایگان | قیمت مشخص | هنوز قیمت‌گذاری نشده)
++    // -----------------------------
++
++    const priceInput = parsePlanPriceInput(body);
++
++    if (priceInput?.error) {
++      return errorResponse(priceInput.error);
++    }
++
++    const priceData = priceInput?.data ?? { isFree: false, price: null };
++
++    // -----------------------------
+     // Duration / days
+     // -----------------------------
+ 
+@@ -344,6 +357,8 @@
+               duration,
+               isActive: true,
+               visibility,
++              isFree: priceData.isFree,
++              price: priceData.price,
+ 
+               targetCalories,
+               targetProtein,
+diff -ruN base/src/app/api/plan-sales/route.js new/src/app/api/plan-sales/route.js
+--- base/src/app/api/plan-sales/route.js	2026-10-03 07:05:51.899632318 +0000
++++ new/src/app/api/plan-sales/route.js	2026-10-03 07:08:22.179300240 +0000
+@@ -1,16 +1,14 @@
+ import { NextResponse } from "next/server";
+ import prisma from "@/lib/prisma";
+ import { requireAuth } from "@/lib/auth/authGuard";
+-import { getClubSetting } from "@/lib/clubSettings";
+-import { ITEM_TYPES, ITEM_TYPE_LABELS, buildPlanSale, normalizeMoney, resolveShareRule, toNum } from "@/lib/tuitionShare";
++import { ITEM_TYPES, ITEM_TYPE_LABELS, toNum } from "@/lib/tuitionShare";
+ 
+ const PLAN_TYPES = [ITEM_TYPES.WORKOUT_PLAN, ITEM_TYPES.NUTRITION_PLAN];
+-const DEFAULT_PRICE_KEY = {
+-  [ITEM_TYPES.WORKOUT_PLAN]: "workoutPlanPrice",
+-  [ITEM_TYPES.NUTRITION_PLAN]: "nutritionPlanPrice",
+-};
+ 
+ // GET /api/plan-sales — آخرین فروش‌های مستقل برنامه (پرداخت بدون کلاس)
++//
++// فقط «تاریخچه» اینجاست. ثبت فروش برنامه یک مسیر دارد: POST /api/tuitions/plan-only
++// (فرم مشترک PlanSaleForm در پرونده‌ی شاگرد و صفحه‌ی «فروش برنامه»).
+ export async function GET() {
+   const auth = await requireAuth(["ADMIN", "RECEPTION"]);
+   if (auth.response) return auth.response;
+@@ -27,22 +25,31 @@
+       include: {
+         member: { select: { id: true, firstname: true, lastname: true } },
+         coach: { select: { id: true, firstname: true, lastname: true } },
+-        items: { select: { type: true, amount: true, coachShareAmount: true } },
++        items: {
++          select: { type: true, amount: true, coachShareAmount: true, planTitle: true },
++          orderBy: { id: "asc" },
++        },
+       },
+     });
+ 
+     return NextResponse.json({
+       sales: sales.map((t) => {
+-        const item = t.items.find((i) => PLAN_TYPES.includes(i.type)) || t.items[0];
++        const planItems = t.items.filter((i) => PLAN_TYPES.includes(i.type));
+         const amount = toNum(t.amount) ?? 0;
+-        const coachShare = toNum(item?.coachShareAmount) ?? 0;
++        const coachShare = planItems.reduce((sum, i) => sum + (toNum(i.coachShareAmount) ?? 0), 0);
++
+         return {
+           id: t.id,
+           paidAt: t.paidAt,
+           paymentMethod: t.paymentMethod,
+           note: t.note,
+-          type: item?.type || null,
+-          typeLabel: ITEM_TYPE_LABELS[item?.type] || "—",
++          // هر خرید می‌تواند هم برنامه‌ی تمرینی داشته باشد و هم غذایی
++          plans: planItems.map((i) => ({
++            type: i.type,
++            typeLabel: ITEM_TYPE_LABELS[i.type] || "—",
++            title: i.planTitle || null,
++            amount: toNum(i.amount) ?? 0,
++          })),
+           amount,
+           coachShare,
+           clubShare: amount - coachShare,
+@@ -56,102 +63,3 @@
+     return NextResponse.json({ error: "خطا در دریافت فروش برنامه‌ها." }, { status: 500 });
+   }
+ }
+-
+-// POST /api/plan-sales — ثبت فروش مستقل برنامه
+-// body: { memberId, coachId, type: "WORKOUT_PLAN" | "NUTRITION_PLAN", price?, paymentMethod?, note? }
+-// price خالی → قیمت پیش‌فرض برنامه‌ی همان مربی؛ price = 0 → رایگان (هدیه).
+-export async function POST(request) {
+-  const auth = await requireAuth(["ADMIN", "RECEPTION"]);
+-  if (auth.response) return auth.response;
+-
+-  try {
+-    const body = await request.json().catch(() => ({}));
+-
+-    const memberId = Number(body.memberId);
+-    const coachId = Number(body.coachId);
+-    if (!Number.isInteger(memberId) || memberId <= 0) {
+-      return NextResponse.json({ error: "شاگرد را انتخاب کنید." }, { status: 400 });
+-    }
+-    if (!Number.isInteger(coachId) || coachId <= 0) {
+-      return NextResponse.json({ error: "مربی را انتخاب کنید." }, { status: 400 });
+-    }
+-    if (!PLAN_TYPES.includes(body.type)) {
+-      return NextResponse.json({ error: "نوع برنامه معتبر نیست." }, { status: 400 });
+-    }
+-
+-    const [member, coach] = await Promise.all([
+-      prisma.member.findUnique({ where: { id: memberId }, select: { id: true } }),
+-      prisma.coach.findUnique({
+-        where: { id: coachId },
+-        select: {
+-          id: true,
+-          planShareType: true,
+-          planShareValue: true,
+-          workoutPlanPrice: true,
+-          nutritionPlanPrice: true,
+-        },
+-      }),
+-    ]);
+-    if (!member) return NextResponse.json({ error: "شاگرد پیدا نشد." }, { status: 404 });
+-    if (!coach) return NextResponse.json({ error: "مربی پیدا نشد." }, { status: 404 });
+-
+-    const label = ITEM_TYPE_LABELS[body.type];
+-    const hasPrice = body.price !== undefined && body.price !== null && body.price !== "";
+-    let price;
+-    if (hasPrice) {
+-      price = normalizeMoney(body.price);
+-      if (price === null) {
+-        return NextResponse.json({ error: `قیمت ${label} باید عدد صحیح و غیرمنفی (تومان) باشد.` }, { status: 400 });
+-      }
+-    } else {
+-      price = normalizeMoney(toNum(coach[DEFAULT_PRICE_KEY[body.type]]));
+-      if (!price || price <= 0) {
+-        return NextResponse.json(
+-          { error: `قیمت ${label} برای این مربی تعریف نشده است؛ قیمت را وارد کنید یا در پروفایل مربی ثبت کنید.` },
+-          { status: 400 }
+-        );
+-      }
+-    }
+-
+-    const clubSetting = await getClubSetting(prisma);
+-    const planRule = resolveShareRule({
+-      coachType: coach.planShareType,
+-      coachValue: coach.planShareValue,
+-      clubType: clubSetting.planShareType,
+-      clubValue: clubSetting.planShareValue,
+-    });
+-
+-    const sale = buildPlanSale({ type: body.type, price, planRule });
+-    const paymentMethod = ["CASH", "ONLINE", "POS"].includes(body.paymentMethod) ? body.paymentMethod : "CASH";
+-
+-    const tuition = await prisma.$transaction(async (tx) => {
+-      const created = await tx.tuition.create({
+-        data: {
+-          memberId,
+-          coachId,
+-          classId: null,
+-          amount: sale.total,
+-          paymentMethod,
+-          note: typeof body.note === "string" && body.note.trim() ? body.note.trim() : null,
+-        },
+-      });
+-      await tx.tuitionItem.create({ data: { ...sale.item, tuitionId: created.id } });
+-      return created;
+-    });
+-
+-    return NextResponse.json(
+-      {
+-        success: true,
+-        message: price === 0 ? `${label} به‌صورت رایگان ثبت شد.` : `فروش ${label} ثبت شد.`,
+-        id: tuition.id,
+-        amount: sale.total,
+-        coachShare: sale.coachShare,
+-        clubShare: sale.clubShare,
+-      },
+-      { status: 201 }
+-    );
+-  } catch (error) {
+-    console.error("POST /api/plan-sales error:", error);
+-    return NextResponse.json({ error: "خطا در ثبت فروش برنامه." }, { status: 500 });
+-  }
+-}
+diff -ruN base/src/app/api/reports/payments/route.js new/src/app/api/reports/payments/route.js
+--- base/src/app/api/reports/payments/route.js	2026-10-03 07:05:51.903380596 +0000
++++ new/src/app/api/reports/payments/route.js	2026-10-03 07:05:51.938524509 +0000
+@@ -114,6 +114,7 @@
+               amount: true,
+               sharePercent: true,
+               coachShareAmount: true,
++              planTitle: true,
+             },
+           },
+           discountCode: {
+@@ -351,6 +352,7 @@
+         amount: toNumber(item.amount),
+         sharePercent: item.sharePercent === null || item.sharePercent === undefined ? null : Number(item.sharePercent),
+         coachShareAmount: toNumber(item.coachShareAmount),
++        planTitle: item.planTitle || null,
+       })),
+       paidAt: payment.paidAt,
+     }));
+diff -ruN base/src/app/api/tuitions/plan-only/route.js new/src/app/api/tuitions/plan-only/route.js
+--- base/src/app/api/tuitions/plan-only/route.js	2026-10-03 07:05:51.896956080 +0000
++++ new/src/app/api/tuitions/plan-only/route.js	2026-10-03 07:07:46.026124896 +0000
+@@ -1,13 +1,14 @@
+ import { NextResponse } from "next/server";
+ import prisma from "@/lib/prisma";
+ import { requireAuth } from "@/lib/auth/authGuard";
++import { coachCanUsePlan } from "@/lib/plans/visibility";
++import { resolvePlanPrice } from "@/lib/plans/pricing";
+ import {
+   ITEM_TYPES,
+   ITEM_TYPE_LABELS,
+   buildTuitionItems,
+   normalizeMoney,
+   resolveShareRule,
+-  toNum,
+ } from "@/lib/tuitionShare";
+ import { getClubSetting } from "@/lib/clubSettings";
+ 
+@@ -24,7 +25,10 @@
+ // دوره‌ی بدون کلاس فقط برای اختصاص برنامه به کار می‌رود؛ حضور و غیاب، هشدار سررسید
+ // و شمارش کلاس‌ها بر پایه‌ی کلاس هستند و آن را نمی‌بینند.
+ //
+-// body: { memberId, coachId, plans: [{ type, price? }], validityDays?, paymentMethod?, note? }
++// body: { memberId, coachId, plans: [{ type, templateId | "custom", price? }], validityDays?, paymentMethod?, note? }
++//   price: خالی ← قیمت خودِ برنامه، وگرنه قیمت پیش‌فرض مربی؛ ۰ ← رایگان (هدیه): سهم مربی و باشگاه صفر می‌شود.
++//   templateId: شناسه‌ی قالب برنامه‌ای که خریده می‌شود (الزامی)؛ یا "custom" برای برنامه‌ی سفارشی
++//   که بعداً ساخته می‌شود. عنوان قالب در لحظه‌ی خرید روی ردیف ذخیره می‌شود.
+ // ==========================================================
+ 
+ const PLAN_TYPES = [ITEM_TYPES.WORKOUT_PLAN, ITEM_TYPES.NUTRITION_PLAN];
+@@ -33,6 +37,8 @@
+ const MAX_VALIDITY_DAYS = 365;
+ const DAY_MS = 24 * 60 * 60 * 1000;
+ 
++const CUSTOM_TITLE = "برنامه سفارشی";
++
+ const PRICE_FIELD = {
+   [ITEM_TYPES.WORKOUT_PLAN]: "workoutPlanPrice",
+   [ITEM_TYPES.NUTRITION_PLAN]: "nutritionPlanPrice",
+@@ -98,20 +104,62 @@
+       seen.add(type);
+ 
+       const label = ITEM_TYPE_LABELS[type];
++
++      // کدام برنامه؟ قالب مشخص یا «سفارشی»
++      let template = null;
++      let templateId = null;
++      let title = CUSTOM_TITLE;
++
++      if (raw.templateId !== "custom") {
++        const id = Number(raw.templateId);
++        if (!Number.isInteger(id) || id <= 0) {
++          return fail(`مشخص کنید کدام ${label} خریداری می‌شود.`);
++        }
++
++        const templateSelect = {
++          id: true,
++          title: true,
++          isActive: true,
++          coachId: true,
++          visibility: true,
++          isFree: true,
++          price: true,
++        };
++
++        template =
++          type === ITEM_TYPES.WORKOUT_PLAN
++            ? await prisma.workoutPlanTemplate.findUnique({ where: { id }, select: templateSelect })
++            : await prisma.nutritionPlanTemplate.findUnique({ where: { id }, select: templateSelect });
++
++        if (!template) return fail(`${label} انتخاب‌شده پیدا نشد.`, 404);
++        if (!template.isActive) return fail(`${label} «${template.title}» غیرفعال است.`, 409);
++        if (!coachCanUsePlan(template, coachId)) {
++          return fail(`${label} «${template.title}» برای این مربی در دسترس نیست.`, 403);
++        }
++
++        templateId = template.id;
++        title = template.title;
++      }
++
++      // قیمت: ۱) مبلغ دستی (۰ = رایگان/هدیه)  ۲) قیمت خودِ برنامه  ۳) قیمت پیش‌فرض مربی
+       const hasOverride = raw.price !== undefined && raw.price !== null && raw.price !== "";
+-      const price = hasOverride
+-        ? normalizeMoney(raw.price)
+-        : normalizeMoney(toNum(coach[PRICE_FIELD[type]]));
+-
+-      if (!price || price <= 0) {
+-        return fail(
+-          hasOverride
+-            ? `قیمت ${label} معتبر نیست.`
+-            : `قیمت ${label} برای این مربی تعریف نشده است؛ قیمت را وارد کنید یا در پروفایل مربی ثبت کنید.`
+-        );
++      let price;
++
++      if (hasOverride) {
++        price = normalizeMoney(raw.price);
++        if (price === null) {
++          return fail(`قیمت ${label} باید عدد صحیح و غیرمنفی (تومان) باشد؛ برای رایگان ۰ وارد کنید.`);
++        }
++      } else {
++        price = resolvePlanPrice({ template, coachDefault: coach[PRICE_FIELD[type]] });
++        if (price === null) {
++          return fail(
++            `قیمت ${label} تعریف نشده است؛ قیمت را وارد کنید (۰ برای رایگان) یا قیمت برنامه / پروفایل مربی را ثبت کنید.`
++          );
++        }
+       }
+ 
+-      plans.push({ type, price });
++      plans.push({ type, price, templateId, title });
+     }
+ 
+     if (plans.length === 0) return fail("حداقل یک برنامه (تمرینی یا غذایی) را انتخاب کنید.");
+@@ -199,7 +247,10 @@
+         tuitionId: result.tuition.id,
+         tuitionPeriodId: result.tuitionPeriod.id,
+         total: breakdown.total,
++        free: breakdown.total === 0,
+         coachShare: breakdown.coachShare,
++        // برای دکمه‌ی «اختصاص برنامه» بعد از خرید
++        plans: plans.map((p) => ({ type: p.type, templateId: p.templateId, title: p.title })),
+         validUntil: result.tuitionPeriod.endDate,
+       },
+       { status: 201 }
+diff -ruN base/src/app/api/tuitions/plan-templates/route.js new/src/app/api/tuitions/plan-templates/route.js
+--- base/src/app/api/tuitions/plan-templates/route.js	1970-01-01 00:00:00.000000000 +0000
++++ new/src/app/api/tuitions/plan-templates/route.js	2026-10-03 07:06:49.010286668 +0000
+@@ -0,0 +1,71 @@
++import { NextResponse } from "next/server";
++import prisma from "@/lib/prisma";
++import { requireAuth } from "@/lib/auth/authGuard";
++import { visibleToCoachWhere } from "@/lib/plans/visibility";
++import { toNum } from "@/lib/tuitionShare";
++
++// GET /api/tuitions/plan-templates?coachId=5
++// قالب‌های برنامه‌ای که این مربی می‌تواند بفروشد/اختصاص دهد:
++// قالب‌های خودش + قالب‌های عمومی مربی‌های دیگر (فقط فعال‌ها).
++// خروجی: { workout: [...], nutrition: [...] } و در هر کدام قالب‌های خودِ مربی اول می‌آیند.
++// هر قالب قیمت خودش را (isFree / price) هم دارد تا فرم فروش قیمت را خودکار پر کند.
++export async function GET(request) {
++  const __auth = await requireAuth(["ADMIN", "RECEPTION"]);
++  if (__auth.response) return __auth.response;
++
++  try {
++    const { searchParams } = new URL(request.url);
++    const coachId = Number(searchParams.get("coachId"));
++
++    if (!Number.isInteger(coachId) || coachId <= 0) {
++      return NextResponse.json({ error: "شناسه مربی معتبر نیست." }, { status: 400 });
++    }
++
++    const where = { isActive: true, ...visibleToCoachWhere(coachId) };
++    const coachSelect = { select: { id: true, firstname: true, lastname: true } };
++
++    const [workout, nutrition] = await Promise.all([
++      prisma.workoutPlanTemplate.findMany({
++        where,
++        orderBy: { updatedAt: "desc" },
++        select: {
++          id: true, title: true, goal: true, daysPerWeek: true,
++          isFree: true, price: true,
++          visibility: true, coachId: true, coach: coachSelect,
++        },
++      }),
++      prisma.nutritionPlanTemplate.findMany({
++        where,
++        orderBy: { updatedAt: "desc" },
++        select: {
++          id: true, title: true, duration: true,
++          isFree: true, price: true,
++          visibility: true, coachId: true, coach: coachSelect,
++        },
++      }),
++    ]);
++
++    const shape = (t) => ({
++      id: t.id,
++      title: t.title,
++      own: t.coachId === coachId,
++      visibility: t.visibility,
++      ownerName: t.coach ? `${t.coach.firstname} ${t.coach.lastname}`.trim() : null,
++      goal: t.goal ?? null,
++      daysPerWeek: t.daysPerWeek ?? null,
++      duration: t.duration ?? null,
++      // قیمت خودِ برنامه: isFree ← رایگان، price=null ← قیمت‌گذاری نشده (قیمت پیش‌فرض مربی استفاده می‌شود)
++      isFree: Boolean(t.isFree),
++      price: toNum(t.price),
++    });
++    const ownFirst = (a, b) => Number(b.own) - Number(a.own);
++
++    return NextResponse.json({
++      workout: workout.map(shape).sort(ownFirst),
++      nutrition: nutrition.map(shape).sort(ownFirst),
++    });
++  } catch (error) {
++    console.error("GET /api/tuitions/plan-templates error:", error);
++    return NextResponse.json({ error: "خطا در دریافت لیست برنامه‌ها." }, { status: 500 });
++  }
++}
+diff -ruN base/src/app/api/tuitions/route.js new/src/app/api/tuitions/route.js
+--- base/src/app/api/tuitions/route.js	2026-10-03 07:05:51.896729278 +0000
++++ new/src/app/api/tuitions/route.js	2026-10-03 07:05:51.938064136 +0000
+@@ -138,6 +138,7 @@
+               amount: true,
+               sharePercent: true,
+               coachShareAmount: true,
++              planTitle: true,
+             },
+             orderBy: { id: "asc" },
+           },
+diff -ruN base/src/app/members/[id]/components/PlanPurchaseCard.jsx new/src/app/members/[id]/components/PlanPurchaseCard.jsx
+--- base/src/app/members/[id]/components/PlanPurchaseCard.jsx	2026-10-03 07:05:51.904424849 +0000
++++ new/src/app/members/[id]/components/PlanPurchaseCard.jsx	2026-10-03 07:07:54.778453567 +0000
+@@ -1,141 +1,17 @@
+ "use client";
+ 
+-import { useEffect, useMemo, useState } from "react";
+-import { useRouter } from "next/navigation";
+-import { ClipboardList, Check } from "lucide-react";
+-import { Alert, Segmented, Select, Input, Textarea } from "@/components/ui";
+-import { toEnglishDigits, formatPersianNumber } from "@/lib/formatters";
++import { useState } from "react";
++import { ClipboardList } from "lucide-react";
++import PlanSaleForm from "@/components/plans/PlanSaleForm";
+ 
+ /* ============================================================
+-   خرید مستقل برنامه (بدون کلاس)
+-   شاگردی که فقط برنامه‌ی تمرینی یا غذایی می‌خواهد. قیمت پیش‌فرض را خود مربی
+-   تعیین کرده و اینجا قابل تغییر است. مبلغ و سهم مربی را سرور حساب می‌کند.
++   خرید مستقل برنامه (بدون کلاس) — در تب مالیِ پرونده‌ی شاگرد.
++   فقط یک پوسته‌ی بازشونده است؛ خودِ فرم همان PlanSaleForm است که صفحه‌ی
++   «فروش برنامه» هم استفاده می‌کند. فرم (و دریافت لیست مربیان) فقط وقتی باز شد ساخته می‌شود.
+ ============================================================ */
+ 
+-const METHOD_OPTIONS = [
+-  { value: "CASH", label: "نقدی" },
+-  { value: "POS", label: "کارتخوان" },
+-  { value: "ONLINE", label: "آنلاین" },
+-];
+-
+-function parsePrice(value) {
+-  const raw = toEnglishDigits(String(value ?? ""))
+-    .replace(/[,٬\s]/g, "")
+-    .trim();
+-  if (raw === "") return null;
+-  const n = Number(raw);
+-  return Number.isInteger(n) && n > 0 ? n : null;
+-}
+-
+ export default function PlanPurchaseCard({ memberId }) {
+-  const router = useRouter();
+-
+   const [open, setOpen] = useState(false);
+-  const [coaches, setCoaches] = useState([]);
+-  const [coachId, setCoachId] = useState("");
+-
+-  const [workoutOn, setWorkoutOn] = useState(false);
+-  const [workoutPrice, setWorkoutPrice] = useState("");
+-  const [nutritionOn, setNutritionOn] = useState(false);
+-  const [nutritionPrice, setNutritionPrice] = useState("");
+-
+-  const [validityDays, setValidityDays] = useState("30");
+-  const [paymentMethod, setPaymentMethod] = useState("CASH");
+-  const [note, setNote] = useState("");
+-
+-  const [loading, setLoading] = useState(false);
+-  const [message, setMessage] = useState("");
+-  const [error, setError] = useState("");
+-
+-  // فهرست مربیان فقط وقتی کارت باز شد گرفته می‌شود
+-  useEffect(() => {
+-    if (!open || coaches.length > 0) return;
+-    let cancelled = false;
+-
+-    fetch("/api/coaches", { cache: "no-store" })
+-      .then((res) => (res.ok ? res.json() : null))
+-      .then((data) => {
+-        if (cancelled || !data) return;
+-        const list = Array.isArray(data) ? data : data.coaches || [];
+-        setCoaches(list);
+-      })
+-      .catch(() => {});
+-
+-    return () => {
+-      cancelled = true;
+-    };
+-  }, [open, coaches.length]);
+-
+-  const selectedCoach = useMemo(
+-    () => coaches.find((c) => String(c.id) === String(coachId)) || null,
+-    [coaches, coachId]
+-  );
+-
+-  // با تغییر مربی، قیمت پیش‌فرض همان مربی جایگزین می‌شود
+-  function pickCoach(value) {
+-    setCoachId(value);
+-    setMessage("");
+-    setError("");
+-    const coach = coaches.find((c) => String(c.id) === String(value));
+-    setWorkoutPrice(coach?.workoutPlanPrice != null ? String(coach.workoutPlanPrice) : "");
+-    setNutritionPrice(coach?.nutritionPlanPrice != null ? String(coach.nutritionPlanPrice) : "");
+-  }
+-
+-  const plans = [
+-    workoutOn && { type: "WORKOUT_PLAN", label: "برنامه تمرینی", price: parsePrice(workoutPrice) },
+-    nutritionOn && { type: "NUTRITION_PLAN", label: "برنامه غذایی", price: parsePrice(nutritionPrice) },
+-  ].filter(Boolean);
+-
+-  const total = plans.reduce((sum, p) => sum + (p.price || 0), 0);
+-
+-  async function submit(event) {
+-    event.preventDefault();
+-    setMessage("");
+-    setError("");
+-
+-    if (!coachId) return setError("مربی را انتخاب کنید.");
+-    if (plans.length === 0) return setError("حداقل یک برنامه را انتخاب کنید.");
+-    for (const plan of plans) {
+-      if (!plan.price) return setError(`قیمت ${plan.label} را به‌صورت عدد صحیح (تومان) وارد کنید.`);
+-    }
+-
+-    const days = Number(toEnglishDigits(validityDays));
+-    if (!Number.isInteger(days) || days < 1 || days > 365) {
+-      return setError("مدت اعتبار باید بین ۱ تا ۳۶۵ روز باشد.");
+-    }
+-
+-    setLoading(true);
+-
+-    try {
+-      const res = await fetch("/api/tuitions/plan-only", {
+-        method: "POST",
+-        headers: { "Content-Type": "application/json" },
+-        body: JSON.stringify({
+-          memberId: Number(memberId),
+-          coachId: Number(coachId),
+-          plans: plans.map((p) => ({ type: p.type, price: p.price })),
+-          validityDays: days,
+-          paymentMethod,
+-          note: note.trim() || null,
+-        }),
+-      });
+-
+-      const data = await res.json().catch(() => ({}));
+-      if (!res.ok) throw new Error(data?.error || "ثبت خرید برنامه انجام نشد.");
+-
+-      setMessage(
+-        "خرید برنامه ثبت شد. حالا می‌توانید برنامه را از بخش «برنامه‌های تمرینی / غذایی» به این شاگرد اختصاص دهید."
+-      );
+-      setWorkoutOn(false);
+-      setNutritionOn(false);
+-      setNote("");
+-      router.refresh();
+-    } catch (err) {
+-      setError(err.message || "ثبت خرید برنامه انجام نشد.");
+-    } finally {
+-      setLoading(false);
+-    }
+-  }
+ 
+   return (
+     <section className="mt-6 rounded-2xl border border-border bg-surface shadow-sm" dir="rtl">
+@@ -160,114 +36,9 @@
+       </button>
+ 
+       {open && (
+-        <form onSubmit={submit} className="space-y-4 border-t border-border-soft p-5">
+-          {message && <Alert variant="success">{message}</Alert>}
+-          {error && <Alert variant="danger">{error}</Alert>}
+-
+-          <div>
+-            <label className="mb-1.5 block text-xs font-bold text-text-secondary">مربی</label>
+-            <Select value={coachId} onChange={(e) => pickCoach(e.target.value)} disabled={loading}>
+-              <option value="">انتخاب مربی</option>
+-              {coaches.map((coach) => (
+-                <option key={coach.id} value={coach.id}>
+-                  {coach.firstname} {coach.lastname}
+-                </option>
+-              ))}
+-            </Select>
+-            {selectedCoach && selectedCoach.workoutPlanPrice == null && selectedCoach.nutritionPlanPrice == null && (
+-              <p className="mt-1.5 text-[11px] font-medium text-text-muted">
+-                این مربی هنوز قیمتی برای برنامه‌ها ثبت نکرده؛ قیمت را دستی وارد کنید یا در پروفایل مربی تعریف کنید.
+-              </p>
+-            )}
+-          </div>
+-
+-          <div className="space-y-3">
+-            {[
+-              { key: "w", label: "برنامه تمرینی", on: workoutOn, setOn: setWorkoutOn, price: workoutPrice, setPrice: setWorkoutPrice },
+-              { key: "n", label: "برنامه غذایی", on: nutritionOn, setOn: setNutritionOn, price: nutritionPrice, setPrice: setNutritionPrice },
+-            ].map((row) => (
+-              <div key={row.key} className="flex flex-wrap items-center gap-3">
+-                <label className="flex min-w-36 items-center gap-2 text-xs font-bold text-text-secondary">
+-                  <input
+-                    type="checkbox"
+-                    checked={row.on}
+-                    disabled={loading}
+-                    onChange={(e) => {
+-                      row.setOn(e.target.checked);
+-                      setMessage("");
+-                      setError("");
+-                    }}
+-                    className="h-4 w-4 rounded border-border accent-primary-700"
+-                  />
+-                  {row.label}
+-                </label>
+-
+-                {row.on && (
+-                  <div className="flex items-center gap-2">
+-                    <div className="w-40">
+-                      <Input
+-                        dir="ltr"
+-                        inputMode="numeric"
+-                        value={row.price}
+-                        disabled={loading}
+-                        onChange={(e) => row.setPrice(e.target.value)}
+-                        placeholder="قیمت"
+-                        aria-label={`قیمت ${row.label}`}
+-                      />
+-                    </div>
+-                    <span className="text-[11px] font-bold text-text-muted">تومان</span>
+-                  </div>
+-                )}
+-              </div>
+-            ))}
+-          </div>
+-
+-          <div className="grid gap-4 sm:grid-cols-2">
+-            <div>
+-              <label className="mb-1.5 block text-xs font-bold text-text-secondary">مدت اعتبار (روز)</label>
+-              <Input
+-                dir="ltr"
+-                inputMode="numeric"
+-                value={validityDays}
+-                disabled={loading}
+-                onChange={(e) => setValidityDays(e.target.value)}
+-              />
+-              <p className="mt-1 text-[11px] font-medium text-text-muted">
+-                در این مدت می‌توان برنامه را به شاگرد اختصاص داد.
+-              </p>
+-            </div>
+-
+-            <div>
+-              <label className="mb-1.5 block text-xs font-bold text-text-secondary">روش پرداخت</label>
+-              <Segmented
+-                name="plan-payment-method"
+-                value={paymentMethod}
+-                onChange={setPaymentMethod}
+-                options={METHOD_OPTIONS}
+-                disabled={loading}
+-              />
+-            </div>
+-          </div>
+-
+-          <div>
+-            <label className="mb-1.5 block text-xs font-bold text-text-secondary">توضیح (اختیاری)</label>
+-            <Textarea value={note} disabled={loading} onChange={(e) => setNote(e.target.value)} rows={2} />
+-          </div>
+-
+-          <div className="flex items-center justify-between rounded-xl bg-primary-50 px-4 py-3 text-sm font-extrabold text-primary-950">
+-            <span>جمع کل</span>
+-            <span className="t-num">{formatPersianNumber(total)} تومان</span>
+-          </div>
+-
+-          <button
+-            type="submit"
+-            disabled={loading}
+-            className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary-700 px-5 text-sm font-extrabold text-white transition hover:bg-primary-800 disabled:opacity-60"
+-          >
+-            <Check size={17} />
+-            {loading ? "در حال ثبت..." : `ثبت خرید${total > 0 ? ` — ${formatPersianNumber(total)} تومان` : ""}`}
+-          </button>
+-        </form>
++        <div className="border-t border-border-soft p-5">
++          <PlanSaleForm memberId={memberId} />
++        </div>
+       )}
+     </section>
+   );
+diff -ruN base/src/app/members/[id]/components/TuitionList.jsx new/src/app/members/[id]/components/TuitionList.jsx
+--- base/src/app/members/[id]/components/TuitionList.jsx	2026-10-03 07:05:51.904333367 +0000
++++ new/src/app/members/[id]/components/TuitionList.jsx	2026-10-03 07:08:13.384707432 +0000
+@@ -20,6 +20,26 @@
+   formatPersianDate,
+ } from "@/lib/formatters";
+ 
++// عنوان ردیف پرداخت: کلاس، یا «خرید برنامه» برای خرید مستقل (بدون کلاس)
++function tuitionTitle(t) {
++  if (t.class?.title) return t.class.title;
++  if ((t.items || []).some((i) => i.type === "WORKOUT_PLAN" || i.type === "NUTRITION_PLAN")) return "خرید برنامه";
++  return "کلاس نامشخص";
++}
++
++// خطوط توضیح هر برنامه‌ی خریداری‌شده: «برنامه تمرینی: عنوان»
++// عنوان فقط برای خرید مستقل برنامه ثبت می‌شود؛ برنامه‌ی همراه شهریه‌ی کلاس عنوان ندارد و خطی برایش نمی‌آید.
++function planLines(t) {
++  return (t.items || [])
++    .filter((i) => i.type === "WORKOUT_PLAN" || i.type === "NUTRITION_PLAN")
++    .map((i) => {
++      const label = i.type === "WORKOUT_PLAN" ? "برنامه تمرینی" : "برنامه غذایی";
++      if (i.planTitle) return `${label}: ${i.planTitle}`;
++      return t.class ? null : `${label}: سفارشی`;
++    })
++    .filter(Boolean);
++}
++
+ const PAYMENT_METHOD_LABELS = {
+   CASH: "نقدی",
+   POS: "کارتخوان",
+@@ -449,8 +469,12 @@
+                         </span>
+ 
+                         <span className="font-bold text-neutral-700">
+-                          {tuition.class?.title ||
+-                            "کلاس نامشخص"}
++                          {tuitionTitle(tuition)}
++                          {planLines(tuition).map((line) => (
++                            <span key={line} className="mt-0.5 block text-[11px] font-medium text-neutral-400">
++                              {line}
++                            </span>
++                          ))}
+                         </span>
+                       </div>
+                     </td>
+@@ -526,9 +550,13 @@
+                       </span>
+ 
+                       <h4 className="truncate text-xs font-bold text-neutral-800">
+-                        {tuition.class?.title ||
+-                          "کلاس نامشخص"}
++                        {tuitionTitle(tuition)}
+                       </h4>
++                      {planLines(tuition).map((line) => (
++                        <p key={line} className="mt-0.5 truncate text-[11px] font-medium text-neutral-400">
++                          {line}
++                        </p>
++                      ))}
+                     </div>
+ 
+                     <p className="mt-2 text-[11px] text-neutral-400">
+diff -ruN base/src/app/members/[id]/page.jsx new/src/app/members/[id]/page.jsx
+--- base/src/app/members/[id]/page.jsx	2026-10-03 07:05:51.904039296 +0000
++++ new/src/app/members/[id]/page.jsx	2026-10-03 07:07:54.789568426 +0000
+@@ -8,7 +8,6 @@
+ import AttendanceList from "./components/AttendanceList";
+ import SessionEvaluations from "./components/SessionEvaluations";
+ import TuitionForm from "./components/TuitionForm";
+-import PlanPurchaseCard from "./components/PlanPurchaseCard";
+ 
+ import MemberActionsWrapper from "./MemberActionsWrapper";
+ import MemberEnrollmentManager from "./components/MemberEnrollmentManager";
+@@ -1149,8 +1148,6 @@
+ 
+         {activeTab === "overview" && (
+           <>
+-            <PlanPurchaseCard memberId={member.id} />
+-
+             <MemberOverview
+             memberId={member.id}
+             profile={safeMember}
+diff -ruN base/src/app/members/[id]/tuition/page.jsx new/src/app/members/[id]/tuition/page.jsx
+--- base/src/app/members/[id]/tuition/page.jsx	2026-10-03 07:05:51.903994506 +0000
++++ new/src/app/members/[id]/tuition/page.jsx	2026-10-03 07:08:06.484584213 +0000
+@@ -1,6 +1,7 @@
+ import prisma from "@/lib/prisma";
+ import MemberShell from "../components/MemberShell";
+ import TuitionList from "../components/TuitionList";
++import PlanPurchaseCard from "../components/PlanPurchaseCard";
+ 
+ export default async function TuitionPage({ params }) {
+   const { id } = await params;
+@@ -14,6 +15,7 @@
+           include: {
+             class: true,
+             coach: true,
++            items: { select: { type: true, amount: true, planTitle: true }, orderBy: { id: "asc" } },
+             discountCode: {
+               select: {
+                 id: true,
+@@ -48,6 +50,11 @@
+       : null,
+     paidAt: t.paidAt ? t.paidAt.toISOString() : null,
+     class: t.class ? { id: t.class.id, title: t.class.title } : null,
++    items: (t.items || []).map((item) => ({
++      type: item.type,
++      amount: Number(item.amount) || 0,
++      planTitle: item.planTitle || null,
++    })),
+     coach: t.coach ? { firstname: t.coach.firstname, lastname: t.coach.lastname } : null,
+   }));
+ 
+@@ -62,6 +69,7 @@
+ 
+   return (
+     <MemberShell memberId={memberId} activeTab="finance">
++      <PlanPurchaseCard memberId={memberId} />
+       <TuitionList tuitions={plainTuitions} tuitionPeriods={plainPeriods} />
+     </MemberShell>
+   );
+diff -ruN base/src/app/nutrition-plans/[id]/edit/EditNutritionPlanClient.jsx new/src/app/nutrition-plans/[id]/edit/EditNutritionPlanClient.jsx
+--- base/src/app/nutrition-plans/[id]/edit/EditNutritionPlanClient.jsx	2026-10-03 07:05:51.895424900 +0000
++++ new/src/app/nutrition-plans/[id]/edit/EditNutritionPlanClient.jsx	2026-10-03 07:06:41.485883149 +0000
+@@ -5,6 +5,7 @@
+ import { ArrowRight, Save } from "lucide-react";
+ import CalorieAssistant from "@/components/nutrition/CalorieAssistant";
+ import { VisibilityPicker } from "@/components/plans/PlanVisibility";
++import { PlanPriceFields, planPriceFromRecord, planPricePayload } from "@/components/plans/PlanPriceFields";
+ 
+ function normalizeDigits(value) {
+   return String(value ?? "")
+@@ -27,6 +28,7 @@
+     description: "",
+     isActive: true,
+     visibility: "PRIVATE",
++    price: { isFree: false, price: "" },
+     targetCalories: "",
+     targetProtein: "",
+     targetCarbs: "",
+@@ -51,6 +53,7 @@
+             description: data.description || "",
+             isActive: Boolean(data.isActive),
+             visibility: data.visibility === "PUBLIC" ? "PUBLIC" : "PRIVATE",
++            price: planPriceFromRecord(data),
+             targetCalories: toFieldString(data.targetCalories),
+             targetProtein: toFieldString(data.targetProtein),
+             targetCarbs: toFieldString(data.targetCarbs),
+@@ -98,6 +101,7 @@
+           description: form.description,
+           isActive: form.isActive,
+           visibility: form.visibility,
++          ...planPricePayload(form.price),
+           targetCalories: form.targetCalories === "" ? null : Number(normalizeDigits(form.targetCalories)),
+           targetProtein: form.targetProtein === "" ? null : Number(normalizeDigits(form.targetProtein)),
+           targetCarbs: form.targetCarbs === "" ? null : Number(normalizeDigits(form.targetCarbs)),
+@@ -112,6 +116,7 @@
+         description: data.description || "",
+         isActive: Boolean(data.isActive),
+         visibility: data.visibility === "PUBLIC" ? "PUBLIC" : "PRIVATE",
++        price: planPriceFromRecord(data),
+         targetCalories: toFieldString(data.targetCalories),
+         targetProtein: toFieldString(data.targetProtein),
+         targetCarbs: toFieldString(data.targetCarbs),
+@@ -139,6 +144,7 @@
+         <CalorieAssistant onApply={applyTargets} />
+         <form onSubmit={save} className="space-y-5 rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm">
+           <VisibilityPicker value={form.visibility} onChange={(value) => setField("visibility", value)} disabled={saving} />
++          <PlanPriceFields value={form.price} onChange={(value) => setField("price", value)} disabled={saving} />
+           <label className="block space-y-2"><span className="text-xs font-extrabold">عنوان برنامه</span><input required className={inputClass} value={form.title} onChange={(e) => setField("title", e.target.value)} /></label>
+           <label className="block space-y-2"><span className="text-xs font-extrabold">توضیحات</span><textarea className="min-h-28 w-full rounded-xl border border-neutral-200 p-3 text-sm outline-none focus:border-emerald-500" value={form.description} onChange={(e) => setField("description", e.target.value)} /></label>
+ 
+diff -ruN base/src/app/nutrition-plans/new/page.jsx new/src/app/nutrition-plans/new/page.jsx
+--- base/src/app/nutrition-plans/new/page.jsx	2026-10-03 07:05:51.895328392 +0000
++++ new/src/app/nutrition-plans/new/page.jsx	2026-10-03 07:06:41.485317593 +0000
+@@ -14,6 +14,7 @@
+ 
+ import { NUTRITION_DURATIONS, mealLabel } from "@/lib/nutrition/nutritionPlan";
+ import { VisibilityPicker } from "@/components/plans/PlanVisibility";
++import { PlanPriceFields, planPricePayload } from "@/components/plans/PlanPriceFields";
+ 
+ const inputClass =
+   "h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm font-medium outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100";
+@@ -38,6 +39,7 @@
+   const [coachId, setCoachId] = useState("");
+   const [duration, setDuration] = useState("WEEKLY");
+   const [visibility, setVisibility] = useState("PRIVATE");
++  const [price, setPrice] = useState({ isFree: false, price: "" });
+ 
+   const [coaches, setCoaches] = useState([]);
+   const [foods, setFoods] = useState([]);
+@@ -288,6 +290,7 @@
+           coachId: Number(coachId),
+           duration,
+           visibility,
++          ...planPricePayload(price),
+         }),
+       });
+ 
+@@ -593,6 +596,13 @@
+               disabled={saving}
+             />
+ 
++            <PlanPriceFields
++              className="mb-6"
++              value={price}
++              onChange={setPrice}
++              disabled={saving}
++            />
++
+             <div className="grid gap-5 md:grid-cols-2">
+               <label className="space-y-2">
+                 <span className="text-xs font-black text-neutral-700">عنوان برنامه</span>
+diff -ruN base/src/app/plan-sales/page.jsx new/src/app/plan-sales/page.jsx
+--- base/src/app/plan-sales/page.jsx	2026-10-03 07:05:51.894879733 +0000
++++ new/src/app/plan-sales/page.jsx	2026-10-03 07:08:39.546612625 +0000
+@@ -1,8 +1,8 @@
+ "use client";
+ 
+-import { useEffect, useMemo, useState } from "react";
++import { useEffect, useState } from "react";
+ import { Search } from "lucide-react";
+-import { Alert, Button, Card, SectionHeader } from "@/components/ui";
++import { Alert, Card, SectionHeader } from "@/components/ui";
+ import {
+   Table,
+   TableBody,
+@@ -10,137 +10,63 @@
+   TableHead,
+   TableRow,
+ } from "@/components/ui";
+-import {
+-  formatPersianNumber,
+-  formatPersianDate,
+-  toEnglishDigits,
+-} from "@/lib/formatters";
++import PlanSaleForm from "@/components/plans/PlanSaleForm";
++import { formatPersianNumber, formatPersianDate } from "@/lib/formatters";
+ 
+ const inputClass =
+   "w-full rounded-2xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/60 px-3 py-2.5 text-sm font-bold text-[var(--foreground)] outline-none transition focus:border-[var(--primary)] focus:bg-[var(--surface)] focus:ring-2 focus:ring-[var(--primary)]/15 placeholder:text-[var(--text-muted)]/60";
+ 
+-const TYPES = [
+-  {
+-    value: "WORKOUT_PLAN",
+-    label: "برنامه تمرینی",
+-    priceKey: "workoutPlanPrice",
+-  },
+-  {
+-    value: "NUTRITION_PLAN",
+-    label: "برنامه غذایی",
+-    priceKey: "nutritionPlanPrice",
+-  },
+-];
+-
+-const METHODS = [
+-  { value: "CASH", label: "نقدی" },
+-  { value: "POS", label: "کارتخوان" },
+-  { value: "ONLINE", label: "آنلاین" },
+-];
+-
+-const METHOD_LABEL = Object.fromEntries(
+-  METHODS.map((m) => [m.value, m.label])
+-);
++const METHOD_LABEL = {
++  CASH: "نقدی",
++  POS: "کارتخوان",
++  ONLINE: "آنلاین",
++};
+ 
+ const fullName = (p) =>
+   p ? `${p.firstname} ${p.lastname}`.trim() : "—";
+ 
+-const cleanMoney = (v) =>
+-  toEnglishDigits(String(v ?? ""))
+-    .replace(/[,٬\s]/g, "")
+-    .trim();
+-
++/**
++ * فروش مستقل برنامه — بدون کلاس.
++ * فرم فروش همان PlanSaleForm است که در تب مالیِ پرونده‌ی شاگرد هم هست؛
++ * این صفحه فقط «انتخاب شاگرد» و «تاریخچه‌ی فروش‌ها» را اضافه می‌کند.
++ */
+ export default function PlanSalesPage() {
+-  const [coaches, setCoaches] = useState([]);
+   const [sales, setSales] = useState([]);
+   const [loading, setLoading] = useState(true);
++  const [error, setError] = useState("");
+ 
+   const [memberQuery, setMemberQuery] = useState("");
+   const [memberResults, setMemberResults] = useState([]);
+   const [member, setMember] = useState(null);
+ 
+-  const [coachId, setCoachId] = useState("");
+-  const [type, setType] = useState("WORKOUT_PLAN");
+-  const [price, setPrice] = useState("");
+-  const [method, setMethod] = useState("CASH");
+-  const [note, setNote] = useState("");
++  async function loadSales() {
++    const res = await fetch("/api/plan-sales", { cache: "no-store" });
++    const data = await res.json().catch(() => ({}));
+ 
+-  const [saving, setSaving] = useState(false);
+-  const [error, setError] = useState("");
+-  const [message, setMessage] = useState("");
++    if (!res.ok) {
++      throw new Error(data.error || "خطا در دریافت فروش‌ها.");
++    }
+ 
+-  // بارگذاری اولیه مربی‌ها و فروش‌ها
++    setSales(Array.isArray(data.sales) ? data.sales : []);
++  }
++
++  // بارگذاری اولیه‌ی تاریخچه
+   useEffect(() => {
+     let active = true;
+ 
+-    async function loadInitialData() {
+-      try {
+-        const [coachesRes, salesRes] = await Promise.all([
+-          fetch("/api/coaches", { cache: "no-store" }),
+-          fetch("/api/plan-sales", { cache: "no-store" }),
+-        ]);
+-
+-        const coachesData = await coachesRes.json().catch(() => ({}));
+-        const salesData = await salesRes.json().catch(() => ({}));
+-
+-        if (!coachesRes.ok) {
+-          throw new Error(
+-            coachesData.error || "خطا در دریافت مربی‌ها."
+-          );
+-        }
+-
+-        if (!salesRes.ok) {
+-          throw new Error(
+-            salesData.error || "خطا در دریافت فروش‌ها."
+-          );
+-        }
+-
+-        if (!active) return;
+-
+-        setCoaches(
+-          Array.isArray(coachesData.coaches)
+-            ? coachesData.coaches
+-            : []
+-        );
+-
+-        setSales(
+-          Array.isArray(salesData.sales)
+-            ? salesData.sales
+-            : []
+-        );
+-      } catch (err) {
+-        if (active) {
+-          setError(err?.message || "خطا در دریافت اطلاعات.");
+-        }
+-      } finally {
+-        if (active) {
+-          setLoading(false);
+-        }
+-      }
+-    }
+-
+-    loadInitialData();
++    loadSales()
++      .catch((err) => {
++        if (active) setError(err?.message || "خطا در دریافت اطلاعات.");
++      })
++      .finally(() => {
++        if (active) setLoading(false);
++      });
+ 
+     return () => {
+       active = false;
+     };
+   }, []);
+ 
+-  // بارگذاری مجدد فروش‌ها بعد از ثبت فروش
+-  async function loadSales() {
+-    const res = await fetch("/api/plan-sales", {
+-      cache: "no-store",
+-    });
+-
+-    const data = await res.json().catch(() => ({}));
+-
+-    if (!res.ok) {
+-      throw new Error(data.error || "خطا در دریافت فروش‌ها.");
+-    }
+-
+-    setSales(Array.isArray(data.sales) ? data.sales : []);
+-  }
+-
+   // جست‌وجوی شاگرد با کمی تأخیر
+   useEffect(() => {
+     const q = memberQuery.trim();
+@@ -158,10 +84,7 @@
+         .then((r) => r.json().catch(() => []))
+         .then((d) => {
+           if (!active) return;
+-
+-          setMemberResults(
+-            Array.isArray(d) ? d.slice(0, 8) : []
+-          );
++          setMemberResults(Array.isArray(d) ? d.slice(0, 8) : []);
+         })
+         .catch(() => {});
+     }, 300);
+@@ -172,85 +95,10 @@
+     };
+   }, [memberQuery, member]);
+ 
+-  const selectedCoach = useMemo(
+-    () =>
+-      coaches.find((c) => String(c.id) === coachId) || null,
+-    [coaches, coachId]
+-  );
+-
+-  const typeInfo = TYPES.find((t) => t.value === type);
+-
+-  const defaultPrice = selectedCoach
+-    ? selectedCoach[typeInfo.priceKey]
+-    : null;
+-
+-  const effectivePrice =
+-    cleanMoney(price) !== ""
+-      ? Number(cleanMoney(price))
+-      : defaultPrice;
+-
+-  async function submit(e) {
+-    e.preventDefault();
+-
+-    if (saving) return;
+-
+-    setError("");
+-    setMessage("");
+-
+-    if (!member) {
+-      setError("شاگرد را انتخاب کنید.");
+-      return;
+-    }
+-
+-    if (!coachId) {
+-      setError("مربی را انتخاب کنید.");
+-      return;
+-    }
+-
+-    setSaving(true);
+-
+-    try {
+-      const res = await fetch("/api/plan-sales", {
+-        method: "POST",
+-        headers: {
+-          "Content-Type": "application/json",
+-        },
+-        body: JSON.stringify({
+-          memberId: member.id,
+-          coachId: Number(coachId),
+-          type,
+-          price: cleanMoney(price),
+-          paymentMethod: method,
+-          note,
+-        }),
+-      });
+-
+-      const data = await res.json().catch(() => ({}));
+-
+-      if (!res.ok) {
+-        throw new Error(data.error || "ثبت انجام نشد.");
+-      }
+-
+-      setMessage(
+-        `${data.message} (سهم مربی ${formatPersianNumber(
+-          data.coachShare
+-        )} · سهم باشگاه ${formatPersianNumber(
+-          data.clubShare
+-        )} تومان)`
+-      );
+-
+-      setPrice("");
+-      setNote("");
+-      setMember(null);
+-      setMemberQuery("");
+-      setMemberResults([]);
+-
+-      await loadSales();
+-    } catch (err) {
+-      setError(err?.message || "خطا در ثبت فروش.");
+-    } finally {
+-      setSaving(false);
+-    }
++  function resetMember() {
++    setMember(null);
++    setMemberQuery("");
++    setMemberResults([]);
+   }
+ 
+   return (
+@@ -258,14 +106,13 @@
+       <SectionHeader
+         eyebrow="PLAN SALES"
+         title="فروش برنامه"
+-        description="فروش مستقل برنامه‌ی تمرینی یا غذایی، بدون نیاز به کلاس یا دوره‌ی شهریه. هر فروش به مربی صاحب برنامه وصل می‌شود و در گزارش مالی جدا دیده می‌شود."
++        description="فروش مستقل برنامه‌ی تمرینی یا غذایی، بدون نیاز به کلاس. قیمت از خودِ برنامه پر می‌شود و هر فروش به مربی صاحب برنامه وصل می‌شود و در گزارش مالی دیده می‌شود."
+       />
+ 
+       {error && <Alert variant="danger">{error}</Alert>}
+-      {message && <Alert variant="success">{message}</Alert>}
+ 
+       <Card>
+-        <form onSubmit={submit} className="space-y-5">
++        <div className="space-y-5">
+           <div>
+             <span className="mb-1.5 block text-xs font-bold text-[var(--text-muted)]">
+               شاگرد
+@@ -282,7 +129,7 @@
+ 
+                 <button
+                   type="button"
+-                  onClick={() => setMember(null)}
++                  onClick={resetMember}
+                   className="text-xs font-bold text-[var(--primary)]"
+                 >
+                   تغییر
+@@ -327,123 +174,18 @@
+             )}
+           </div>
+ 
+-          <div className="grid gap-4 md:grid-cols-2">
+-            <label className="block">
+-              <span className="mb-1.5 block text-xs font-bold text-[var(--text-muted)]">
+-                مربی صاحب برنامه
+-              </span>
+-
+-              <select
+-                className={inputClass}
+-                value={coachId}
+-                onChange={(e) => setCoachId(e.target.value)}
+-              >
+-                <option value="">انتخاب کنید</option>
+-
+-                {coaches.map((c) => (
+-                  <option key={c.id} value={c.id}>
+-                    {fullName(c)}
+-                  </option>
+-                ))}
+-              </select>
+-            </label>
+-
+-            <div>
+-              <span className="mb-1.5 block text-xs font-bold text-[var(--text-muted)]">
+-                نوع برنامه
+-              </span>
+-
+-              <div className="grid grid-cols-2 gap-2">
+-                {TYPES.map((t) => (
+-                  <button
+-                    key={t.value}
+-                    type="button"
+-                    onClick={() => setType(t.value)}
+-                    className={`rounded-2xl border px-3 py-2.5 text-sm font-extrabold transition ${
+-                      type === t.value
+-                        ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
+-                        : "border-[var(--border-soft)] text-[var(--text-muted)] hover:bg-[var(--surface-muted)]"
+-                    }`}
+-                  >
+-                    {t.label}
+-                  </button>
+-                ))}
+-              </div>
+-            </div>
+-
+-            <label className="block">
+-              <span className="mb-1.5 block text-xs font-bold text-[var(--text-muted)]">
+-                قیمت (تومان)
+-              </span>
+-
+-              <input
+-                dir="ltr"
+-                inputMode="numeric"
+-                className={inputClass}
+-                value={price}
+-                onChange={(e) => setPrice(e.target.value)}
+-                placeholder={
+-                  defaultPrice
+-                    ? `پیش‌فرض مربی: ${formatPersianNumber(
+-                        defaultPrice
+-                      )}`
+-                    : "قیمت را وارد کنید"
+-                }
+-              />
+-
+-              <span className="mt-1 block text-[11px] font-medium text-[var(--text-muted)]">
+-                خالی = قیمت پیش‌فرض مربی. برای برنامه‌ی رایگان (هدیه)
+-                عدد ۰ بزنید؛ سهم مربی و باشگاه صفر می‌شود.
+-              </span>
+-            </label>
+-
+-            <label className="block">
+-              <span className="mb-1.5 block text-xs font-bold text-[var(--text-muted)]">
+-                روش پرداخت
+-              </span>
+-
+-              <select
+-                className={inputClass}
+-                value={method}
+-                onChange={(e) => setMethod(e.target.value)}
+-              >
+-                {METHODS.map((m) => (
+-                  <option key={m.value} value={m.value}>
+-                    {m.label}
+-                  </option>
+-                ))}
+-              </select>
+-            </label>
+-          </div>
+-
+-          <label className="block">
+-            <span className="mb-1.5 block text-xs font-bold text-[var(--text-muted)]">
+-              یادداشت (اختیاری)
+-            </span>
+-
+-            <input
+-              className={inputClass}
+-              value={note}
+-              onChange={(e) => setNote(e.target.value)}
++          {member ? (
++            <PlanSaleForm
++              key={member.id}
++              memberId={member.id}
++              onSuccess={() => loadSales().catch(() => {})}
+             />
+-          </label>
+-
+-          <div className="flex flex-wrap items-center justify-between gap-3">
+-            <p className="text-sm font-extrabold text-[var(--foreground)]">
+-              {effectivePrice === 0
+-                ? "رایگان"
+-                : effectivePrice
+-                ? `مبلغ قابل پرداخت: ${formatPersianNumber(
+-                    effectivePrice
+-                  )} تومان`
+-                : ""}
++          ) : (
++            <p className="text-sm font-bold text-[var(--text-muted)]">
++              برای ثبت فروش، اول شاگرد را انتخاب کنید.
+             </p>
+-
+-            <Button type="submit" disabled={saving || loading}>
+-              {saving ? "در حال ثبت..." : "ثبت فروش"}
+-            </Button>
+-          </div>
+-        </form>
++          )}
++        </div>
+       </Card>
+ 
+       <Card>
+@@ -456,7 +198,7 @@
+                 <TableCell header>تاریخ</TableCell>
+                 <TableCell header>شاگرد</TableCell>
+                 <TableCell header>مربی</TableCell>
+-                <TableCell header>نوع</TableCell>
++                <TableCell header>برنامه</TableCell>
+                 <TableCell header>روش</TableCell>
+                 <TableCell header>مبلغ</TableCell>
+                 <TableCell header>سهم مربی</TableCell>
+@@ -467,9 +209,7 @@
+             <TableBody>
+               {sales.map((s) => (
+                 <TableRow key={s.id}>
+-                  <TableCell>
+-                    {formatPersianDate(s.paidAt)}
+-                  </TableCell>
++                  <TableCell>{formatPersianDate(s.paidAt)}</TableCell>
+ 
+                   <TableCell className="font-extrabold">
+                     {fullName(s.member)}
+@@ -477,25 +217,26 @@
+ 
+                   <TableCell>{fullName(s.coach)}</TableCell>
+ 
+-                  <TableCell>{s.typeLabel}</TableCell>
++                  <TableCell>
++                    {s.plans.map((p) => (
++                      <span key={p.type} className="block">
++                        {p.typeLabel}
++                        {p.title ? `: ${p.title}` : ""}
++                      </span>
++                    ))}
++                  </TableCell>
+ 
+                   <TableCell>
+                     {METHOD_LABEL[s.paymentMethod] || "—"}
+                   </TableCell>
+ 
+                   <TableCell className="font-extrabold">
+-                    {s.amount === 0
+-                      ? "رایگان"
+-                      : formatPersianNumber(s.amount)}
++                    {s.amount === 0 ? "رایگان" : formatPersianNumber(s.amount)}
+                   </TableCell>
+ 
+-                  <TableCell>
+-                    {formatPersianNumber(s.coachShare)}
+-                  </TableCell>
++                  <TableCell>{formatPersianNumber(s.coachShare)}</TableCell>
+ 
+-                  <TableCell>
+-                    {formatPersianNumber(s.clubShare)}
+-                  </TableCell>
++                  <TableCell>{formatPersianNumber(s.clubShare)}</TableCell>
+                 </TableRow>
+               ))}
+             </TableBody>
+diff -ruN base/src/app/reports/payments/page.jsx new/src/app/reports/payments/page.jsx
+--- base/src/app/reports/payments/page.jsx	2026-10-03 07:05:51.905037122 +0000
++++ new/src/app/reports/payments/page.jsx	2026-10-03 07:08:13.385514896 +0000
+@@ -114,7 +114,7 @@
+           <RankSection title="درآمد کلاس‌ها" rows={summary.byClass || []} name="className" sub="coachName"/>
+         </div>
+ 
+-        <Section title="جزئیات پرداخت‌ها" icon={WalletCards}><div className="overflow-x-auto"><table className="w-full min-w-[950px] text-right text-sm"><thead><tr className="border-b border-neutral-200 text-xs text-neutral-400"><th className="px-3 py-3">تاریخ</th><th className="px-3 py-3">شاگرد</th><th className="px-3 py-3">کلاس</th><th className="px-3 py-3">مربی</th><th className="px-3 py-3">نوع</th><th className="px-3 py-3">روش</th><th className="px-3 py-3">تخفیف</th><th className="px-3 py-3">سهم مربی</th><th className="px-3 py-3">مبلغ پرداختی</th></tr></thead><tbody>{payments.map(p => <tr key={p.id} className="border-b border-neutral-100 last:border-0"><td className="px-3 py-3 text-neutral-500">{date(p.paidAt)}</td><td className="px-3 py-3 font-bold text-neutral-700">{p.memberName}</td><td className="px-3 py-3 text-neutral-600">{p.className || "—"}</td><td className="px-3 py-3 text-neutral-600">{p.coachName}</td><td className="px-3 py-3">{p.classTypeLabel || "—"}</td><td className="px-3 py-3">{p.paymentMethodLabel || "—"}</td><td className="px-3 py-3">{p.discountAmount > 0 ? <div><span className="font-extrabold text-success-700">{money(p.discountAmount)} تومان</span>{p.discountCode && <span dir="ltr" className="mr-2 inline-block rounded-md bg-success-50 px-1.5 py-0.5 text-[11px] font-extrabold text-success-700">{p.discountCode}</span>}{p.discountCode && <span className={`mr-1 inline-block rounded-md px-1.5 py-0.5 text-[11px] font-extrabold ${p.discountCodeOwnerName ? "bg-amber-50 text-amber-700" : "bg-neutral-100 text-neutral-500"}`}>{p.discountCodeOwnerName ? `اختصاصی ${p.discountCodeOwnerName}` : "عمومی"}</span>}<div className="mt-0.5 text-[11px] font-medium text-neutral-400">{p.discountCoachAmount > 0 ? `مربی ${money(p.discountCoachAmount)}` : ""}{p.discountCoachAmount > 0 && p.discountClubAmount > 0 ? " · " : ""}{p.discountClubAmount > 0 ? `آموزشگاه ${money(p.discountClubAmount)}` : ""}</div></div> : <span className="text-neutral-300">—</span>}</td><td className="px-3 py-3 font-bold text-primary-700">{(p.items || []).length ? `${money(p.coachShareAmount)} تومان` : <span className="text-neutral-300" title="پرداخت قدیمی؛ سهم ثبت نشده">—</span>}</td><td className="px-3 py-3 font-extrabold text-neutral-800">{money(p.amount)} تومان{(p.items || []).length > 1 && <div className="mt-0.5 space-y-0.5">{p.items.map(it => <div key={it.type} className="text-[11px] font-medium text-neutral-400">{it.label}: {money(it.amount)}</div>)}</div>}{p.discountAmount > 0 && <div className="mt-0.5 text-[11px] font-medium text-neutral-400 line-through">{money(p.originalAmount)}</div>}</td></tr>)}</tbody></table></div></Section>
++        <Section title="جزئیات پرداخت‌ها" icon={WalletCards}><div className="overflow-x-auto"><table className="w-full min-w-[950px] text-right text-sm"><thead><tr className="border-b border-neutral-200 text-xs text-neutral-400"><th className="px-3 py-3">تاریخ</th><th className="px-3 py-3">شاگرد</th><th className="px-3 py-3">کلاس</th><th className="px-3 py-3">مربی</th><th className="px-3 py-3">نوع</th><th className="px-3 py-3">روش</th><th className="px-3 py-3">تخفیف</th><th className="px-3 py-3">سهم مربی</th><th className="px-3 py-3">مبلغ پرداختی</th></tr></thead><tbody>{payments.map(p => <tr key={p.id} className="border-b border-neutral-100 last:border-0"><td className="px-3 py-3 text-neutral-500">{date(p.paidAt)}</td><td className="px-3 py-3 font-bold text-neutral-700">{p.memberName}</td><td className="px-3 py-3 text-neutral-600">{p.className || "—"}</td><td className="px-3 py-3 text-neutral-600">{p.coachName}</td><td className="px-3 py-3">{p.classTypeLabel || "—"}</td><td className="px-3 py-3">{p.paymentMethodLabel || "—"}</td><td className="px-3 py-3">{p.discountAmount > 0 ? <div><span className="font-extrabold text-success-700">{money(p.discountAmount)} تومان</span>{p.discountCode && <span dir="ltr" className="mr-2 inline-block rounded-md bg-success-50 px-1.5 py-0.5 text-[11px] font-extrabold text-success-700">{p.discountCode}</span>}{p.discountCode && <span className={`mr-1 inline-block rounded-md px-1.5 py-0.5 text-[11px] font-extrabold ${p.discountCodeOwnerName ? "bg-amber-50 text-amber-700" : "bg-neutral-100 text-neutral-500"}`}>{p.discountCodeOwnerName ? `اختصاصی ${p.discountCodeOwnerName}` : "عمومی"}</span>}<div className="mt-0.5 text-[11px] font-medium text-neutral-400">{p.discountCoachAmount > 0 ? `مربی ${money(p.discountCoachAmount)}` : ""}{p.discountCoachAmount > 0 && p.discountClubAmount > 0 ? " · " : ""}{p.discountClubAmount > 0 ? `آموزشگاه ${money(p.discountClubAmount)}` : ""}</div></div> : <span className="text-neutral-300">—</span>}</td><td className="px-3 py-3 font-bold text-primary-700">{(p.items || []).length ? `${money(p.coachShareAmount)} تومان` : <span className="text-neutral-300" title="پرداخت قدیمی؛ سهم ثبت نشده">—</span>}</td><td className="px-3 py-3 font-extrabold text-neutral-800">{money(p.amount)} تومان{((p.items || []).length > 1 || (p.items || []).some(it => it.planTitle)) && <div className="mt-0.5 space-y-0.5">{p.items.map(it => <div key={it.type} className="text-[11px] font-medium text-neutral-400">{it.label}{it.planTitle ? ` «${it.planTitle}»` : ""}: {money(it.amount)}</div>)}</div>}{p.discountAmount > 0 && <div className="mt-0.5 text-[11px] font-medium text-neutral-400 line-through">{money(p.originalAmount)}</div>}</td></tr>)}</tbody></table></div></Section>
+       </>}
+     </div>
+   </main>;
+diff -ruN base/src/components/plans/PlanSaleForm.jsx new/src/components/plans/PlanSaleForm.jsx
+--- base/src/components/plans/PlanSaleForm.jsx	1970-01-01 00:00:00.000000000 +0000
++++ new/src/components/plans/PlanSaleForm.jsx	2026-10-03 07:09:57.620630316 +0000
+@@ -0,0 +1,441 @@
++"use client";
++
++import { useEffect, useMemo, useState } from "react";
++import { useRouter } from "next/navigation";
++import Link from "next/link";
++import { Check } from "lucide-react";
++import { Alert, Segmented, Select, Input, Textarea } from "@/components/ui";
++import { toEnglishDigits, formatPersianNumber } from "@/lib/formatters";
++import { resolvePlanPrice } from "@/lib/plans/pricing";
++
++/* ============================================================
++   فرم فروش برنامه (بدون کلاس) — تنها فرمِ فروش برنامه در کل پنل.
++   هم در پرونده‌ی شاگرد (تب مالی) و هم در صفحه‌ی «فروش برنامه» استفاده می‌شود،
++   و هر دو به یک API می‌روند: POST /api/tuitions/plan-only
++
++   قیمت: ۱) قیمت خودِ برنامه (قالب)  ۲) قیمت پیش‌فرض مربی  ۳) مبلغ دستی (قابل تغییر؛ ۰ = رایگان)
++   مبلغ و سهم مربی را سرور حساب می‌کند.
++============================================================ */
++
++const METHOD_OPTIONS = [
++  { value: "CASH", label: "نقدی" },
++  { value: "POS", label: "کارتخوان" },
++  { value: "ONLINE", label: "آنلاین" },
++];
++
++const DURATION_LABELS = { WEEKLY: "هفتگی", THIRTY_DAYS: "۳۰ روزه" };
++
++const ROWS = [
++  {
++    key: "workout",
++    type: "WORKOUT_PLAN",
++    label: "برنامه تمرینی",
++    coachPriceKey: "workoutPlanPrice",
++    assignPath: "workout-plans",
++  },
++  {
++    key: "nutrition",
++    type: "NUTRITION_PLAN",
++    label: "برنامه غذایی",
++    coachPriceKey: "nutritionPlanPrice",
++    assignPath: "nutrition-plans",
++  },
++];
++
++const EMPTY_ROWS = {
++  workout: { on: false, template: "", price: "" },
++  nutrition: { on: false, template: "", price: "" },
++};
++
++/** مبلغ تایپ‌شده → عدد صحیح ≥ ۰ ؛ خالی/نامعتبر → null  (۰ یعنی رایگان) */
++function parsePrice(value) {
++  const raw = toEnglishDigits(String(value ?? ""))
++    .replace(/[,٬\s]/g, "")
++    .trim();
++  if (raw === "") return null;
++  const n = Number(raw);
++  return Number.isInteger(n) && n >= 0 ? n : null;
++}
++
++function priceText(value) {
++  return value === 0 ? "رایگان" : `${formatPersianNumber(value)} تومان`;
++}
++
++// برچسب هر گزینه‌ی لیست: عنوان — مشخصات — قیمت — (اگر مال مربی دیگری است) سازنده
++function templateLabel(kind, t) {
++  const meta =
++    kind === "workout"
++      ? t.daysPerWeek
++        ? `${formatPersianNumber(t.daysPerWeek)} روز در هفته`
++        : null
++      : DURATION_LABELS[t.duration] || null;
++  const price = t.isFree ? "رایگان" : t.price != null ? priceText(t.price) : null;
++  const owner = t.own ? null : `عمومی · ${t.ownerName || "مربی دیگر"}`;
++  return [t.title, meta, price, owner].filter(Boolean).join(" — ");
++}
++
++/**
++ * @param {object}   props
++ * @param {number|string} props.memberId  شاگردی که برنامه برایش خریده می‌شود
++ * @param {(result: object) => void} [props.onSuccess]  بعد از ثبت موفق (مثلاً برای به‌روزرسانی تاریخچه)
++ */
++export default function PlanSaleForm({ memberId, onSuccess }) {
++  const router = useRouter();
++
++  const [coaches, setCoaches] = useState([]);
++  const [coachId, setCoachId] = useState("");
++
++  const [rows, setRows] = useState(EMPTY_ROWS);
++
++  // قالب‌های (برنامه‌های) مربیِ انتخاب‌شده
++  const [templates, setTemplates] = useState({ workout: [], nutrition: [] });
++  const [templatesLoading, setTemplatesLoading] = useState(false);
++
++  // نتیجه‌ی آخرین خرید (برای دکمه‌ی اختصاص برنامه)
++  const [purchased, setPurchased] = useState([]);
++
++  const [validityDays, setValidityDays] = useState("30");
++  const [paymentMethod, setPaymentMethod] = useState("CASH");
++  const [note, setNote] = useState("");
++
++  const [loading, setLoading] = useState(false);
++  const [message, setMessage] = useState("");
++  const [error, setError] = useState("");
++
++  // فهرست مربیان یک بار هنگام نمایش فرم گرفته می‌شود
++  useEffect(() => {
++    let cancelled = false;
++
++    fetch("/api/coaches", { cache: "no-store" })
++      .then((res) => (res.ok ? res.json() : null))
++      .then((data) => {
++        if (cancelled || !data) return;
++        setCoaches(Array.isArray(data) ? data : data.coaches || []);
++      })
++      .catch(() => {});
++
++    return () => {
++      cancelled = true;
++    };
++  }, []);
++
++  // با عوض شدن شاگرد (صفحه‌ی فروش مستقل)، فرم از اول شروع می‌شود
++  useEffect(() => {
++    setRows(EMPTY_ROWS);
++    setPurchased([]);
++    setMessage("");
++    setError("");
++  }, [memberId]);
++
++  const selectedCoach = useMemo(
++    () => coaches.find((c) => String(c.id) === String(coachId)) || null,
++    [coaches, coachId]
++  );
++
++  function patchRow(key, patch) {
++    setRows((prev) => ({ ...prev, [key]: { ...prev[key], ...patch } }));
++  }
++
++  function clearFeedback() {
++    setMessage("");
++    setError("");
++  }
++
++  // با تغییر مربی: لیست برنامه‌ها عوض می‌شود و قیمت‌ها به پیش‌فرض همان مربی برمی‌گردند
++  function pickCoach(value) {
++    setCoachId(value);
++    clearFeedback();
++    setPurchased([]);
++    setTemplates({ workout: [], nutrition: [] });
++
++    const coach = coaches.find((c) => String(c.id) === String(value));
++    setRows((prev) => {
++      const next = {};
++      for (const row of ROWS) {
++        const def = coach?.[row.coachPriceKey];
++        next[row.key] = {
++          ...prev[row.key],
++          template: "",
++          price: def != null ? String(Math.round(Number(def))) : "",
++        };
++      }
++      return next;
++    });
++
++    if (!value) return;
++
++    setTemplatesLoading(true);
++    fetch(`/api/tuitions/plan-templates?coachId=${encodeURIComponent(value)}`, { cache: "no-store" })
++      .then((res) => (res.ok ? res.json() : null))
++      .then((data) => {
++        if (data) setTemplates({ workout: data.workout || [], nutrition: data.nutrition || [] });
++      })
++      .catch(() => {})
++      .finally(() => setTemplatesLoading(false));
++  }
++
++  // انتخاب برنامه ← قیمت همان برنامه (یا پیش‌فرض مربی) در فیلد قیمت پر می‌شود؛ قابل تغییر است
++  function pickTemplate(row, value) {
++    clearFeedback();
++
++    const template =
++      value && value !== "custom"
++        ? (templates[row.key] || []).find((t) => String(t.id) === String(value)) || null
++        : null;
++
++    const resolved = resolvePlanPrice({
++      template,
++      coachDefault: selectedCoach?.[row.coachPriceKey],
++    });
++
++    patchRow(row.key, {
++      template: value,
++      price: resolved === null ? "" : String(resolved),
++    });
++  }
++
++  const plans = ROWS.filter((row) => rows[row.key].on).map((row) => ({
++    ...row,
++    templateId: rows[row.key].template,
++    price: parsePrice(rows[row.key].price),
++  }));
++
++  const total = plans.reduce((sum, p) => sum + (p.price || 0), 0);
++  // «رایگان» فقط وقتی نمایش داده می‌شود که قیمت همه‌ی برنامه‌ها واقعاً وارد شده و جمعشان ۰ است
++  const isFreeTotal = plans.length > 0 && plans.every((p) => p.price !== null) && total === 0;
++
++  async function submit(event) {
++    event.preventDefault();
++    clearFeedback();
++
++    if (!coachId) return setError("مربی را انتخاب کنید.");
++    if (plans.length === 0) return setError("حداقل یک برنامه را انتخاب کنید.");
++
++    for (const plan of plans) {
++      if (!plan.templateId) return setError(`مشخص کنید کدام ${plan.label} خریداری می‌شود.`);
++      if (plan.price === null) {
++        return setError(`قیمت ${plan.label} را وارد کنید (عدد صحیح به تومان؛ برای رایگان ۰).`);
++      }
++    }
++
++    const days = Number(toEnglishDigits(validityDays));
++    if (!Number.isInteger(days) || days < 1 || days > 365) {
++      return setError("مدت اعتبار باید بین ۱ تا ۳۶۵ روز باشد.");
++    }
++
++    setLoading(true);
++
++    try {
++      const res = await fetch("/api/tuitions/plan-only", {
++        method: "POST",
++        headers: { "Content-Type": "application/json" },
++        body: JSON.stringify({
++          memberId: Number(memberId),
++          coachId: Number(coachId),
++          plans: plans.map((p) => ({
++            type: p.type,
++            price: p.price,
++            templateId: p.templateId === "custom" ? "custom" : Number(p.templateId),
++          })),
++          validityDays: days,
++          paymentMethod,
++          note: note.trim() || null,
++        }),
++      });
++
++      const data = await res.json().catch(() => ({}));
++      if (!res.ok) throw new Error(data?.error || "ثبت خرید برنامه انجام نشد.");
++
++      setMessage(data.free ? "برنامه به‌صورت رایگان ثبت شد." : "خرید برنامه ثبت شد.");
++      setPurchased(Array.isArray(data.plans) ? data.plans : []);
++      setRows((prev) => ({
++        workout: { ...prev.workout, on: false, template: "" },
++        nutrition: { ...prev.nutrition, on: false, template: "" },
++      }));
++      setNote("");
++      router.refresh();
++      onSuccess?.(data);
++    } catch (err) {
++      setError(err.message || "ثبت خرید برنامه انجام نشد.");
++    } finally {
++      setLoading(false);
++    }
++  }
++
++  return (
++    <form onSubmit={submit} className="space-y-4" dir="rtl">
++      {message && (
++        <Alert variant="success">
++          <div className="space-y-2">
++            <p>{message}</p>
++            {purchased.map((p) => {
++              const row = ROWS.find((r) => r.type === p.type);
++              return (
++                <p key={p.type} className="flex flex-wrap items-center gap-2">
++                  <span>
++                    {row?.label}: «{p.title}»
++                  </span>
++                  {p.templateId ? (
++                    <Link
++                      href={`/${row?.assignPath}/${p.templateId}/assign?memberId=${memberId}`}
++                      className="font-extrabold underline"
++                    >
++                      اختصاص به شاگرد
++                    </Link>
++                  ) : (
++                    <span className="font-medium opacity-80">
++                      (سفارشی؛ بعد از ساخت قالب، از بخش برنامه‌ها اختصاص دهید)
++                    </span>
++                  )}
++                </p>
++              );
++            })}
++          </div>
++        </Alert>
++      )}
++      {error && <Alert variant="danger">{error}</Alert>}
++
++      <div>
++        <label className="mb-1.5 block text-xs font-bold text-text-secondary">مربی</label>
++        <Select value={coachId} onChange={(e) => pickCoach(e.target.value)} disabled={loading}>
++          <option value="">انتخاب مربی</option>
++          {coaches.map((coach) => (
++            <option key={coach.id} value={coach.id}>
++              {coach.firstname} {coach.lastname}
++            </option>
++          ))}
++        </Select>
++      </div>
++
++      <div className="space-y-3">
++        {ROWS.map((row) => {
++          const state = rows[row.key];
++          const list = templates[row.key] || [];
++          const parsed = parsePrice(state.price);
++
++          return (
++            <div key={row.key} className="space-y-2 rounded-xl border border-border-soft p-3">
++              <div className="flex flex-wrap items-center gap-3">
++                <label className="flex min-w-36 items-center gap-2 text-xs font-bold text-text-secondary">
++                  <input
++                    type="checkbox"
++                    checked={state.on}
++                    disabled={loading}
++                    onChange={(e) => {
++                      patchRow(row.key, { on: e.target.checked });
++                      clearFeedback();
++                    }}
++                    className="h-4 w-4 rounded border-border accent-primary-700"
++                  />
++                  {row.label}
++                </label>
++
++                {state.on && (
++                  <div className="flex items-center gap-2">
++                    <div className="w-40">
++                      <Input
++                        dir="ltr"
++                        inputMode="numeric"
++                        value={state.price}
++                        disabled={loading}
++                        onChange={(e) => patchRow(row.key, { price: e.target.value })}
++                        placeholder="قیمت"
++                        aria-label={`قیمت ${row.label}`}
++                      />
++                    </div>
++                    <span className="text-[11px] font-bold text-text-muted">
++                      {parsed === 0 ? "رایگان" : "تومان"}
++                    </span>
++                  </div>
++                )}
++              </div>
++
++              {state.on && (
++                <div>
++                  <label className="mb-1.5 block text-[11px] font-bold text-text-secondary">
++                    کدام {row.label}؟
++                  </label>
++                  <Select
++                    value={state.template}
++                    disabled={loading || templatesLoading || !coachId}
++                    onChange={(e) => pickTemplate(row, e.target.value)}
++                  >
++                    <option value="">
++                      {!coachId
++                        ? "اول مربی را انتخاب کنید"
++                        : templatesLoading
++                        ? "در حال دریافت برنامه‌ها..."
++                        : "انتخاب برنامه"}
++                    </option>
++                    {list.map((t) => (
++                      <option key={t.id} value={t.id}>
++                        {templateLabel(row.key, t)}
++                      </option>
++                    ))}
++                    <option value="custom">برنامه سفارشی (بعداً برای شاگرد ساخته می‌شود)</option>
++                  </Select>
++
++                  {coachId && !templatesLoading && list.length === 0 && (
++                    <p className="mt-1 text-[11px] font-medium text-text-muted">
++                      این مربی هنوز {row.label} آماده‌ای ندارد؛ از بخش برنامه‌ها بسازید یا «برنامه سفارشی» را انتخاب کنید.
++                    </p>
++                  )}
++
++                  <p className="mt-1 text-[11px] font-medium text-text-muted">
++                    قیمت از خودِ برنامه پر می‌شود (اگر نداشت، قیمت پیش‌فرض مربی) و قابل تغییر است. برای رایگان ۰ بزنید؛ سهم مربی و باشگاه صفر می‌شود.
++                  </p>
++                </div>
++              )}
++            </div>
++          );
++        })}
++      </div>
++
++      <div className="grid gap-4 sm:grid-cols-2">
++        <div>
++          <label className="mb-1.5 block text-xs font-bold text-text-secondary">مدت اعتبار (روز)</label>
++          <Input
++            dir="ltr"
++            inputMode="numeric"
++            value={validityDays}
++            disabled={loading}
++            onChange={(e) => setValidityDays(e.target.value)}
++          />
++          <p className="mt-1 text-[11px] font-medium text-text-muted">
++            در این مدت می‌توان برنامه را به شاگرد اختصاص داد.
++          </p>
++        </div>
++
++        <div>
++          <label className="mb-1.5 block text-xs font-bold text-text-secondary">روش پرداخت</label>
++          <Segmented
++            name="plan-payment-method"
++            value={paymentMethod}
++            onChange={setPaymentMethod}
++            options={METHOD_OPTIONS}
++            disabled={loading}
++          />
++        </div>
++      </div>
++
++      <div>
++        <label className="mb-1.5 block text-xs font-bold text-text-secondary">توضیح (اختیاری)</label>
++        <Textarea value={note} disabled={loading} onChange={(e) => setNote(e.target.value)} rows={2} />
++      </div>
++
++      <div className="flex items-center justify-between rounded-xl bg-primary-50 px-4 py-3 text-sm font-extrabold text-primary-950">
++        <span>جمع کل</span>
++        <span className="t-num">{isFreeTotal ? "رایگان" : `${formatPersianNumber(total)} تومان`}</span>
++      </div>
++
++      <button
++        type="submit"
++        disabled={loading}
++        className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary-700 px-5 text-sm font-extrabold text-white transition hover:bg-primary-800 disabled:opacity-60"
++      >
++        <Check size={17} />
++        {loading ? "در حال ثبت..." : `ثبت خرید${total > 0 ? ` — ${formatPersianNumber(total)} تومان` : ""}`}
++      </button>
++    </form>
++  );
++}
+diff -ruN base/src/lib/plans/pricing.js new/src/lib/plans/pricing.js
+--- base/src/lib/plans/pricing.js	1970-01-01 00:00:00.000000000 +0000
++++ new/src/lib/plans/pricing.js	2026-10-03 07:06:11.901376298 +0000
+@@ -0,0 +1,51 @@
++// src/lib/plans/pricing.js
++// قیمت برنامه‌ی تمرینی/غذایی — یک منبع حقیقت برای سرور و فرم‌ها.
++//
++// ترتیب تعیین قیمت هنگام فروش:
++//   ۱) مبلغی که منشی/ادمین دستی وارد کرده (۰ = رایگان/هدیه)
++//   ۲) قیمت خودِ برنامه (قالب): «رایگان» ← ۰، یا مبلغ ثبت‌شده
++//   ۳) قیمت پیش‌فرض مربی (فقط وقتی برنامه قیمت ندارد، مثلاً برنامه‌ی سفارشی)
++//   ۴) هیچ‌کدام → null (برنامه هنوز قیمت‌گذاری نشده و فروش مجاز نیست)
++
++import { toNum } from "@/lib/tuitionShare";
++
++/**
++ * قیمت مؤثر یک برنامه.
++ * @param {{ template?: { isFree?: boolean, price?: any } | null, coachDefault?: any }} args
++ * @returns {number|null}  null یعنی قیمتی تعریف نشده
++ */
++export function resolvePlanPrice({ template = null, coachDefault = null } = {}) {
++  if (template?.isFree) return 0;
++
++  const own = toNum(template?.price);
++  if (own !== null && own >= 0) return Math.round(own);
++
++  const fallback = toNum(coachDefault);
++  if (fallback !== null && fallback >= 0) return Math.round(fallback);
++
++  return null;
++}
++
++/**
++ * قیمت قالب را از بدنه‌ی درخواست (ساخت/ویرایش قالب) می‌خواند.
++ *  - isFree=true  ← { isFree: true, price: null }
++ *  - قیمت خالی    ← { isFree: false, price: null }  (قابل فروش نیست تا قیمت‌گذاری شود)
++ *  - قیمت معتبر   ← عدد صحیح غیرمنفی (تومان)
++ * فیلدی که اصلاً در body نیامده باشد null برمی‌گرداند تا ویرایش (PATCH) آن را دست نزند.
++ * @returns {{ data: { isFree: boolean, price: number|null } } | { error: string } | null}
++ */
++export function parsePlanPriceInput(body) {
++  if (!body || (body.isFree === undefined && body.price === undefined)) return null;
++
++  if (body.isFree) return { data: { isFree: true, price: null } };
++
++  const raw = body.price;
++  const blank = raw === null || raw === undefined || String(raw).trim() === "";
++  if (blank) return { data: { isFree: false, price: null } };
++
++  const n = Number(String(raw).replace(/[,٬\s]/g, ""));
++  if (!Number.isSafeInteger(n) || n < 0) {
++    return { error: "قیمت برنامه باید یک مبلغ صحیح و نامنفی باشد." };
++  }
++  return { data: { isFree: false, price: n } };
++}
+diff -ruN base/src/lib/tuitionShare.js new/src/lib/tuitionShare.js
+--- base/src/lib/tuitionShare.js	2026-10-03 07:05:51.913637667 +0000
++++ new/src/lib/tuitionShare.js	2026-10-03 07:06:11.894710936 +0000
+@@ -127,7 +127,8 @@
+  * @param {number} p.coachDiscountAmount  بخشی از تخفیف که از سهم مربی کم می‌شود
+  * @param {object|null} p.classRule       خروجی resolveShareRule برای شهریه‌ی کلاس
+  * @param {object|null} p.planRule        خروجی resolveShareRule برای برنامه‌ها
+- * @param {{type:string, price:number}[]} p.plans  برنامه‌های انتخاب‌شده با قیمت نهایی
++ * @param {{type:string, price:number, templateId?:number|null, title?:string|null}[]} p.plans
++ *        برنامه‌های انتخاب‌شده با قیمت نهایی (templateId/title: کدام برنامه خریده شده؛ null = سفارشی/نامشخص)
+  */
+ export function buildTuitionItems({
+   includeClass = true,
+@@ -166,7 +167,12 @@
+   // برنامه‌ها تخفیف نمی‌گیرند.
+   for (const plan of plans) {
+     const price = Math.round(plan.price);
+-    items.push(toItem(plan.type, price, computeShare({ rule: planRule, grossAmount: price, finalAmount: price })));
++    items.push({
++      ...toItem(plan.type, price, computeShare({ rule: planRule, grossAmount: price, finalAmount: price })),
++      // کدام برنامه خریده شد (snapshot در لحظه‌ی خرید؛ بدون FK عمداً)
++      planTemplateId: plan.templateId ?? null,
++      planTitle: plan.title ?? null,
++    });
+   }
+ 
+   const total = items.reduce((sum, it) => sum + it.amount, 0);
+@@ -176,23 +182,6 @@
+ }
+ 
+ /**
+- * فروش مستقل یک برنامه (بدون کلاس و بدون دوره‌ی شهریه).
+- * قیمت صفر مجاز است (برنامه‌ی رایگان/هدیه): سهم مربی و باشگاه هر دو صفر می‌شود.
+- * @param {{ type: string, price: number, planRule: object|null }} p
+- */
+-export function buildPlanSale({ type, price, planRule = null }) {
+-  const amount = Math.round(price);
+-  const share = computeShare({ rule: planRule, grossAmount: amount, finalAmount: amount });
+-  const item = {
+-    type,
+-    amount,
+-    sharePercent: share.sharePercent,
+-    coachShareAmount: share.coachShareAmount,
+-  };
+-  return { item, total: amount, coachShare: item.coachShareAmount, clubShare: amount - item.coachShareAmount };
+-}
+-
+-/**
+  * خواندن فیلدهای مالی مربی از بدنه‌ی درخواست (ساخت/ویرایش).
+  * فیلدی که در body نیامده باشد در خروجی هم نمی‌آید (برای PUT: دست‌نخورده می‌ماند).
+  * رشته‌ی خالی یا null یعنی «پاک کردن» (مقدار null).
+diff -ruN base/src/schema.prisma new/src/schema.prisma
+--- base/src/schema.prisma	2026-10-03 07:05:51.905194113 +0000
++++ new/src/schema.prisma	2026-10-03 07:06:20.266128245 +0000
+@@ -260,6 +260,10 @@
+   // null = درصد سهم برای این مربی هنوز تعریف نشده بود
+   sharePercent     Decimal?        @db.Decimal(5, 2)
+   coachShareAmount Decimal         @default(0)
++  // برنامه‌ی خریداری‌شده (فقط برای WORKOUT_PLAN / NUTRITION_PLAN): شناسه‌ی قالب + عنوان در لحظه‌ی خرید.
++  // بدون FK عمداً: حذف یا تغییر نام قالب، تاریخچه‌ی مالی را عوض نمی‌کند. null = برنامه‌ی سفارشی/نامشخص.
++  planTemplateId   Int?
++  planTitle        String?
+   createdAt        DateTime        @default(now())
+ 
+   tuition Tuition @relation(fields: [tuitionId], references: [id], onDelete: Cascade)
+@@ -621,6 +625,9 @@
+   duration    NutritionPlanDuration @default(WEEKLY)
+   isActive    Boolean               @default(true)
+   visibility  PlanVisibility        @default(PRIVATE)
++  // قیمت خودِ برنامه (مثل قالب تمرینی): isFree = رایگان، price خالی = هنوز قیمت‌گذاری نشده
++  isFree      Boolean               @default(false)
++  price       Decimal?
+   createdAt   DateTime              @default(now())
+   updatedAt   DateTime              @updatedAt
+ 

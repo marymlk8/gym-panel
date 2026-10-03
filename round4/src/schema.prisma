@@ -1,0 +1,946 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Member {
+  id                      Int            @id @default(autoincrement())
+  firstname               String
+  lastname                String
+  fathername              String?
+  profileImage            String?
+  nationalCode            String         @unique
+  phone                   String
+  emergencyPhone          String?
+  educationLevel          EducationLevel @default(STUDENT)
+  educationField          String?
+  level                   Level          @default(BEGINNER)
+  address                 String?
+  traits                  String?
+  notes                   String?
+  coachOpinion            String?
+  birthDay                DateTime?
+  createdAt               DateTime       @default(now())
+  updatedAt               DateTime       @updatedAt
+  bmi                     Float?
+  bodyFat                 Float?
+  correctiveExerciseNotes String?
+  fitnessGoal             FitnessGoal?
+  fitnessGoalOther        String?
+  gender                  Gender?
+  height                  Float?
+  initialWeight           Float?
+  insuranceCode           String?
+  insuranceExpiryDate     DateTime?
+  medicalConditions       String?
+  medications             String?
+  physicalLimitations     String?
+
+  attendances      Attendance[]
+  enrollments      Enrollment[]
+  bodyMeasurements MemberBodyMeasurement[]
+  evaluations      MemberEvaluation[]
+  nutritionPlans   MemberNutritionPlan[]
+  schedules        MemberSchedule[]
+  workoutPlans     MemberWorkoutPlan[]
+  tuitions         Tuition[]
+  tuitionPeriods   TuitionPeriod[]
+}
+
+model Coach {
+  id             Int       @id @default(autoincrement())
+  firstname      String
+  lastname       String
+  nationalCode   String    @unique
+  phone          String
+  education      String?
+  fieldOfStudy   String?
+  specialization String?
+  teachingYears  Int?
+  birthDay       DateTime?
+  address        String?
+  bio            String?
+  image          String?
+
+  // --- سهم باشگاه (استثنای اختصاصی این مربی) و قیمت برنامه‌ها ---
+  // null یعنی «از تنظیمات سراسری باشگاه (ClubSetting) استفاده شود».
+  // شهریه‌ی کلاس و برنامه‌ها دو مسیر جدا هستند؛ هرکدام یا درصدی (PERCENT) یا مبلغ ثابت (FIXED).
+  classShareType      ClubShareType?
+  classShareValue     Decimal?
+  planShareType       ClubShareType?
+  planShareValue      Decimal?
+  workoutPlanPrice    Decimal? // قیمت پیش‌فرض برنامه‌ی تمرینی این مربی (تومان)
+  nutritionPlanPrice  Decimal? // قیمت پیش‌فرض برنامه‌ی غذایی این مربی (تومان)
+
+  classes                Class[]
+  memberWorkoutPlans     MemberWorkoutPlan[]
+  tuitions               Tuition[]
+  user                   User?
+  workoutTemplates       WorkoutPlanTemplate[]
+  nutritionPlanTemplates NutritionPlanTemplate[]
+  MemberNutritionPlan    MemberNutritionPlan[]
+  discountCodes          DiscountCode[]
+}
+
+model Class {
+  id            Int       @id @default(autoincrement())
+  title         String
+  coachId       Int
+  type          ClassType @default(GROUP)
+  totalSessions Int       @default(4)
+  tuitionAmount Decimal
+  isActive      Boolean   @default(true)
+  startDate     DateTime?
+
+  attendances          Attendance[]
+  coach                Coach                 @relation(fields: [coachId], references: [id])
+  schedules            ClassSchedule[]
+  enrollments          Enrollment[]
+  evaluations          MemberEvaluation[]
+  memberSchedules      MemberSchedule[]
+  memberWorkoutPlans   MemberWorkoutPlan[]
+  tuitions             Tuition[]
+  tuitionPeriods       TuitionPeriod[]
+  workoutPlanTemplates WorkoutPlanTemplate[]
+
+  @@index([coachId])
+  @@index([type])
+}
+
+model ClassSchedule {
+  id        Int      @id @default(autoincrement())
+  classId   Int
+  dayOfWeek Int
+  startTime String
+  endTime   String
+  createdAt DateTime @default(now())
+
+  attendances Attendance[]
+  class       Class        @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@unique([classId, dayOfWeek, startTime, endTime])
+  @@index([classId])
+  @@index([dayOfWeek])
+}
+
+model Enrollment {
+  id        Int      @id @default(autoincrement())
+  memberId  Int
+  classId   Int
+  createdAt DateTime @default(now())
+  isActive  Boolean  @default(true)
+
+  class           Class            @relation(fields: [classId], references: [id], onDelete: Cascade)
+  member          Member           @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  memberSchedules MemberSchedule[]
+
+  @@unique([memberId, classId])
+  @@index([memberId])
+  @@index([classId])
+}
+
+model MemberSchedule {
+  id           Int      @id @default(autoincrement())
+  enrollmentId Int
+  memberId     Int
+  classId      Int
+  dayOfWeek    Int
+  startTime    String
+  endTime      String
+  createdAt    DateTime @default(now())
+
+  attendances Attendance[]
+  class       Class        @relation(fields: [classId], references: [id], onDelete: Cascade)
+  enrollment  Enrollment   @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  member      Member       @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, dayOfWeek, startTime, endTime])
+  @@index([enrollmentId])
+  @@index([memberId])
+  @@index([classId])
+  @@index([dayOfWeek])
+}
+
+model Attendance {
+  id               Int              @id @default(autoincrement())
+  memberId         Int
+  classId          Int
+  classScheduleId  Int?
+  memberScheduleId Int?
+  tuitionPeriodId  Int?
+  date             DateTime         @default(now())
+  status           AttendanceStatus
+  note             String?
+  editCount        Int              @default(0)
+  editedAt         DateTime?
+
+  class          Class             @relation(fields: [classId], references: [id])
+  classSchedule  ClassSchedule?    @relation(fields: [classScheduleId], references: [id], onDelete: Restrict)
+  member         Member            @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  memberSchedule MemberSchedule?   @relation(fields: [memberScheduleId], references: [id], onDelete: Restrict)
+  tuitionPeriod  TuitionPeriod?    @relation(fields: [tuitionPeriodId], references: [id], onDelete: Restrict)
+  evaluation     MemberEvaluation?
+
+  @@unique([memberId, classScheduleId, date])
+  @@unique([memberId, memberScheduleId, date])
+  @@index([memberId])
+  @@index([classId])
+  @@index([tuitionPeriodId])
+  @@index([classScheduleId])
+  @@index([memberScheduleId])
+  @@index([date])
+}
+
+model Tuition {
+  id             Int           @id @default(autoincrement())
+  memberId       Int
+  coachId        Int
+  classId        Int?
+  amount         Decimal
+  discountCodeId Int?
+  discountAmount Decimal       @default(0)
+  // بخشی از discountAmount که از سهم مربی کم می‌شود (اسنپ‌شات لحظه‌ی ثبت شهریه)
+  discountCoachAmount Decimal  @default(0)
+  paidAt         DateTime      @default(now())
+  paymentMethod  PaymentMethod
+  note           String?
+  deletedAt      DateTime?
+  editedAt       DateTime?
+
+  class          Class?          @relation(fields: [classId], references: [id])
+  coach          Coach           @relation(fields: [coachId], references: [id])
+  member         Member          @relation(fields: [memberId], references: [id])
+  discountCode   DiscountCode?   @relation(fields: [discountCodeId], references: [id])
+  tuitionPeriods TuitionPeriod[]
+  items          TuitionItem[]
+
+  @@index([memberId])
+  @@index([coachId])
+  @@index([classId])
+  @@index([discountCodeId])
+  @@index([paidAt])
+  @@index([deletedAt])
+}
+
+// ریز اقلام هر پرداخت. Tuition.amount همان «جمع کل» می‌ماند تا گزارش‌های قبلی نشکنند.
+// درصد و مبلغ سهم مربی در لحظه‌ی ثبت ذخیره می‌شود (snapshot)؛ تغییر بعدی درصدها
+// روی پرداخت‌های قبلی اثری ندارد.
+enum TuitionItemType {
+  CLASS
+  WORKOUT_PLAN
+  NUTRITION_PLAN
+}
+
+enum ClubShareType {
+  PERCENT
+  FIXED
+}
+
+// تنظیمات سراسری باشگاه (فقط یک رکورد با id = 1)
+// سهم باشگاه از شهریه‌ی کلاس و از برنامه‌ها، هرکدام جدا؛ null = تعریف نشده.
+model ClubSetting {
+  id             Int            @id @default(1)
+  classShareType ClubShareType?
+  classShareValue Decimal?
+  planShareType  ClubShareType?
+  planShareValue Decimal?
+  updatedAt      DateTime       @updatedAt
+}
+
+model TuitionItem {
+  id               Int             @id @default(autoincrement())
+  tuitionId        Int
+  type             TuitionItemType
+  // مبلغ بعد از تخفیف (برای CLASS) یا قیمت برنامه
+  amount           Decimal
+  // null = درصد سهم برای این مربی هنوز تعریف نشده بود
+  sharePercent     Decimal?        @db.Decimal(5, 2)
+  coachShareAmount Decimal         @default(0)
+  // برنامه‌ی خریداری‌شده (فقط برای WORKOUT_PLAN / NUTRITION_PLAN): شناسه‌ی قالب + عنوان در لحظه‌ی خرید.
+  // بدون FK عمداً: حذف یا تغییر نام قالب، تاریخچه‌ی مالی را عوض نمی‌کند. null = برنامه‌ی سفارشی/نامشخص.
+  planTemplateId   Int?
+  planTitle        String?
+  createdAt        DateTime        @default(now())
+
+  tuition Tuition @relation(fields: [tuitionId], references: [id], onDelete: Cascade)
+
+  @@index([tuitionId])
+  @@index([type])
+}
+
+model TuitionPeriod {
+  id            Int      @id @default(autoincrement())
+  memberId      Int
+  tuitionId     Int?
+  classId       Int?
+  startDate     DateTime @default(now())
+  endDate       DateTime
+  totalSessions Int
+  usedSessions  Int      @default(0)
+  isActive      Boolean  @default(false)
+
+  attendances      Attendance[]
+  bodyMeasurements MemberBodyMeasurement[]
+  evaluations      MemberEvaluation[]
+  nutritionPlans   MemberNutritionPlan[]
+  workoutPlans     MemberWorkoutPlan[]
+  extensions       TuitionPeriodExtension[]
+
+  class   Class?   @relation(fields: [classId], references: [id])
+  member  Member   @relation(fields: [memberId], references: [id])
+  tuition Tuition? @relation(fields: [tuitionId], references: [id], onDelete: SetNull)
+
+  @@index([memberId])
+  @@index([tuitionId])
+  @@index([classId])
+  @@index([startDate])
+  @@index([endDate])
+  @@index([isActive])
+}
+
+model MemberBodyMeasurement {
+  id              Int      @id @default(autoincrement())
+  memberId        Int
+  tuitionPeriodId Int
+  weight          Float?
+  chest           Float?
+  waist           Float?
+  hip             Float?
+  neck            Float?
+  note            String?
+  abdomen         Float?
+  ankleLeft       Float?
+  ankleRight      Float?
+  armLeft         Float?
+  armRight        Float?
+  bmi             Float?
+  bodyFat         Float?
+  bodyWater       Float?
+  calfLeft        Float?
+  calfRight       Float?
+  createdAt       DateTime @default(now())
+  fatMass         Float?
+  forearmLeft     Float?
+  forearmRight    Float?
+  muscleMass      Float?
+  shoulder        Float?
+  thighLeft       Float?
+  thighRight      Float?
+  wristLeft       Float?
+  wristRight      Float?
+
+  // نتیجه‌ی محاسبه‌گر کالری (CalorieCalculator) — کد پروژه از این ستون‌ها استفاده می‌کند
+  bmr             Float?
+  tdee            Float?
+  targetCalories  Float?
+  goalType        String? // maintain | loss | gain
+  activityLevel   String? // SEDENTARY | LIGHT | MODERATE | HIGH | VERY_HIGH
+  calculatedAt    DateTime?
+
+  member        Member        @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  tuitionPeriod TuitionPeriod @relation(fields: [tuitionPeriodId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, tuitionPeriodId])
+  @@index([memberId])
+  @@index([tuitionPeriodId])
+}
+
+model MemberEvaluation {
+  id              Int     @id @default(autoincrement())
+  memberId        Int
+  classId         Int
+  tuitionPeriodId Int
+  grade           Grade
+  note            String?
+  attendanceId    Int?    @unique
+
+  attendance    Attendance?   @relation(fields: [attendanceId], references: [id], onDelete: Restrict)
+  class         Class         @relation(fields: [classId], references: [id], onDelete: Cascade)
+  member        Member        @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  tuitionPeriod TuitionPeriod @relation(fields: [tuitionPeriodId], references: [id], onDelete: Cascade)
+
+  // ارزیابی به‌ازای هر جلسه است (attendanceId یکتاست)، نه یکی برای کل دوره.
+  @@index([memberId])
+  @@index([classId])
+  @@index([tuitionPeriodId])
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  username     String   @unique
+  passwordHash String
+  role         Role     @default(RECEPTION)
+  isActive     Boolean  @default(true)
+  deviceToken  String?  @unique
+  coachId      Int?     @unique
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  coach                   Coach?                   @relation(fields: [coachId], references: [id], onDelete: Cascade)
+  tuitionPeriodExtensions TuitionPeriodExtension[]
+  createdNutritionFoods   NutritionFood[]
+  createdExercises        Exercise[]
+}
+
+/// سطح دسترسی قالب برنامه (تمرینی/غذایی)
+/// PRIVATE: فقط مربی سازنده می‌تواند ببیند و به شاگردان خودش اختصاص دهد.
+/// PUBLIC : همه‌ی مربی‌ها می‌بینند و می‌توانند برای شاگردان خودشان استفاده کنند
+///          (ویرایش/حذف همچنان فقط با مربی سازنده است).
+enum PlanVisibility {
+  PRIVATE
+  PUBLIC
+}
+
+model WorkoutPlanTemplate {
+  id          Int      @id @default(autoincrement())
+  coachId     Int
+  title       String
+  description String?
+  goal        String?
+  daysPerWeek Int
+  isActive    Boolean  @default(true)
+  visibility  PlanVisibility @default(PRIVATE)
+  isFree      Boolean      @default(false)
+  price       Decimal?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  classId     Int?
+
+  memberPlans MemberWorkoutPlan[]
+  days        WorkoutPlanDay[]
+  class       Class?              @relation(fields: [classId], references: [id])
+  coach       Coach               @relation(fields: [coachId], references: [id])
+
+  @@index([coachId])
+  @@index([isActive])
+  @@index([classId])
+  @@index([visibility])
+}
+
+model WorkoutPlanDay {
+  id         Int @id @default(autoincrement())
+  templateId Int
+  dayNumber  Int
+
+  exercises WorkoutExercise[]
+  template  WorkoutPlanTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@unique([templateId, dayNumber])
+  @@index([templateId])
+}
+
+enum MuscleGroup {
+  CHEST
+  BACK
+  SHOULDERS
+  BICEPS
+  TRICEPS
+  FOREARMS
+  ABS
+  LEGS
+  GLUTES
+  CALVES
+  CARDIO
+  FULL_BODY
+  OTHER
+}
+
+enum ExerciseLinkType {
+  SUPERSET
+  DROPSET
+}
+
+model Exercise {
+  id          Int         @id @default(autoincrement())
+  name        String      @unique
+  muscleGroup MuscleGroup @default(OTHER)
+  createdById Int?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  createdBy         User?                   @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  templateExercises WorkoutExercise[]
+  memberExercises   MemberWorkoutExercise[]
+
+  @@index([muscleGroup])
+  @@index([name])
+}
+
+model WorkoutExercise {
+  id               Int               @id @default(autoincrement())
+  dayId            Int
+  name             String
+  order            Int
+  load             Float?
+  muscleGroup      MuscleGroup?
+  notes            String?
+  reps             Int?
+  restSeconds      Int?
+  sets             Int?
+  exerciseId       Int?
+  linkGroup        String?
+  linkType         ExerciseLinkType?
+  rpe              Float?
+  intensityPercent Float?
+
+  memberExercises MemberWorkoutExercise[]
+  day             WorkoutPlanDay          @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  exercise        Exercise?               @relation(fields: [exerciseId], references: [id], onDelete: SetNull)
+
+  @@unique([dayId, order])
+  @@index([dayId])
+  @@index([exerciseId])
+  @@index([linkGroup])
+}
+
+model MemberWorkoutPlan {
+  id              Int      @id @default(autoincrement())
+  templateId      Int
+  memberId        Int
+  coachId         Int
+  title           String
+  description     String?
+  goal            String?
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  classId         Int?
+  tuitionPeriodId Int
+
+  days          MemberWorkoutDay[]
+  class         Class?              @relation(fields: [classId], references: [id])
+  coach         Coach               @relation(fields: [coachId], references: [id])
+  member        Member              @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  template      WorkoutPlanTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  tuitionPeriod TuitionPeriod       @relation(fields: [tuitionPeriodId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, tuitionPeriodId])
+  @@index([templateId])
+  @@index([memberId])
+  @@index([coachId])
+  @@index([tuitionPeriodId])
+  @@index([isActive])
+  @@index([classId])
+}
+
+model MemberWorkoutDay {
+  id           Int @id @default(autoincrement())
+  memberPlanId Int
+  dayNumber    Int
+
+  memberPlan MemberWorkoutPlan       @relation(fields: [memberPlanId], references: [id], onDelete: Cascade)
+  exercises  MemberWorkoutExercise[]
+
+  @@unique([memberPlanId, dayNumber])
+  @@index([memberPlanId])
+}
+
+model MemberWorkoutExercise {
+  id                Int               @id @default(autoincrement())
+  dayId             Int
+  order             Int
+  exerciseId        Int?
+  libraryExerciseId Int?
+  name              String
+  muscleGroup       MuscleGroup?
+  sets              Int?
+  reps              Int?
+  load              Float?
+  restSeconds       Int?
+  notes             String?
+  linkGroup         String?
+  linkType          ExerciseLinkType?
+  rpe               Float?
+  intensityPercent  Float?
+
+  day             MemberWorkoutDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  sourceExercise  WorkoutExercise? @relation(fields: [exerciseId], references: [id])
+  libraryExercise Exercise?        @relation(fields: [libraryExerciseId], references: [id], onDelete: SetNull)
+
+  @@unique([dayId, order])
+  @@index([dayId])
+  @@index([exerciseId])
+  @@index([libraryExerciseId])
+  @@index([linkGroup])
+}
+
+enum NutritionPlanDuration {
+  WEEKLY
+  THIRTY_DAYS
+}
+
+enum NutritionFoodCategory {
+  MEAT
+  EGGS
+  SEAFOOD
+  DAIRY
+  GRAINS
+  LEGUMES
+  NUTS_SEEDS
+  VEGETABLE
+  FRUIT
+  DRIED_FRUIT
+  FAT_OIL
+  BEVERAGE
+  CONDIMENT
+  SWEET
+  DISH
+  SUPPLEMENT
+  OTHER
+}
+
+enum NutritionBaseUnit {
+  GRAM
+  ML
+}
+
+enum NutritionServingUnit {
+  GRAM
+  ML
+  PIECE
+  TABLESPOON
+  TEASPOON
+  GLASS
+  CUP
+}
+
+enum NutritionMealType {
+  BREAKFAST
+  SNACK_1
+  LUNCH
+  SNACK_2
+  DINNER
+  SUPPLEMENTS
+}
+
+model NutritionPlanTemplate {
+  id          Int                   @id @default(autoincrement())
+  coachId     Int
+  title       String
+  description String?
+  duration    NutritionPlanDuration @default(WEEKLY)
+  isActive    Boolean               @default(true)
+  visibility  PlanVisibility        @default(PRIVATE)
+  // قیمت خودِ برنامه (مثل قالب تمرینی): isFree = رایگان، price خالی = هنوز قیمت‌گذاری نشده
+  isFree      Boolean               @default(false)
+  price       Decimal?
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  // هدف روزانه (اختیاری) — برای مقایسه با میانگین محاسبه‌شده از روی مواد غذایی
+  targetCalories Float?
+  targetProtein  Float?
+  targetCarbs    Float?
+  targetFat      Float?
+  targetFiber    Float?
+
+  coach       Coach                 @relation(fields: [coachId], references: [id])
+  days        NutritionPlanDay[]
+  memberPlans MemberNutritionPlan[]
+
+  @@index([coachId])
+  @@index([isActive])
+  @@index([duration])
+  @@index([visibility])
+}
+
+model NutritionPlanDay {
+  id         Int @id @default(autoincrement())
+  templateId Int
+  dayNumber  Int
+
+  template NutritionPlanTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  meals    NutritionMeal[]
+
+  @@unique([templateId, dayNumber])
+  @@index([templateId])
+}
+
+model NutritionMeal {
+  id    Int               @id @default(autoincrement())
+  dayId Int
+  type  NutritionMealType
+  order Int
+  note  String?
+
+  day   NutritionPlanDay    @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  items NutritionMealItem[]
+
+  @@unique([dayId, order])
+  @@index([dayId])
+  @@index([type])
+}
+
+model NutritionMealItem {
+  id       Int                   @id @default(autoincrement())
+  mealId   Int
+  foodId   Int?
+  order    Int
+  name     String
+  quantity Float
+  unit     NutritionServingUnit?
+  note     String?
+
+  meal NutritionMeal  @relation(fields: [mealId], references: [id], onDelete: Cascade)
+  food NutritionFood? @relation(fields: [foodId], references: [id], onDelete: Restrict)
+
+  @@unique([mealId, order])
+  @@index([mealId])
+  @@index([foodId])
+}
+
+model MemberNutritionPlan {
+  id              Int      @id @default(autoincrement())
+  templateId      Int
+  memberId        Int
+  coachId         Int
+  tuitionPeriodId Int
+  title           String
+  description     String?
+  isActive        Boolean  @default(true)
+  // هدف کالری و ماکروی روزانه‌ی شاگرد (از محاسبه‌گر کالری در پرونده)
+  targetCalories  Int?
+  targetProtein   Int?
+  targetCarbs     Int?
+  targetFat       Int?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  template      NutritionPlanTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  member        Member                @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  coach         Coach                 @relation(fields: [coachId], references: [id])
+  tuitionPeriod TuitionPeriod         @relation(fields: [tuitionPeriodId], references: [id], onDelete: Cascade)
+  days          MemberNutritionDay[]
+
+  @@unique([memberId, tuitionPeriodId])
+  @@index([templateId])
+  @@index([memberId])
+  @@index([coachId])
+  @@index([tuitionPeriodId])
+  @@index([isActive])
+}
+
+model MemberNutritionDay {
+  id           Int @id @default(autoincrement())
+  memberPlanId Int
+  dayNumber    Int
+
+  memberPlan MemberNutritionPlan   @relation(fields: [memberPlanId], references: [id], onDelete: Cascade)
+  meals      MemberNutritionMeal[]
+
+  @@unique([memberPlanId, dayNumber])
+  @@index([memberPlanId])
+}
+
+model MemberNutritionMeal {
+  id    Int               @id @default(autoincrement())
+  dayId Int
+  type  NutritionMealType
+  order Int
+  note  String?
+
+  day   MemberNutritionDay        @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  items MemberNutritionMealItem[]
+
+  @@unique([dayId, order])
+  @@index([dayId])
+  @@index([type])
+}
+
+model MemberNutritionMealItem {
+  id       Int                  @id @default(autoincrement())
+  mealId   Int
+  foodId   Int
+  order    Int
+  quantity Float
+  unit     NutritionServingUnit
+  name     String
+  note     String?
+
+  meal MemberNutritionMeal @relation(fields: [mealId], references: [id], onDelete: Cascade)
+  food NutritionFood       @relation(fields: [foodId], references: [id], onDelete: Restrict)
+
+  @@unique([mealId, order])
+  @@index([mealId])
+  @@index([foodId])
+}
+
+enum Level {
+  BEGINNER
+  ELEMENTARY
+  INTERMEDIATE
+  UPPER_INTERMEDIATE
+  ADVANCED
+  PROFESSIONAL
+}
+
+enum EducationLevel {
+  STUDENT
+  CURRENTLY_STUDYING
+  DIPLOMA
+  ASSOCIATE
+  BACHELOR
+  MASTER
+  PHD
+}
+
+enum PaymentMethod {
+  CASH
+  ONLINE
+  POS
+}
+
+enum ClassType {
+  PRIVATE
+  GROUP
+  SEMI_PRIVATE
+}
+
+enum Grade {
+  A_PLUS
+  A
+  B_PLUS
+  B
+  C_PLUS
+  C
+  D
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  EXCUSED
+  CANCELLED
+}
+
+enum Role {
+  ADMIN
+  RECEPTION
+  COACH
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum FitnessGoal {
+  WEIGHT_LOSS
+  MUSCLE_GAIN
+  FAT_LOSS
+  FITNESS
+  STRENGTH
+  ENDURANCE
+  FLEXIBILITY
+  REHABILITATION
+  HEALTH
+  OTHER
+}
+
+model TuitionPeriodExtension {
+  id                Int      @id @default(autoincrement())
+  tuitionPeriodId   Int
+  days              Int
+  previousEndDate   DateTime
+  newEndDate        DateTime
+  remainingSessions Int
+  createdById       Int?
+  createdAt         DateTime @default(now())
+
+  tuitionPeriod TuitionPeriod @relation(fields: [tuitionPeriodId], references: [id], onDelete: Cascade)
+  createdBy     User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([tuitionPeriodId])
+  @@index([createdById])
+  @@index([createdAt])
+}
+
+model NutritionFood {
+  id       Int                   @id @default(autoincrement())
+  name     String                @unique
+  category NutritionFoodCategory @default(OTHER)
+
+  // Nutritional values per 100 grams or 100 milliliters.
+  baseUnit NutritionBaseUnit @default(GRAM)
+
+  calories Float?
+  protein  Float?
+  carbs    Float?
+  fat      Float?
+  fiber    Float?
+
+  // One default serving unit shown to the coach in the UI.
+  // The amount is always expressed in baseUnit.
+  //
+  // Examples:
+  // banana:
+  //   servingUnit = PIECE
+  //   servingBaseAmount = 120
+  //
+  // milk:
+  //   servingUnit = GLASS
+  //   servingBaseAmount = 250
+  //
+  // cooked rice:
+  //   servingUnit = TABLESPOON
+  //   servingBaseAmount = 25
+  servingUnit       NutritionServingUnit @default(GRAM)
+  servingBaseAmount Float                @default(1)
+
+  isActive   Boolean @default(true)
+  isApproved Boolean @default(true)
+
+  createdById Int?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  mealItems       NutritionMealItem[]
+  memberMealItems MemberNutritionMealItem[]
+
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([isActive])
+  @@index([isApproved])
+  @@index([category])
+  @@index([name])
+}
+
+enum DiscountType {
+  PERCENT
+  FIXED
+}
+
+// تخفیف روی چه کسی حساب می‌شود؟
+// CLUB = کل تخفیف از سهم آموزشگاه، COACH = کل تخفیف از سهم مربی، SHARED = تقسیم بین هر دو
+enum DiscountBearer {
+  CLUB
+  COACH
+  SHARED
+}
+
+model DiscountCode {
+  id                Int            @id @default(autoincrement())
+  code              String         @unique
+  type              DiscountType
+  value             Decimal
+  bearer            DiscountBearer @default(CLUB)
+  coachSharePercent Int            @default(0)
+
+  coachId           Int?
+  coach             Coach?         @relation(fields: [coachId], references: [id], onDelete: SetNull)
+
+  isActive          Boolean        @default(true)
+  expiresAt         DateTime?
+  maxUses           Int?
+  usedCount         Int            @default(0)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  tuitions          Tuition[]
+
+  @@index([coachId])
+}
