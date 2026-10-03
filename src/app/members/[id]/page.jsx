@@ -1148,7 +1148,10 @@ export default async function MemberDetailsPage({
         />
 
         {activeTab === "overview" && (
-          <MemberOverview
+          <>
+            <PlanPurchaseCard memberId={member.id} />
+
+            <MemberOverview
             memberId={member.id}
             profile={safeMember}
             classes={overviewClasses}
