@@ -17,6 +17,7 @@ import {
 import { MUSCLE_GROUPS, MUSCLE_GROUP_LABELS } from "@/lib/workout/muscleGroups.js";
 import { getLinkGroupLabel } from "@/lib/workout/workoutPlanDisplay.js";
 import { VisibilityPicker } from "@/components/plans/PlanVisibility";
+import { PlanPriceFields, planPriceFromRecord, planPricePayload } from "@/components/plans/PlanPriceFields";
 
 const INITIAL_EXERCISES = 6;
 const WEEK_DAYS = [3, 4, 5, 6];
@@ -91,6 +92,11 @@ export default function EditWorkoutPlanPage() {
     coachId: "",
     daysPerWeek: "3",
     visibility: "PRIVATE",
+  });
+
+  const [price, setPrice] = useState({
+    isFree: false,
+    price: "",
   });
 
   const [days, setDays] = useState(() => createDays(3));
@@ -227,6 +233,8 @@ export default function EditWorkoutPlanPage() {
           daysPerWeek: String(plan.daysPerWeek ?? 3),
           visibility: plan.visibility === "PUBLIC" ? "PUBLIC" : "PRIVATE",
         });
+
+        setPrice(planPriceFromRecord(plan));
 
         const loadedDays = Array.isArray(plan.days)
           ? plan.days.map(normalizeDay)
@@ -516,6 +524,7 @@ export default function EditWorkoutPlanPage() {
       coachId: Number(form.coachId),
       daysPerWeek: Number(form.daysPerWeek),
       visibility: form.visibility,
+      ...planPricePayload(price),
 
       days: days.map((day) => ({
         dayNumber: day.dayNumber,
