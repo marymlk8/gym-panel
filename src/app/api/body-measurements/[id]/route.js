@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
-import { resolveCoachScope } from "@/lib/auth/coachGuard";
+import { resolveCoachScope, coachPeriodScope } from "@/lib/auth/coachGuard";
 
 function getId(params) {
   const id = Number(params?.id);
@@ -30,7 +30,7 @@ async function denyCoachIfNotOwner(auth, id) {
   if (!scope.coachId) return null;
 
   const owned = await prisma.memberBodyMeasurement.findFirst({
-    where: { id, tuitionPeriod: { class: { coachId: scope.coachId } } },
+    where: { id, tuitionPeriod: coachPeriodScope(scope.coachId) },
     select: { id: true },
   });
 
