@@ -1,0 +1,35 @@
+--- a/src/app/api/nutrition-plans/calc-profile/route.js
++++ b/src/app/api/nutrition-plans/calc-profile/route.js
+@@ -1,7 +1,7 @@
+ import { NextResponse } from "next/server";
+ import prisma from "@/lib/prisma";
+ import { requireAuth } from "@/lib/auth/authGuard";
+-import { resolveCoachScope, coachOwnsMember } from "@/lib/auth/coachGuard";
++import { resolveCoachScope, coachOwnsMember, coachPeriodScope } from "@/lib/auth/coachGuard";
+ import { calcAge } from "@/lib/nutrition/bodyCalculator";
+ import { resolveBodyFat } from "@/lib/nutrition/bodyAnalysis";
+ 
+@@ -47,7 +47,13 @@
+     if (!rawId) {
+       const members = await prisma.member.findMany({
+         where: ownCoachId
+-          ? { enrollments: { some: { isActive: true, class: { coachId: ownCoachId } } } }
++          ? {
++              OR: [
++                { enrollments: { some: { isActive: true, class: { coachId: ownCoachId } } } },
++                // خریدار برنامه‌ی مستقل (بدون کلاس) که هنوز اعتبار دارد
++                { tuitionPeriods: { some: { isActive: true, endDate: { gte: new Date() }, classId: null, tuition: { coachId: ownCoachId, deletedAt: null } } } },
++              ],
++            }
+           : undefined,
+         orderBy: [{ firstname: "asc" }, { lastname: "asc" }],
+         take: 300,
+@@ -88,7 +94,7 @@
+ 
+     // اندازه‌گیری‌ها: مربی فقط اندازه‌گیری‌های کلاس‌های خودش را می‌بیند.
+     const measurementScope = ownCoachId
+-      ? { tuitionPeriod: { class: { coachId: ownCoachId } } }
++      ? { tuitionPeriod: coachPeriodScope(ownCoachId) }
+       : {};
+ 
+     const [latestWeight, recentForFat, enrollments, memberSchedules] = await Promise.all([
