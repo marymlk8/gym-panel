@@ -14,6 +14,7 @@ import {
 } from "@/components/ui";
 import { MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, LINK_TYPE_LABELS } from "@/lib/workout/muscleGroups.js";
 import { VisibilityPicker } from "@/components/plans/PlanVisibility";
+import { PlanPriceFields, planPricePayload } from "@/components/plans/PlanPriceFields";
 
 const INITIAL_EXERCISES = 6;
 const WEEK_DAYS = [3, 4, 5, 6];
@@ -56,6 +57,11 @@ export default function NewWorkoutPlanPage() {
     coachId: "",
     daysPerWeek: "3",
     visibility: "PRIVATE",
+  });
+
+  const [price, setPrice] = useState({
+    isFree: false,
+    price: "",
   });
 
   const [days, setDays] = useState(() => createDays(3));
@@ -294,6 +300,7 @@ export default function NewWorkoutPlanPage() {
       ...form,
       coachId: Number(form.coachId),
       daysPerWeek: Number(form.daysPerWeek),
+      ...planPricePayload(price),
 
       days: days.map((day) => ({
         dayNumber: day.dayNumber,
@@ -368,6 +375,12 @@ export default function NewWorkoutPlanPage() {
           <VisibilityPicker
             value={form.visibility}
             onChange={(value) => change("visibility", value)}
+            disabled={saving}
+          />
+
+          <PlanPriceFields
+            value={price}
+            onChange={setPrice}
             disabled={saving}
           />
 
