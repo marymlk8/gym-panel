@@ -61,7 +61,9 @@ export async function GET(request) {
       return NextResponse.json({ error: "شناسه شاگرد نامعتبر است." }, { status: 400 });
     }
 
-    if (ownCoachId) {\n      const memberAllowed = await prisma.member.count({ where: { id: memberId, OR: [ { enrollments: { some: { isActive: true, class: { coachId: ownCoachId } } } }, { tuitionPeriods: { some: { isActive: true, endDate: { gte: new Date() }, classId: null, tuition: { coachId: ownCoachId, deletedAt: null } } } } ] } });\n      if (memberAllowed === 0) {
+    if (ownCoachId) {
+      const memberAllowed = await prisma.member.count({ where: { id: memberId, OR: [ { enrollments: { some: { isActive: true, class: { coachId: ownCoachId } } } }, { tuitionPeriods: { some: { isActive: true, endDate: { gte: new Date() }, classId: null, tuition: { coachId: ownCoachId, deletedAt: null } } } } ] } });
+      if (memberAllowed === 0) {
       return NextResponse.json({ error: "شاگرد موردنظر پیدا نشد." }, { status: 404 });
     }
 
