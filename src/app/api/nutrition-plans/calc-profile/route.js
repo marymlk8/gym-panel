@@ -64,7 +64,8 @@ export async function GET(request) {
     if (ownCoachId) {
       const memberAllowed = await prisma.member.count({ where: { id: memberId, OR: [ { enrollments: { some: { isActive: true, class: { coachId: ownCoachId } } } }, { tuitionPeriods: { some: { isActive: true, endDate: { gte: new Date() }, classId: null, tuition: { coachId: ownCoachId, deletedAt: null } } } } ] } });
       if (memberAllowed === 0) {
-      return NextResponse.json({ error: "شاگرد موردنظر پیدا نشد." }, { status: 404 });
+        return NextResponse.json({ error: "شاگرد موردنظر پیدا نشد." }, { status: 404 });
+      }
     }
 
     const member = await prisma.member.findUnique({
