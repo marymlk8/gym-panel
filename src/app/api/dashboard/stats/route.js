@@ -162,6 +162,8 @@ export async function GET() {
     const paidTuitionCount =
       await prisma.tuitionPeriod.count({
         where: {
+          // فقط دوره‌های کلاس؛ خرید مستقل برنامه (بدون کلاس) اشتراک حساب نمی‌شود
+          classId: { not: null },
           isActive: true,
           endDate: {
             gte: now,
@@ -173,6 +175,7 @@ export async function GET() {
     const currentWeekTuitions =
       await prisma.tuitionPeriod.count({
         where: {
+          classId: { not: null },
           startDate: {
             gte: currentWeekStart,
             lt: now,
@@ -184,6 +187,7 @@ export async function GET() {
     const previousWeekTuitions =
       await prisma.tuitionPeriod.count({
         where: {
+          classId: { not: null },
           startDate: {
             gte: previousWeekStart,
             lt: currentWeekStart,
