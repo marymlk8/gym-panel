@@ -72,7 +72,8 @@ export async function POST(request) {
         where: { id: coachId },
         select: {
           id: true,
-          planSharePercent: true,
+          planShareType: true,
+          planShareValue: true,
           workoutPlanPrice: true,
           nutritionPlanPrice: true,
         },
@@ -140,9 +141,16 @@ export async function POST(request) {
       );
     }
 
+    const clubSetting = await getClubSetting(prisma);
+
     const breakdown = buildTuitionItems({
       includeClass: false,
-      planSharePercent: toNum(coach.planSharePercent),
+      planRule: resolveShareRule({
+        coachType: coach.planShareType,
+        coachValue: coach.planShareValue,
+        clubType: clubSetting.planShareType,
+        clubValue: clubSetting.planShareValue,
+      }),
       plans,
     });
 
