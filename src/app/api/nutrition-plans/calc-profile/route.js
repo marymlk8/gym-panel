@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
-import { resolveCoachScope, coachOwnsMember } from "@/lib/auth/coachGuard";
+import { resolveCoachScope, coachPeriodScope } from "@/lib/auth/coachGuard";
 import { calcAge } from "@/lib/nutrition/bodyCalculator";
 
 export const dynamic = "force-dynamic";
@@ -46,7 +46,7 @@ export async function GET(request) {
     if (!rawId) {
       const members = await prisma.member.findMany({
         where: ownCoachId
-          ? { enrollments: { some: { isActive: true, class: { coachId: ownCoachId } } } }
+          ? { OR: [ { enrollments: { some: { isActive: true, class: { coachId: ownCoachId } } } }, { tuitionPeriods: { some: { isActive: true, endDate: { gte: new Date() }, classId: null, tuition: { coachId: ownCoachId, deletedAt: null } } } } ] }
           : undefined,
         orderBy: [{ firstname: "asc" }, { lastname: "asc" }],
         take: 300,
@@ -61,7 +61,7 @@ export async function GET(request) {
       return NextResponse.json({ error: "شناسه شاگرد نامعتبر است." }, { status: 400 });
     }
 
-    if (ownCoachId && !(await coachOwnsMember(ownCoachId, memberId))) {
+    if (ownCoachId) {\n      const memberAllowed = await prisma.member.count({ where: { id: memberId, OR: [ { enrollments: { some: { isActive: true, class: { coachId: ownCoachId } } } }, { tuitionPeriods: { some: { isActive: true, endDate: { gte: new Date() }, classId: null, tuition: { coachId: ownCoachId, deletedAt: null } } } } ] } });\n      if (memberAllowed === 0) {
       return NextResponse.json({ error: "شاگرد موردنظر پیدا نشد." }, { status: 404 });
     }
 
@@ -87,7 +87,7 @@ export async function GET(request) {
 
     // اندازه‌گیری‌ها: مربی فقط اندازه‌گیری‌های کلاس‌های خودش را می‌بیند.
     const measurementScope = ownCoachId
-      ? { tuitionPeriod: { class: { coachId: ownCoachId } } }
+      ? { tuitionPeriod: coachPeriodScope(ownCoachId) }
       : {};
 
     const [latestWeight, latestFat, enrollments, memberSchedules] = await Promise.all([
