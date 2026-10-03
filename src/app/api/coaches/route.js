@@ -36,8 +36,6 @@ export async function GET() {
         address: true,
         bio: true,
         image: true,
-        tuitionSharePercent: true,
-        planSharePercent: true,
         workoutPlanPrice: true,
         nutritionPlanPrice: true,
       },
