@@ -40,7 +40,8 @@ export default function AssignNutritionPlanPage({ params }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");\n  const [unpaidWarning, setUnpaidWarning] = useState(null);
+  const [message, setMessage] = useState("");
+  const [unpaidWarning, setUnpaidWarning] = useState(null);
 
   const [locked, setLocked] = useState(getInitialLocked);
 
@@ -74,7 +75,12 @@ export default function AssignNutritionPlanPage({ params }) {
 
         const json = await res.json().catch(() => null);
 
-        if (res.status === 409 && json?.code === "PLAN_NOT_PAID") {\n        setUnpaidWarning({ message: json.error, price: json.price });\n        return;\n      }\n\n      if (!res.ok) {
+        if (res.status === 409 && json?.code === "PLAN_NOT_PAID") {
+        setUnpaidWarning({ message: json.error, price: json.price });
+        return;
+      }
+
+      if (!res.ok) {
           throw new Error(
             json?.error ||
               "دریافت اطلاعات اختصاص انجام نشد."
@@ -236,7 +242,7 @@ export default function AssignNutritionPlanPage({ params }) {
   );
 
   async function assign(event, confirmUnpaid = false) {
-    event.preventDefault();
+    event?.preventDefault?.();
 
     if (saving) {
       return;
@@ -279,6 +285,7 @@ export default function AssignNutritionPlanPage({ params }) {
             targetProtein,
             targetCarbs,
             targetFat,
+            confirmUnpaid,
           }),
         }
       );
@@ -363,7 +370,18 @@ export default function AssignNutritionPlanPage({ params }) {
         )}
 
         {/* فرم */}
-        {unpaidWarning && (\n        <div role="alert" className="rounded-2xl border border-warning-200 bg-warning-50 p-4">\n          <p className="text-sm font-extrabold text-warning-800">هزینه‌ی این برنامه پرداخت نشده است.</p>\n          <p className="mt-1 text-xs leading-6 text-warning-700">{unpaidWarning.message}</p>\n          <div className="mt-3 flex gap-2">\n            <button type="button" disabled={saving} onClick={() => assign(null, true)} className="rounded-xl bg-warning-600 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-50">ادامه بدون دریافت هزینه</button>\n            <button type="button" onClick={() => setUnpaidWarning(null)} className="rounded-xl border border-warning-200 px-4 py-2 text-xs font-extrabold text-warning-800">انصراف</button>\n          </div>\n        </div>\n      )}\n\n      <form
+        {unpaidWarning && (
+        <div role="alert" className="rounded-2xl border border-warning-200 bg-warning-50 p-4">
+          <p className="text-sm font-extrabold text-warning-800">هزینه‌ی این برنامه پرداخت نشده است.</p>
+          <p className="mt-1 text-xs leading-6 text-warning-700">{unpaidWarning.message}</p>
+          <div className="mt-3 flex gap-2">
+            <button type="button" disabled={saving} onClick={() => assign(null, true)} className="rounded-xl bg-warning-600 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-50">ادامه بدون دریافت هزینه</button>
+            <button type="button" onClick={() => setUnpaidWarning(null)} className="rounded-xl border border-warning-200 px-4 py-2 text-xs font-extrabold text-warning-800">انصراف</button>
+          </div>
+        </div>
+      )}
+
+      <form
           onSubmit={assign}
           className="space-y-5 rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm"
         >
