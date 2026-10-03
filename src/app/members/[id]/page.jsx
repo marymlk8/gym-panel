@@ -1161,6 +1161,7 @@ export default async function MemberDetailsPage({
               nutritionPlan
             }
           />
+          </>
         )}
 
         {activeTab === "body" && (
