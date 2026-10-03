@@ -12,7 +12,7 @@ const PRICE_FIELD = {
 //  • پرداخت حذف‌شده (deletedAt) یا دوره‌ی بدون پرداخت → هشدار نمی‌دهیم
 //    (برای آن‌ها قبلاً جای دیگری اعتبار دوره چک می‌شود).
 
-import { ITEM_TYPES, ITEM_TYPE_LABELS, toNum } from "@/lib/tuitionShare";
+import { ITEM_TYPE_LABELS, toNum } from "@/lib/tuitionShare";
 
 /**
  * @param {object} db            prisma یا tx
