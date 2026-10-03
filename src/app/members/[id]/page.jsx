@@ -8,7 +8,7 @@ import AddPastAttendanceCard from "./components/AddPastAttendanceCard";
 import AttendanceList from "./components/AttendanceList";
 import SessionEvaluations from "./components/SessionEvaluations";
 import TuitionForm from "./components/TuitionForm";
-import PlanPurchaseCard from "./components/PlanPurchaseCard";
+import PlanPurchaseSection from "./components/PlanPurchaseSection";
 
 import MemberActionsWrapper from "./MemberActionsWrapper";
 import MemberEnrollmentManager from "./components/MemberEnrollmentManager";
@@ -1149,7 +1149,7 @@ export default async function MemberDetailsPage({
 
         {activeTab === "overview" && (
           <>
-            <PlanPurchaseCard memberId={member.id} />
+            <PlanPurchaseSection memberId={member.id} />
 
             <MemberOverview
             memberId={member.id}

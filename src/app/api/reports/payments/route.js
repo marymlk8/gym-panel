@@ -16,6 +16,31 @@ const CLASS_TYPE_LABELS = {
 };
 
 
+const PLAN_ITEM_TYPES = ["WORKOUT_PLAN", "NUTRITION_PLAN"];
+
+// فروش مستقل برنامه: بدون کلاس و همه‌ی ریز اقلام از نوع برنامه.
+// (شهریه‌ی کلاس که برنامه هم همراهش خریداری شده، همچنان «شهریه» حساب می‌شود.)
+function isPlanSale(p) {
+  return (
+    p.classId == null &&
+    Array.isArray(p.items) &&
+    p.items.length > 0 &&
+    p.items.every((it) => PLAN_ITEM_TYPES.includes(it.type))
+  );
+}
+
+// نام برنامه‌ی خریداری‌شده برای هر ریز اقلام (یا null اگر هنوز اختصاص نیافته)
+function planTitleOf(payment, item) {
+  const periods = payment.tuitionPeriods || [];
+  if (item.type === "WORKOUT_PLAN") {
+    return item.workoutPlan?.title || periods.flatMap((x) => x.workoutPlans || [])[0]?.title || null;
+  }
+  if (item.type === "NUTRITION_PLAN") {
+    return item.nutritionPlan?.title || periods.flatMap((x) => x.nutritionPlans || [])[0]?.title || null;
+  }
+  return null;
+}
+
 function fullName(person) {
   if (!person) return "بدون نام";
   return `${person.firstname || ""} ${person.lastname || ""}`.trim() || "بدون نام";
@@ -114,6 +139,14 @@ export async function GET(request) {
               amount: true,
               sharePercent: true,
               coachShareAmount: true,
+              workoutPlan: { select: { id: true, title: true } },
+              nutritionPlan: { select: { id: true, title: true } },
+            },
+          },
+          tuitionPeriods: {
+            select: {
+              workoutPlans: { select: { id: true, title: true } },
+              nutritionPlans: { select: { id: true, title: true } },
             },
           },
           discountCode: {
@@ -295,6 +328,7 @@ export async function GET(request) {
     // تفکیک کلاس
     const byClassMap = new Map();
     for (const payment of payments) {
+      if (isPlanSale(payment)) continue; // فروش برنامه جزو «درآمد کلاس‌ها» نیست
       const id = payment.classId;
             if (!byClassMap.has(id)) {
         const rawType = payment.class?.type ? String(payment.class.type).toUpperCase() : "";
@@ -322,9 +356,38 @@ export async function GET(request) {
         sharePercent: totalAmount ? round((row.totalAmount / totalAmount) * 100, 1) : 0,
       }));
 
+    // خلاصه‌ی جدا برای شهریه‌ها و فروش برنامه‌ها
+    const sectionSummary = (list) => {
+      const amount = list.reduce((sum, p) => sum + toNumber(p.amount), 0);
+      const coachShare = list.reduce((sum, p) => sum + paymentCoachShare(p), 0);
+      const methods = { CASH: 0, POS: 0, ONLINE: 0 };
+      for (const p of list) {
+        if (methods[p.paymentMethod] !== undefined) methods[p.paymentMethod] += toNumber(p.amount);
+      }
+      return {
+        count: list.length,
+        totalAmount: amount,
+        totalDiscount: list.reduce((sum, p) => sum + toNumber(p.discountAmount), 0),
+        coachShare,
+        clubShare: amount - coachShare,
+        methods,
+      };
+    };
+    const planSales = payments.filter(isPlanSale);
+    const classPayments = payments.filter((p) => !isPlanSale(p));
+    const sections = { class: sectionSummary(classPayments), plan: sectionSummary(planSales) };
+
     // سطرهای جدول
     const paymentRows = payments.map((payment) => ({
       id: payment.id,
+      kind: isPlanSale(payment) ? "PLAN" : "CLASS",
+      planItems: isPlanSale(payment)
+        ? payment.items.map((item) => ({
+            type: item.type,
+            label: ITEM_TYPE_LABELS[item.type] || item.type,
+            title: planTitleOf(payment, item),
+          }))
+        : [],
       memberId: payment.memberId,
       memberName: fullName(payment.member),
       coachId: payment.coachId,
@@ -375,6 +438,7 @@ export async function GET(request) {
         revenueTrend,
         byCoach,
         byClass,
+        sections,
       },
       payments: paymentRows,
       filters: { coaches, classes },

@@ -56,12 +56,44 @@ async function getJson(url) {
 }
 
 export default function Dashboard() {
-const now = moment();
-const [currentDateText] = useState(() => now.format("dddd، jD jMMMM jYYYY"));
-const [greetingText] = useState(() => greetingFor(now.hour()));
-const [quote] = useState(
-  () => MOTIVATIONAL_QUOTES[Math.floor(Math.random() * MOTIVATIONAL_QUOTES.length)]
-);
+  /*
+   * ------------------------------------------------------------------
+   * مقادیر وابسته به زمان و تصادفی را در Render اولیه تولید نمی‌کنیم.
+   *
+   * دلیل:
+   * Server و Client باید در اولین Render دقیقاً یک خروجی یکسان داشته
+   * باشند تا Hydration Error ایجاد نشود.
+   * ------------------------------------------------------------------
+   */
+
+  const [currentDateText, setCurrentDateText] = useState("");
+  const [greetingText, setGreetingText] = useState("");
+
+  // مقدار اولیه ثابت است تا Server و Client یک HTML تولید کنند.
+  const [quote, setQuote] = useState(MOTIVATIONAL_QUOTES[0]);
+
+  /*
+   * ------------------------------------------------------------------
+   * زمان، تاریخ و Quote بعد از Mount شدن Client تعیین می‌شوند.
+   * ------------------------------------------------------------------
+   */
+  useEffect(() => {
+    const now = moment();
+
+    setCurrentDateText(
+      now.format("dddd، jD jMMMM jYYYY")
+    );
+
+    setGreetingText(
+      greetingFor(now.hour())
+    );
+
+    const randomIndex = Math.floor(
+      Math.random() * MOTIVATIONAL_QUOTES.length
+    );
+
+    setQuote(MOTIVATIONAL_QUOTES[randomIndex]);
+  }, []);
 
   const [todaySchedules, setTodaySchedules] = useState([]);
   const [schedulesLoading, setSchedulesLoading] = useState(true);
@@ -74,8 +106,6 @@ const [quote] = useState(
   const [statsLoading, setStatsLoading] = useState(true);
 
   const [tuitionAlerts, setTuitionAlerts] = useState([]);
-
-
 
   // برنامه کلاس‌های امروز
   useEffect(() => {
@@ -103,7 +133,9 @@ const [quote] = useState(
 
         console.error("Dashboard schedule error:", error);
         setTodaySchedules([]);
-        setSchedulesError(error?.message || "خطا در دریافت برنامه امروز");
+        setSchedulesError(
+          error?.message || "خطا در دریافت برنامه امروز"
+        );
       } finally {
         if (alive) {
           setSchedulesLoading(false);
@@ -113,7 +145,10 @@ const [quote] = useState(
 
     loadSchedules();
 
-    const interval = setInterval(loadSchedules, 5 * 60 * 1000);
+    const interval = setInterval(
+      loadSchedules,
+      5 * 60 * 1000
+    );
 
     return () => {
       alive = false;
@@ -136,7 +171,9 @@ const [quote] = useState(
         setMemberCount(Number(data.memberCount ?? 0));
         setCoachCount(Number(data.coachCount ?? 0));
         setSessionCount(Number(data.sessionCount ?? 0));
-        setPaidTuitionCount(Number(data.paidTuitionCount ?? 0));
+        setPaidTuitionCount(
+          Number(data.paidTuitionCount ?? 0)
+        );
       } catch (error) {
         console.error("Dashboard stats error:", error);
       } finally {
@@ -163,7 +200,11 @@ const [quote] = useState(
 
         if (!alive) return;
 
-        setTuitionAlerts(Array.isArray(data?.alerts) ? data.alerts : []);
+        setTuitionAlerts(
+          Array.isArray(data?.alerts)
+            ? data.alerts
+            : []
+        );
       } catch (error) {
         console.error("Tuition alerts error:", error);
 
@@ -183,7 +224,9 @@ const [quote] = useState(
   // مرتب‌سازی ساعات کلاس
   const sortedSchedules = useMemo(() => {
     return [...todaySchedules].sort((a, b) =>
-      String(a?.startTime || "").localeCompare(String(b?.startTime || ""))
+      String(a?.startTime || "").localeCompare(
+        String(b?.startTime || "")
+      )
     );
   }, [todaySchedules]);
 
@@ -195,6 +238,7 @@ const [quote] = useState(
       <header className="ui-card relative overflow-hidden p-6 sm:p-7 border border-[var(--border-soft)] bg-[var(--surface)]">
         {/* افکت‌های ملایم پس‌زمینه */}
         <div className="pointer-events-none absolute -left-12 -top-12 h-44 w-44 rounded-full bg-[var(--primary)]/10 blur-3xl" />
+
         <div className="pointer-events-none absolute -bottom-10 right-20 h-32 w-32 rounded-full bg-amber-500/10 blur-2xl" />
 
         <div className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -202,8 +246,11 @@ const [quote] = useState(
           <div className="space-y-1.5">
             <div className="flex items-center gap-2">
               <h1 className="text-xl sm:text-2xl font-black tracking-tight text-[var(--foreground)]">
-                {greetingText}، مدیر گرامی
+                {greetingText
+                  ? `${greetingText}، مدیر گرامی`
+                  : "مدیر گرامی"}
               </h1>
+
               <span
                 className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse"
                 title="سیستم فعال است"
@@ -213,7 +260,7 @@ const [quote] = useState(
             <p className="text-xs sm:text-sm text-[var(--text-muted)]">
               امروز:{" "}
               <span className="font-semibold text-[var(--foreground)]">
-                {currentDateText}
+                {currentDateText || "در حال دریافت تاریخ..."}
               </span>
             </p>
           </div>
@@ -222,8 +269,13 @@ const [quote] = useState(
           {quote && (
             <div className="max-w-md">
               <div className="inline-flex items-center gap-2 rounded-2xl border border-[var(--primary-border)] bg-[var(--primary-soft)] px-4 py-2.5 text-xs sm:text-sm font-bold text-[var(--primary)] shadow-sm backdrop-blur-sm">
-                <span className="text-base select-none">✨</span>
-                <span className="leading-relaxed">{quote}</span>
+                <span className="text-base select-none">
+                  ✨
+                </span>
+
+                <span className="leading-relaxed">
+                  {quote}
+                </span>
               </div>
             </div>
           )}
@@ -254,7 +306,10 @@ const [quote] = useState(
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--primary-soft)] text-[var(--primary)]">
                   <Zap size={16} />
                 </span>
-                <h2 className="text-sm font-bold text-[var(--foreground)]">دسترسی سریع</h2>
+
+                <h2 className="text-sm font-bold text-[var(--foreground)]">
+                  دسترسی سریع
+                </h2>
               </div>
             </div>
 
@@ -267,9 +322,11 @@ const [quote] = useState(
                 <div className="mb-2.5 flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--surface)] text-[var(--primary)] shadow-sm ring-1 ring-[var(--border-soft)] transition-all group-hover:scale-105 group-hover:bg-[var(--primary)] group-hover:text-white">
                   <UserPlus size={18} />
                 </div>
+
                 <span className="text-xs font-bold text-[var(--foreground)]">
                   ثبت شاگرد جدید
                 </span>
+
                 <span className="mt-0.5 text-[11px] text-[var(--text-muted)]">
                   ثبت پرونده و مشخصات
                 </span>
@@ -283,9 +340,11 @@ const [quote] = useState(
                 <div className="mb-2.5 flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--surface)] text-[var(--primary)] shadow-sm ring-1 ring-[var(--border-soft)] transition-all group-hover:scale-105 group-hover:bg-[var(--primary)] group-hover:text-white">
                   <CalendarPlus size={18} />
                 </div>
+
                 <span className="text-xs font-bold text-[var(--foreground)]">
                   تعریف کلاس
                 </span>
+
                 <span className="mt-0.5 text-[11px] text-[var(--text-muted)]">
                   برنامه‌ریزی و زمان‌بندی
                 </span>
@@ -299,9 +358,11 @@ const [quote] = useState(
                 <div className="mb-2.5 flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--surface)] text-[var(--primary)] shadow-sm ring-1 ring-[var(--border-soft)] transition-all group-hover:scale-105 group-hover:bg-[var(--primary)] group-hover:text-white">
                   <CheckSquare size={18} />
                 </div>
+
                 <span className="text-xs font-bold text-[var(--foreground)]">
                   حضور و غیاب
                 </span>
+
                 <span className="mt-0.5 text-[11px] text-[var(--text-muted)]">
                   ثبت ورود و خروج
                 </span>
@@ -342,7 +403,11 @@ const [quote] = useState(
             {/* لودینگ */}
             {schedulesLoading && (
               <div className="flex items-center justify-center gap-2.5 px-5 py-12 text-xs font-semibold text-[var(--text-muted)]">
-                <Loader2 size={18} className="animate-spin text-[var(--primary)]" />
+                <Loader2
+                  size={18}
+                  className="animate-spin text-[var(--primary)]"
+                />
+
                 در حال دریافت برنامه‌ها...
               </div>
             )}
@@ -355,31 +420,36 @@ const [quote] = useState(
             )}
 
             {/* خالی */}
-            {!schedulesLoading && !schedulesError && sortedSchedules.length === 0 && (
-              <div className="px-5 py-12 text-center">
-                <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-[var(--surface-muted)] text-[var(--text-muted)]">
-                  <CalendarDays size={20} />
+            {!schedulesLoading &&
+              !schedulesError &&
+              sortedSchedules.length === 0 && (
+                <div className="px-5 py-12 text-center">
+                  <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-[var(--surface-muted)] text-[var(--text-muted)]">
+                    <CalendarDays size={20} />
+                  </div>
+
+                  <p className="text-xs font-bold text-[var(--text-muted)]">
+                    امروز کلاسی در برنامه ثبت نشده است.
+                  </p>
                 </div>
-                <p className="text-xs font-bold text-[var(--text-muted)]">
-                  امروز کلاسی در برنامه ثبت نشده است.
-                </p>
-              </div>
-            )}
+              )}
 
             {/* لیست برنامه‌ها */}
-            {!schedulesLoading && !schedulesError && sortedSchedules.length > 0 && (
-              <div className="divide-y divide-[var(--border-soft)]">
-                {sortedSchedules.map((schedule) => (
-                  <TodayScheduleCard
-                    key={
-                      schedule.scheduleKey ??
-                      `${schedule.scheduleType || "SCHEDULE"}-${schedule.id}`
-                    }
-                    schedule={schedule}
-                  />
-                ))}
-              </div>
-            )}
+            {!schedulesLoading &&
+              !schedulesError &&
+              sortedSchedules.length > 0 && (
+                <div className="divide-y divide-[var(--border-soft)]">
+                  {sortedSchedules.map((schedule) => (
+                    <TodayScheduleCard
+                      key={
+                        schedule.scheduleKey ??
+                        `${schedule.scheduleType || "SCHEDULE"}-${schedule.id}`
+                      }
+                      schedule={schedule}
+                    />
+                  ))}
+                </div>
+              )}
           </section>
         </div>
 
@@ -389,7 +459,9 @@ const [quote] = useState(
         <div className="space-y-6">
           {/* هشدارهای شهریه */}
           <div>
-            <TuitionAlertsWidget alerts={tuitionAlerts} />
+            <TuitionAlertsWidget
+              alerts={tuitionAlerts}
+            />
           </div>
 
           {/* هشدارهای حضور و غیاب */}

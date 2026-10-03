@@ -1,5 +1,5 @@
 // Seed قالب‌های آزمایشی تمرین و تغذیه برای همه مربیان موجود
-// اجرا از ریشه پروژه: node seeds/coach-plan-templates.js
+// اجرا از ریشه پروژه: node prisma/seeds/coach-plan-templates.seed.js
 const { PrismaClient } = require("@prisma/client");
 const prisma = new PrismaClient();
 const TAG = "[SEED:COACH-PLAN-TEMPLATES]";

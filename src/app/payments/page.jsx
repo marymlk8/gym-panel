@@ -68,6 +68,38 @@ function DiscountInfo({ payment }) {
   );
 }
 
+const PLAN_ITEM_TYPES = ["WORKOUT_PLAN", "NUTRITION_PLAN"];
+
+// فروش مستقل برنامه: بدون کلاس و همه‌ی ریز اقلام از نوع برنامه
+function isPlanSale(payment) {
+  return (
+    payment?.classId == null &&
+    !payment?.class &&
+    Array.isArray(payment?.items) &&
+    payment.items.length > 0 &&
+    payment.items.every((item) => PLAN_ITEM_TYPES.includes(item.type))
+  );
+}
+
+// «برنامه تمرینی: نام برنامه» برای هر ریز اقلام؛ اگر هنوز اختصاص نیافته همین را می‌نویسد
+function planLabel(payment) {
+  const periods = payment?.tuitionPeriods || [];
+
+  return (payment?.items || [])
+    .map((item) => {
+      const isWorkout = item.type === "WORKOUT_PLAN";
+      const kind = isWorkout ? "برنامه تمرینی" : "برنامه غذایی";
+      const title = isWorkout
+        ? item.workoutPlan?.title ||
+          periods.flatMap((p) => p.workoutPlans || [])[0]?.title
+        : item.nutritionPlan?.title ||
+          periods.flatMap((p) => p.nutritionPlans || [])[0]?.title;
+
+      return title ? `${kind}: ${title}` : `${kind} (هنوز اختصاص نیافته)`;
+    })
+    .join(" + ");
+}
+
 function formatAmount(amount) {
   return formatPersianNumber(amount || 0);
 }
@@ -238,7 +270,13 @@ const stats = useMemo(() => {
     (item) => Number(item.discountAmount || 0) > 0
   ).length;
 
+  const planTotal = activeTuitions
+    .filter(isPlanSale)
+    .reduce((sum, item) => sum + Number(item.amount || 0), 0);
+
   return {
+    planTotal,
+    classTotal: total - planTotal,
     total,
     cash,
     pos,
@@ -248,6 +286,20 @@ const stats = useMemo(() => {
     count: activeTuitions.length,
   };
 }, [tuitions]);
+  // دو جدول جدا: شهریه‌ی کلاس‌ها و فروش برنامه‌ها
+  const classPayments = useMemo(
+    () => filteredTuitions.filter((item) => !isPlanSale(item)),
+    [filteredTuitions]
+  );
+  const planPayments = useMemo(
+    () => filteredTuitions.filter(isPlanSale),
+    [filteredTuitions]
+  );
+  const sumActive = (rows) =>
+    rows
+      .filter((item) => !item.deletedAt)
+      .reduce((sum, item) => sum + Number(item.amount || 0), 0);
+
   function clearFilters() {
     setSearch("");
     setPaymentMethod("ALL");
@@ -330,6 +382,353 @@ const stats = useMemo(() => {
     search.trim() !== "" ||
     paymentMethod !== "ALL";
 
+  // جدول (دسکتاپ) و کارت‌ها (موبایل) برای یک دسته از پرداخت‌ها
+  const renderRows = (rows, kind) => (
+    <>
+            <div className="hidden overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm lg:block">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[1000px] border-collapse">
+                  <thead>
+                    <tr className="border-b border-neutral-100 bg-neutral-50/80">
+                      <th className="px-5 py-4 text-right text-xs font-extrabold text-neutral-500">
+                        شاگرد
+                      </th>
+
+                      <th className="px-5 py-4 text-right text-xs font-extrabold text-neutral-500">
+                        {kind === "plan" ? "برنامه‌ی خریداری‌شده" : "کلاس"}
+                      </th>
+
+                      <th className="px-5 py-4 text-right text-xs font-extrabold text-neutral-500">
+                        استاد
+                      </th>
+
+                      <th className="px-5 py-4 text-right text-xs font-extrabold text-neutral-500">
+                        مبلغ
+                      </th>
+
+                      <th className="px-5 py-4 text-right text-xs font-extrabold text-neutral-500">
+                        روش پرداخت
+                      </th>
+
+                      <th className="px-5 py-4 text-right text-xs font-extrabold text-neutral-500">
+                        تاریخ پرداخت
+                      </th>
+
+                      <th className="px-5 py-4 text-right text-xs font-extrabold text-neutral-500">
+                        توضیح
+                      </th>
+
+                      <th className="px-5 py-4 text-center text-xs font-extrabold text-neutral-500">
+                        عملیات
+                      </th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {rows.map((payment) => (
+                      <tr
+                        key={payment.id}
+                        className={`border-b border-neutral-100 last:border-b-0 transition hover:bg-neutral-50/70 ${payment.deletedAt ? "bg-danger-50/40" : ""}`}
+                      >
+                        {/* Member */}
+                        <td className="px-5 py-4">
+                          <Link
+                            href={`/members/${payment.member?.id}`}
+                            className="group inline-flex items-center gap-3"
+                          >
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-600">
+                              <UserRound size={18} />
+                            </span>
+
+                            <span>
+                              <span className="block text-sm font-extrabold text-neutral-800 group-hover:text-primary-600">
+                                {getFullName(
+                                  payment.member
+                                )}
+                              </span>
+
+                              <span className="mt-1 block text-[11px] font-medium text-neutral-400">
+                                شناسه #{payment.member?.id}
+                              </span>
+                            </span>
+                          </Link>
+                        </td>
+
+                        {/* Class */}
+                        <td className="px-5 py-4">
+                          <div className="flex items-center gap-2">
+                            <GraduationCap
+                              size={17}
+                              className="text-neutral-400"
+                            />
+
+                            <span className="text-sm font-bold text-neutral-700">
+                              {kind === "plan" ? planLabel(payment) : payment.class?.title || "بدون کلاس"}
+                            </span>
+                          </div>
+                        </td>
+
+                        {/* Coach */}
+                        <td className="px-5 py-4">
+                          <span className="text-sm font-bold text-neutral-700">
+                            {getFullName(
+                              payment.coach
+                            )}
+                          </span>
+                        </td>
+
+                        {/* Amount */}
+                        <td className="px-5 py-4">
+                          <div>
+                            <span className="text-sm font-extrabold text-neutral-900">
+                              {formatAmount(
+                                payment.amount
+                              )}
+                            </span>
+
+                            <span className="mr-1 text-[11px] font-bold text-neutral-400">
+                              تومان
+                            </span>
+                          </div>
+                          <DiscountInfo payment={payment} />
+                        </td>
+
+                        {/* Method */}
+                        <td className="px-5 py-4">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <PaymentMethodBadge method={payment.paymentMethod} />
+                            <PaymentStatusBadge payment={payment} />
+                          </div>
+                        </td>
+
+                        {/* Date */}
+                        <td className="px-5 py-4">
+                          <div className="flex items-center gap-2 text-sm font-bold text-neutral-600">
+                            <CalendarDays
+                              size={16}
+                              className="text-neutral-400"
+                            />
+
+                            {formatDate(
+                              payment.paidAt
+                            )}
+                          </div>
+                        </td>
+
+                        {/* Note */}
+                        <td className="max-w-[220px] px-5 py-4">
+                          <span
+                            className="block truncate text-xs font-medium text-neutral-500"
+                            title={payment.note || ""}
+                          >
+                            {payment.note || "—"}
+                          </span>
+                        </td>
+
+                        {/* Details */}
+                        <td className="px-5 py-4">
+                          <div className="flex items-center justify-center gap-2">
+                            <Link
+                              href={`/members/${payment.member?.id}`}
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-neutral-100 text-neutral-500 transition hover:bg-primary-50 hover:text-primary-600"
+                              aria-label="مشاهده شاگرد"
+                              title="مشاهده شاگرد"
+                            >
+                              <ArrowUpLeft size={17} />
+                            </Link>
+
+                            {canEditPayment(payment) && (
+                              <button
+                                type="button"
+                                onClick={() => openEdit(payment)}
+                                className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-primary-50 text-primary-600 transition hover:bg-primary-600 hover:text-white"
+                                title="ویرایش پرداخت"
+                              >
+                                <Pencil size={16} />
+                              </button>
+                            )}
+
+                            {canDeletePayment(payment) && (
+                              <button
+                                type="button"
+                                onClick={() => deletePayment(payment)}
+                                disabled={deletingPaymentId === payment.id}
+                                className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-danger-50 text-danger-600 transition hover:bg-danger-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                                title="حذف پرداخت"
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                            )}
+
+                            {!payment.deletedAt && !canEditPayment(payment) && (
+                              <span className="inline-flex items-center gap-1.5 rounded-xl bg-neutral-100 px-3 py-2 text-xs font-bold text-neutral-500">
+                                قفل‌شده
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Mobile / Tablet Cards */}
+            <div className="grid grid-cols-1 gap-4 lg:hidden">
+              {rows.map((payment) => (
+                <div
+                  key={payment.id}
+                  className="
+                    rounded-2xl
+                    border border-neutral-200
+                    bg-white
+                    p-4
+                    shadow-sm
+                  "
+                >
+                  {/* Member */}
+                  <div className="flex items-center justify-between gap-3">
+                    <Link
+                      href={`/members/${payment.member?.id}`}
+                      className="flex min-w-0 items-center gap-3"
+                    >
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary-50 text-primary-600">
+                        <UserRound size={19} />
+                      </span>
+
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-extrabold text-neutral-800">
+                          {getFullName(
+                            payment.member
+                          )}
+                        </span>
+
+                        <span className="mt-1 block text-[11px] font-medium text-neutral-400">
+                          {kind === "plan" ? planLabel(payment) : payment.class?.title || "بدون کلاس"}
+                        </span>
+                      </span>
+                    </Link>
+
+                    <div className="flex flex-col items-end gap-1.5">
+                      <PaymentMethodBadge method={payment.paymentMethod} />
+                      <PaymentStatusBadge payment={payment} />
+                    </div>
+                  </div>
+
+                  {/* Amount */}
+                  <div className="mt-4 rounded-2xl bg-neutral-50 p-4">
+                    <p className="text-[11px] font-bold text-neutral-400">
+                      مبلغ پرداخت
+                    </p>
+
+                    <p className="mt-1 text-xl font-extrabold text-neutral-900">
+                      {formatAmount(payment.amount)}
+                      <span className="mr-1 text-xs font-bold text-neutral-400">
+                        تومان
+                      </span>
+                    </p>
+                    <DiscountInfo payment={payment} />
+                  </div>
+
+                  {/* Details */}
+                  <div className="mt-4 grid grid-cols-2 gap-3">
+                    <div className="rounded-2xl border border-neutral-100 p-3">
+                      <div className="flex items-center gap-2">
+                        <UserRound
+                          size={15}
+                          className="text-neutral-400"
+                        />
+
+                        <span className="text-[11px] font-bold text-neutral-400">
+                          استاد
+                        </span>
+                      </div>
+
+                      <p className="mt-2 truncate text-xs font-extrabold text-neutral-700">
+                        {getFullName(payment.coach)}
+                      </p>
+                    </div>
+
+                    <div className="rounded-2xl border border-neutral-100 p-3">
+                      <div className="flex items-center gap-2">
+                        <CalendarDays
+                          size={15}
+                          className="text-neutral-400"
+                        />
+
+                        <span className="text-[11px] font-bold text-neutral-400">
+                          تاریخ
+                        </span>
+                      </div>
+
+                      <p className="mt-2 text-xs font-extrabold text-neutral-700">
+                        {formatDate(payment.paidAt)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Note */}
+                  {payment.note && (
+                    <div className="mt-3 rounded-2xl bg-warning-50 px-3 py-2.5">
+                      <p className="text-[11px] font-bold text-warning-600">
+                        توضیح
+                      </p>
+
+                      <p className="mt-1 text-xs font-medium text-warning-800">
+                        {payment.note}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Actions */}
+                  <div className="mt-4 flex gap-2">
+                    <Link
+                      href={`/members/${payment.member?.id}`}
+                      className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-neutral-100 px-4 py-3 text-xs font-extrabold text-neutral-600 transition hover:bg-primary-50 hover:text-primary-600"
+                    >
+                      پرونده شاگرد
+                      <ArrowUpLeft size={15} />
+                    </Link>
+
+                    {canEditPayment(payment) && (
+                      <button
+                        type="button"
+                        onClick={() => openEdit(payment)}
+                        className="inline-flex w-12 items-center justify-center rounded-2xl bg-primary-50 text-primary-600 transition hover:bg-primary-600 hover:text-white"
+                        title="ویرایش"
+                      >
+                        <Pencil size={16} />
+                      </button>
+                    )}
+
+                    {canDeletePayment(payment) && (
+                      <button
+                        type="button"
+                        onClick={() => deletePayment(payment)}
+                        disabled={deletingPaymentId === payment.id}
+                        className="inline-flex w-12 items-center justify-center rounded-2xl bg-danger-50 text-danger-600 transition hover:bg-danger-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                        title="حذف"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    )}
+
+                    {!payment.deletedAt && !canEditPayment(payment) && (
+                      <span className="inline-flex items-center justify-center rounded-2xl bg-neutral-100 px-3 text-xs font-bold text-neutral-500">
+                        قفل
+                      </span>
+                    )}
+                  </div>
+
+
+                </div>
+              ))}
+            </div>
+    </>
+  );
+
   return (
     <main
       dir="rtl"
@@ -350,7 +749,7 @@ const stats = useMemo(() => {
                 </h1>
 
                 <p className="mt-1 text-xs font-medium text-neutral-400 sm:text-sm">
-                  مدیریت و مشاهده پرداخت‌های ثبت‌شده شاگردیان
+                  مدیریت و مشاهده شهریه‌ها و فروش برنامه‌های ثبت‌شده شاگردیان (در دو جدول جدا)
                 </p>
               </div>
             </div>
@@ -416,7 +815,7 @@ const stats = useMemo(() => {
           <StatCard
             title="مجموع پرداخت‌ها"
             value={`${formatAmount(stats.total)} تومان`}
-            description={`${formatAmount(stats.count)} پرداخت ثبت شده`}
+            description={`شهریه ${formatAmount(stats.classTotal)} · برنامه ${formatAmount(stats.planTotal)}`}
             icon={Banknote}
             iconClassName="bg-success-50 text-success-600"
           />
@@ -669,353 +1068,53 @@ const stats = useMemo(() => {
           </div>
         )}
 
-        {/* Desktop Table */}
+        {/* دو جدول جدا: شهریه‌ی کلاس‌ها / فروش برنامه‌ها */}
         {!loading && filteredTuitions.length > 0 && (
-          <>
-            <div className="hidden overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm lg:block">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[1000px] border-collapse">
-                  <thead>
-                    <tr className="border-b border-neutral-100 bg-neutral-50/80">
-                      <th className="px-5 py-4 text-right text-xs font-extrabold text-neutral-500">
-                        شاگرد
-                      </th>
-
-                      <th className="px-5 py-4 text-right text-xs font-extrabold text-neutral-500">
-                        کلاس
-                      </th>
-
-                      <th className="px-5 py-4 text-right text-xs font-extrabold text-neutral-500">
-                        استاد
-                      </th>
-
-                      <th className="px-5 py-4 text-right text-xs font-extrabold text-neutral-500">
-                        مبلغ
-                      </th>
-
-                      <th className="px-5 py-4 text-right text-xs font-extrabold text-neutral-500">
-                        روش پرداخت
-                      </th>
-
-                      <th className="px-5 py-4 text-right text-xs font-extrabold text-neutral-500">
-                        تاریخ پرداخت
-                      </th>
-
-                      <th className="px-5 py-4 text-right text-xs font-extrabold text-neutral-500">
-                        توضیح
-                      </th>
-
-                      <th className="px-5 py-4 text-center text-xs font-extrabold text-neutral-500">
-                        عملیات
-                      </th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {filteredTuitions.map((payment) => (
-                      <tr
-                        key={payment.id}
-                        className={`border-b border-neutral-100 last:border-b-0 transition hover:bg-neutral-50/70 ${payment.deletedAt ? "bg-danger-50/40" : ""}`}
-                      >
-                        {/* Member */}
-                        <td className="px-5 py-4">
-                          <Link
-                            href={`/members/${payment.member?.id}`}
-                            className="group inline-flex items-center gap-3"
-                          >
-                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-600">
-                              <UserRound size={18} />
-                            </span>
-
-                            <span>
-                              <span className="block text-sm font-extrabold text-neutral-800 group-hover:text-primary-600">
-                                {getFullName(
-                                  payment.member
-                                )}
-                              </span>
-
-                              <span className="mt-1 block text-[11px] font-medium text-neutral-400">
-                                شناسه #{payment.member?.id}
-                              </span>
-                            </span>
-                          </Link>
-                        </td>
-
-                        {/* Class */}
-                        <td className="px-5 py-4">
-                          <div className="flex items-center gap-2">
-                            <GraduationCap
-                              size={17}
-                              className="text-neutral-400"
-                            />
-
-                            <span className="text-sm font-bold text-neutral-700">
-                              {payment.class?.title ||
-                                "بدون کلاس"}
-                            </span>
-                          </div>
-                        </td>
-
-                        {/* Coach */}
-                        <td className="px-5 py-4">
-                          <span className="text-sm font-bold text-neutral-700">
-                            {getFullName(
-                              payment.coach
-                            )}
-                          </span>
-                        </td>
-
-                        {/* Amount */}
-                        <td className="px-5 py-4">
-                          <div>
-                            <span className="text-sm font-extrabold text-neutral-900">
-                              {formatAmount(
-                                payment.amount
-                              )}
-                            </span>
-
-                            <span className="mr-1 text-[11px] font-bold text-neutral-400">
-                              تومان
-                            </span>
-                          </div>
-                          <DiscountInfo payment={payment} />
-                        </td>
-
-                        {/* Method */}
-                        <td className="px-5 py-4">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <PaymentMethodBadge method={payment.paymentMethod} />
-                            <PaymentStatusBadge payment={payment} />
-                          </div>
-                        </td>
-
-                        {/* Date */}
-                        <td className="px-5 py-4">
-                          <div className="flex items-center gap-2 text-sm font-bold text-neutral-600">
-                            <CalendarDays
-                              size={16}
-                              className="text-neutral-400"
-                            />
-
-                            {formatDate(
-                              payment.paidAt
-                            )}
-                          </div>
-                        </td>
-
-                        {/* Note */}
-                        <td className="max-w-[220px] px-5 py-4">
-                          <span
-                            className="block truncate text-xs font-medium text-neutral-500"
-                            title={payment.note || ""}
-                          >
-                            {payment.note || "—"}
-                          </span>
-                        </td>
-
-                        {/* Details */}
-                        <td className="px-5 py-4">
-                          <div className="flex items-center justify-center gap-2">
-                            <Link
-                              href={`/members/${payment.member?.id}`}
-                              className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-neutral-100 text-neutral-500 transition hover:bg-primary-50 hover:text-primary-600"
-                              aria-label="مشاهده شاگرد"
-                              title="مشاهده شاگرد"
-                            >
-                              <ArrowUpLeft size={17} />
-                            </Link>
-
-                            {canEditPayment(payment) && (
-                              <button
-                                type="button"
-                                onClick={() => openEdit(payment)}
-                                className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-primary-50 text-primary-600 transition hover:bg-primary-600 hover:text-white"
-                                title="ویرایش پرداخت"
-                              >
-                                <Pencil size={16} />
-                              </button>
-                            )}
-
-                            {canDeletePayment(payment) && (
-                              <button
-                                type="button"
-                                onClick={() => deletePayment(payment)}
-                                disabled={deletingPaymentId === payment.id}
-                                className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-danger-50 text-danger-600 transition hover:bg-danger-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
-                                title="حذف پرداخت"
-                              >
-                                <Trash2 size={16} />
-                              </button>
-                            )}
-
-                            {!payment.deletedAt && !canEditPayment(payment) && (
-                              <span className="inline-flex items-center gap-1.5 rounded-xl bg-neutral-100 px-3 py-2 text-xs font-bold text-neutral-500">
-                                قفل‌شده
-                              </span>
-                            )}
-                          </div>
-                        </td>
-
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* Mobile / Tablet Cards */}
-            <div className="grid grid-cols-1 gap-4 lg:hidden">
-              {filteredTuitions.map((payment) => (
-                <div
-                  key={payment.id}
-                  className="
-                    rounded-2xl
-                    border border-neutral-200
-                    bg-white
-                    p-4
-                    shadow-sm
-                  "
-                >
-                  {/* Member */}
-                  <div className="flex items-center justify-between gap-3">
-                    <Link
-                      href={`/members/${payment.member?.id}`}
-                      className="flex min-w-0 items-center gap-3"
-                    >
-                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary-50 text-primary-600">
-                        <UserRound size={19} />
-                      </span>
-
-                      <span className="min-w-0">
-                        <span className="block truncate text-sm font-extrabold text-neutral-800">
-                          {getFullName(
-                            payment.member
-                          )}
-                        </span>
-
-                        <span className="mt-1 block text-[11px] font-medium text-neutral-400">
-                          {payment.class?.title ||
-                            "بدون کلاس"}
-                        </span>
-                      </span>
-                    </Link>
-
-                    <div className="flex flex-col items-end gap-1.5">
-                      <PaymentMethodBadge method={payment.paymentMethod} />
-                      <PaymentStatusBadge payment={payment} />
-                    </div>
-                  </div>
-
-                  {/* Amount */}
-                  <div className="mt-4 rounded-2xl bg-neutral-50 p-4">
-                    <p className="text-[11px] font-bold text-neutral-400">
-                      مبلغ پرداخت
-                    </p>
-
-                    <p className="mt-1 text-xl font-extrabold text-neutral-900">
-                      {formatAmount(payment.amount)}
-                      <span className="mr-1 text-xs font-bold text-neutral-400">
-                        تومان
-                      </span>
-                    </p>
-                    <DiscountInfo payment={payment} />
-                  </div>
-
-                  {/* Details */}
-                  <div className="mt-4 grid grid-cols-2 gap-3">
-                    <div className="rounded-2xl border border-neutral-100 p-3">
-                      <div className="flex items-center gap-2">
-                        <UserRound
-                          size={15}
-                          className="text-neutral-400"
-                        />
-
-                        <span className="text-[11px] font-bold text-neutral-400">
-                          استاد
-                        </span>
-                      </div>
-
-                      <p className="mt-2 truncate text-xs font-extrabold text-neutral-700">
-                        {getFullName(payment.coach)}
-                      </p>
-                    </div>
-
-                    <div className="rounded-2xl border border-neutral-100 p-3">
-                      <div className="flex items-center gap-2">
-                        <CalendarDays
-                          size={15}
-                          className="text-neutral-400"
-                        />
-
-                        <span className="text-[11px] font-bold text-neutral-400">
-                          تاریخ
-                        </span>
-                      </div>
-
-                      <p className="mt-2 text-xs font-extrabold text-neutral-700">
-                        {formatDate(payment.paidAt)}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Note */}
-                  {payment.note && (
-                    <div className="mt-3 rounded-2xl bg-warning-50 px-3 py-2.5">
-                      <p className="text-[11px] font-bold text-warning-600">
-                        توضیح
-                      </p>
-
-                      <p className="mt-1 text-xs font-medium text-warning-800">
-                        {payment.note}
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Actions */}
-                  <div className="mt-4 flex gap-2">
-                    <Link
-                      href={`/members/${payment.member?.id}`}
-                      className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-neutral-100 px-4 py-3 text-xs font-extrabold text-neutral-600 transition hover:bg-primary-50 hover:text-primary-600"
-                    >
-                      پرونده شاگرد
-                      <ArrowUpLeft size={15} />
-                    </Link>
-
-                    {canEditPayment(payment) && (
-                      <button
-                        type="button"
-                        onClick={() => openEdit(payment)}
-                        className="inline-flex w-12 items-center justify-center rounded-2xl bg-primary-50 text-primary-600 transition hover:bg-primary-600 hover:text-white"
-                        title="ویرایش"
-                      >
-                        <Pencil size={16} />
-                      </button>
-                    )}
-
-                    {canDeletePayment(payment) && (
-                      <button
-                        type="button"
-                        onClick={() => deletePayment(payment)}
-                        disabled={deletingPaymentId === payment.id}
-                        className="inline-flex w-12 items-center justify-center rounded-2xl bg-danger-50 text-danger-600 transition hover:bg-danger-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
-                        title="حذف"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    )}
-
-                    {!payment.deletedAt && !canEditPayment(payment) && (
-                      <span className="inline-flex items-center justify-center rounded-2xl bg-neutral-100 px-3 text-xs font-bold text-neutral-500">
-                        قفل
-                      </span>
-                    )}
-                  </div>
-
-
+          <div className="space-y-10">
+            <section>
+              <div className="mb-3 flex items-center justify-between gap-3 px-1">
+                <div>
+                  <h2 className="text-base font-extrabold text-neutral-800">
+                    شهریه کلاس‌ها
+                  </h2>
+                  <p className="mt-1 text-xs font-medium text-neutral-400">
+                    {formatAmount(classPayments.length)} مورد · مجموع{" "}
+                    {formatAmount(sumActive(classPayments))} تومان
+                  </p>
                 </div>
-              ))}
-            </div>
-          </>
+              </div>
+
+              {classPayments.length > 0 ? (
+                renderRows(classPayments, "class")
+              ) : (
+                <div className="rounded-2xl border border-dashed border-neutral-300 bg-white p-8 text-center text-sm font-bold text-neutral-400">
+                  شهریه‌ای برای نمایش وجود ندارد.
+                </div>
+              )}
+            </section>
+
+            <section>
+              <div className="mb-3 flex items-center justify-between gap-3 px-1">
+                <div>
+                  <h2 className="text-base font-extrabold text-neutral-800">
+                    فروش برنامه‌های تمرینی و غذایی
+                  </h2>
+                  <p className="mt-1 text-xs font-medium text-neutral-400">
+                    {formatAmount(planPayments.length)} مورد · مجموع{" "}
+                    {formatAmount(sumActive(planPayments))} تومان
+                  </p>
+                </div>
+              </div>
+
+              {planPayments.length > 0 ? (
+                renderRows(planPayments, "plan")
+              ) : (
+                <div className="rounded-2xl border border-dashed border-neutral-300 bg-white p-8 text-center text-sm font-bold text-neutral-400">
+                  فروش برنامه‌ای برای نمایش وجود ندارد.
+                </div>
+              )}
+            </section>
+          </div>
         )}
       </div>
 

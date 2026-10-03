@@ -54,7 +54,9 @@ const THEMES = [
 
 const DEFAULT_THEME = "emerald";
 
-const THEME_STORAGE_KEY = "app-theme";
+// باید دقیقاً همان کلیدی باشد که اسکریپت app/layout.js هنگام بارگذاری می‌خواند
+const THEME_STORAGE_KEY = "gym-theme";
+
 
 function getStoredTheme() {
   if (typeof window === "undefined") {

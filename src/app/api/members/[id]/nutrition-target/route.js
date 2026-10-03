@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
 import { auth as getSession } from "@/lib/auth/auth";
+import { currentPlanWhere } from "@/lib/plans/activePlan";
 
 function intInRange(value, min, max) {
   const n = Math.round(Number(value));
@@ -34,12 +35,7 @@ export async function POST(request, { params }) {
     const plan = await prisma.memberNutritionPlan.findFirst({
       where: {
         memberId,
-        isActive: true,
-        tuitionPeriod: {
-          isActive: true,
-          startDate: { lte: now },
-          endDate: { gte: now },
-        },
+        ...currentPlanWhere(now),
       },
       orderBy: { createdAt: "desc" },
       select: { id: true, coachId: true },

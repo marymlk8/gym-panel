@@ -527,14 +527,18 @@ export default function NutritionPlansPage() {
                     </div>
 
                     <div className="flex items-center justify-between gap-2">
-                      {/* اکشن اصلی */}
-                      <Link
-                        href={`/nutrition-plans/${plan.id}/assign${assignQuery}`}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary-900 px-3 text-xs font-bold text-white shadow-xs transition hover:bg-primary-800"
-                      >
-                        <UserPlus size={14} />
-                        <span>اختصاص به شاگرد</span>
-                      </Link>
+                      {/* اختصاص فقط وقتی فهرست از پرونده‌ی یک شاگرد باز شده باشد */}
+                      {assignQuery ? (
+                        <Link
+                          href={`/nutrition-plans/${plan.id}/assign${assignQuery}`}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary-900 px-3 text-xs font-bold text-white shadow-xs transition hover:bg-primary-800"
+                        >
+                          <UserPlus size={14} />
+                          <span>اختصاص به شاگرد</span>
+                        </Link>
+                      ) : (
+                        <span />
+                      )}
 
                       {/* اکشن‌های فرعی */}
                       <div className="flex items-center gap-1">

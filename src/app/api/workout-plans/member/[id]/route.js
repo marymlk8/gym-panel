@@ -25,7 +25,7 @@ async function checkAccess(user, plan) {
 
   const allowed =
     plan.coachId === scope.coachId ||
-    (await coachOwnsPeriod(scope.coachId, plan.tuitionPeriodId));
+    (plan.tuitionPeriodId != null && (await coachOwnsPeriod(scope.coachId, plan.tuitionPeriodId)));
 
   return allowed
     ? null

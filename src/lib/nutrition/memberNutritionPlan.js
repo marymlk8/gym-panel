@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { currentPlanWhere } from "@/lib/plans/activePlan";
 import {
   calculatePlanTotals,
   calculateShoppingList,
@@ -70,12 +71,7 @@ export function findMemberPlan(memberId, planId = null) {
       ? { id: planId, memberId }
       : {
           memberId,
-          isActive: true,
-          tuitionPeriod: {
-            isActive: true,
-            startDate: { lte: now },
-            endDate: { gte: now },
-          },
+          ...currentPlanWhere(now),
         },
     orderBy: { createdAt: "desc" },
     include: memberPlanInclude,

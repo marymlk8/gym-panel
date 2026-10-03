@@ -14,9 +14,9 @@ export default function ThemeSwitcher() {
   const [activeTheme, setActiveTheme] = useState(() => {
     if (typeof window === 'undefined') return 'emerald';
 
-    const saved = localStorage.getItem('gym_theme');
+    const saved = localStorage.getItem('gym-theme');
 
-    return saved && ['emerald', 'violet', 'stealth', 'volt'].includes(saved)
+    return saved && ['emerald', 'violet', 'berry', 'stealth', 'volt'].includes(saved)
       ? saved
       : 'emerald';
   });
@@ -29,7 +29,7 @@ export default function ThemeSwitcher() {
   const handleSelectTheme = (themeId) => {
     setActiveTheme(themeId);
     document.documentElement.setAttribute('data-theme', themeId);
-    localStorage.setItem('gym_theme', themeId);
+    localStorage.setItem('gym-theme', themeId);
   };
 
 

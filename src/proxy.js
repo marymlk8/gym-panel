@@ -16,6 +16,7 @@ const STAFF_PAGES = [
   "/payments",
   "/schedules",
   "/tuition",
+  "/plan-sales",
 ];
 
 // پنل اختصاصی مربی

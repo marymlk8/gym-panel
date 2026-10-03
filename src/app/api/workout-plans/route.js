@@ -94,6 +94,12 @@ export async function GET(request) {
       where.AND = [{ coachId: { in: coachIds } }];
     }
 
+    // ادمین/منشی: فقط برنامه‌های یک مربی (برای اختصاص برنامه‌ی خریداری‌شده)
+    const coachIdParam = Number(searchParams.get("coachId"));
+    if (ownCoachId == null && Number.isInteger(coachIdParam) && coachIdParam > 0) {
+      where.AND = [...(where.AND || []), { coachId: coachIdParam }];
+    }
+
     // -----------------------------
     // Assign mode
     // -----------------------------

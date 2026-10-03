@@ -6,6 +6,7 @@ import { calculatePlanTotals } from "@/lib/nutrition/calculator";
 import { estimatePlan } from "@/lib/workout/energyEstimate";
 import { calcBmi, calcAge, calcBmr } from "@/lib/nutrition/bodyCalculator";
 import { calculateEnergyBalance } from "@/lib/energy/calculateEnergyBalance";
+import { currentPlanWhere } from "@/lib/plans/activePlan";
 
 const ROLES = ["ADMIN", "RECEPTION", "COACH"];
 
@@ -36,12 +37,12 @@ export async function GET(_request, { params }) {
 
     const [nutritionPlan, workoutPlan] = await Promise.all([
       prisma.memberNutritionPlan.findFirst({
-        where: { memberId, isActive: true, tuitionPeriod: { isActive: true, startDate: { lte: now }, endDate: { gte: now } } },
+        where: { memberId, ...currentPlanWhere(now) },
         orderBy: { createdAt: "desc" },
         include: { days: { orderBy: { dayNumber: "asc" }, include: { meals: { include: { items: { include: { food: true } } } } } }, tuitionPeriod: { select: { id: true } } },
       }),
       prisma.memberWorkoutPlan.findFirst({
-        where: { memberId, isActive: true, tuitionPeriod: { isActive: true, startDate: { lte: now }, endDate: { gte: now } } },
+        where: { memberId, ...currentPlanWhere(now) },
         orderBy: { createdAt: "desc" },
         include: { days: { orderBy: { dayNumber: "asc" }, include: { exercises: true } }, tuitionPeriod: { select: { id: true } } },
       }),
@@ -50,10 +51,11 @@ export async function GET(_request, { params }) {
     if (auth.user?.role === "COACH") {
       const scope = await resolveCoachScope(auth.user);
       if (scope.response) return scope.response;
-      const periods = [nutritionPlan?.tuitionPeriod?.id, workoutPlan?.tuitionPeriod?.id].filter(Boolean);
-      for (const periodId of periods) {
-        const owns = await coachOwnsPeriod(scope.coachId, periodId);
-        const planOwner = [nutritionPlan?.coachId, workoutPlan?.coachId].includes(scope.coachId);
+      // برنامه‌ی خرید مستقل دوره ندارد؛ دسترسی فقط با مالکیتِ برنامه (مربیِ فروشنده) است.
+      const plansToCheck = [nutritionPlan, workoutPlan].filter(Boolean);
+      const planOwner = plansToCheck.some((plan) => plan.coachId === scope.coachId);
+      for (const plan of plansToCheck) {
+        const owns = plan.tuitionPeriodId != null && (await coachOwnsPeriod(scope.coachId, plan.tuitionPeriodId));
         if (!owns && !planOwner) return NextResponse.json({ error: "دسترسی به تحلیل این شاگرد مجاز نیست." }, { status: 403 });
       }
     }

@@ -322,7 +322,7 @@ function WorkoutPlansContent() {
                             <Eye size={16} />
                           </Link>
 
-                          {plan.isActive && (
+                          {plan.isActive && assignQuery && (
                             <Link
                               href={`/workout-plans/${plan.id}/assign${assignQuery}`}
                               title="اختصاص به شاگرد من"

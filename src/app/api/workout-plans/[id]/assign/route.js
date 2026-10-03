@@ -4,6 +4,7 @@ import { requireAuth } from "@/lib/auth/authGuard";
 import { resolveCoachScope, coachOwnsPeriod, coachPeriodScope } from "@/lib/auth/coachGuard";
 import { checkPlanPayment } from "@/lib/planPayments";
 import { coachCanUsePlan } from "@/lib/plans/visibility";
+import { loadAssignablePurchase } from "@/lib/planPurchases";
 
 const ASSIGN_ROLES = ["ADMIN", "RECEPTION", "COACH"];
 
@@ -164,13 +165,21 @@ export async function POST(request, { params }) {
     const body = await request.json();
 
     const memberId = Number(body.memberId);
-    const tuitionPeriodId = Number(body.tuitionPeriodId);
+
+    // منبع اختصاص: «خرید مستقل برنامه» (purchaseId) یا «دوره‌ی شهریه‌ی کلاس» (tuitionPeriodId)
+    const hasPurchase = body.purchaseId !== undefined && body.purchaseId !== null && body.purchaseId !== "";
+    const purchaseId = hasPurchase ? Number(body.purchaseId) : null;
+    const tuitionPeriodId = hasPurchase ? null : Number(body.tuitionPeriodId);
 
     if (!Number.isInteger(memberId) || memberId <= 0) {
       return errorResponse("شاگرد انتخاب‌شده معتبر نیست.");
     }
 
-    if (!Number.isInteger(tuitionPeriodId) || tuitionPeriodId <= 0) {
+    if (hasPurchase && (!Number.isInteger(purchaseId) || purchaseId <= 0)) {
+      return errorResponse("خرید برنامه انتخاب‌شده معتبر نیست.");
+    }
+
+    if (!hasPurchase && (!Number.isInteger(tuitionPeriodId) || tuitionPeriodId <= 0)) {
       return errorResponse("دوره شهریه انتخاب‌شده معتبر نیست.");
     }
 
@@ -196,7 +205,7 @@ export async function POST(request, { params }) {
           lastname: true,
         },
       }),
-      prisma.tuitionPeriod.findUnique({
+      hasPurchase ? Promise.resolve(null) : prisma.tuitionPeriod.findUnique({
         where: { id: tuitionPeriodId },
         select: {
           id: true,
@@ -229,7 +238,7 @@ export async function POST(request, { params }) {
       return errorResponse("شاگرد پیدا نشد.", 404);
     }
 
-    if (!tuitionPeriod) {
+    if (!hasPurchase && !tuitionPeriod) {
       return errorResponse("دوره شهریه پیدا نشد.", 404);
     }
 
@@ -237,14 +246,32 @@ export async function POST(request, { params }) {
     const scope = await resolveCoachScope(__auth.user);
     if (scope.response) return scope.response;
 
-    if (scope.coachId) {
+    // خرید مستقل: برنامه باید بابت همین خرید (مربیِ فروشنده) اختصاص یابد؛ دوره‌ی شهریه نقشی ندارد.
+    let purchase = null;
+    if (hasPurchase) {
+      const loaded = await loadAssignablePurchase(prisma, {
+        purchaseId,
+        memberId,
+        type: "WORKOUT_PLAN",
+      });
+      if (!loaded.ok) return errorResponse(loaded.error, loaded.status);
+      purchase = loaded;
+
+      const sellerCoachId = loaded.tuition.coachId;
+      if (scope.coachId && sellerCoachId !== scope.coachId) {
+        return errorResponse("این خرید متعلق به شاگردان شما نیست.", 403);
+      }
+      if (!coachCanUsePlan(template, sellerCoachId)) {
+        return errorResponse("این برنامه برای مربیِ این خرید در دسترس نیست.", 403);
+      }
+    } else if (scope.coachId) {
       if (!coachCanUsePlan(template, scope.coachId)) {
         return errorResponse("این برنامه برای شما در دسترس نیست.", 403);
       }
       if (!(await coachOwnsPeriod(scope.coachId, tuitionPeriod.id))) {
         return errorResponse("این شاگرد در کلاس‌های شما نیست.", 403);
       }
-    } else if (template.visibility === "PRIVATE") {
+    } else if (template.visibility === "PRIVATE" && !purchase) {
       // ادمین/منشی: برنامه‌ی خصوصی فقط به شاگرد مربیِ سازنده‌اش اختصاص می‌یابد.
       if (!(await coachOwnsPeriod(template.coachId, tuitionPeriod.id))) {
         return errorResponse(
@@ -257,19 +284,24 @@ export async function POST(request, { params }) {
     // قالبِ عمومیِ مربی دیگر: به کلاس مربی سازنده وابسته نیست و
     // برنامه‌ی اختصاص‌یافته به نام مربیِ اختصاص‌دهنده ثبت می‌شود.
     const isForeignTemplate =
-      Boolean(scope.coachId) && template.coachId !== scope.coachId;
+      Boolean(purchase) ||
+      (Boolean(scope.coachId) && template.coachId !== scope.coachId);
     const effectiveTemplateClassId = isForeignTemplate ? null : template.classId;
-    const planCoachId = scope.coachId ?? template.coachId;
+    // خرید مستقل: برنامه به نام مربیِ فروشنده (صاحب سهم) ثبت می‌شود.
+    const planCoachId = purchase
+      ? purchase.tuition.coachId
+      : scope.coachId ?? template.coachId;
 
     const now = new Date();
 
-    if (!tuitionPeriod.isActive) {
+    if (tuitionPeriod && !tuitionPeriod.isActive) {
       return errorResponse("دوره شهریه انتخاب‌شده فعال نیست.", 409);
     }
 
     if (
-      tuitionPeriod.startDate > now ||
-      tuitionPeriod.endDate < now
+      tuitionPeriod &&
+      (tuitionPeriod.startDate > now ||
+        tuitionPeriod.endDate < now)
     ) {
       return errorResponse(
         "دوره شهریه انتخاب‌شده در حال حاضر معتبر و فعال نیست.",
@@ -277,7 +309,7 @@ export async function POST(request, { params }) {
       );
     }
 
-    if (tuitionPeriod.memberId !== memberId) {
+    if (tuitionPeriod && tuitionPeriod.memberId !== memberId) {
       return errorResponse(
         "دوره شهریه انتخاب‌شده متعلق به این شاگرد نیست.",
         400
@@ -296,18 +328,21 @@ export async function POST(request, { params }) {
       );
     }
 
-    const existing = await prisma.memberWorkoutPlan.findUnique({
-      where: {
-        memberId_tuitionPeriodId: {
-          memberId,
-          tuitionPeriodId,
-        },
-      },
-      select: {
-        id: true,
-        title: true,
-      },
-    });
+    // خرید مستقل: یکتایی با tuitionItemId تضمین می‌شود (loadAssignablePurchase هم چک کرده).
+    const existing = purchase
+      ? null
+      : await prisma.memberWorkoutPlan.findUnique({
+          where: {
+            memberId_tuitionPeriodId: {
+              memberId,
+              tuitionPeriodId,
+            },
+          },
+          select: {
+            id: true,
+            title: true,
+          },
+        });
 
     if (existing) {
       return errorResponse(
@@ -317,7 +352,8 @@ export async function POST(request, { params }) {
     }
 
     // هشدار نرم: هزینه‌ی برنامه پرداخت نشده؛ با confirmUnpaid=true می‌شود ادامه داد.
-    if (body.confirmUnpaid !== true) {
+    // خرید مستقل خودش پرداخت‌شده است و نیازی به هشدار نیست.
+    if (!purchase && body.confirmUnpaid !== true) {
       const payment = await checkPlanPayment(prisma, {
         tuitionPeriodId,
         planType: "WORKOUT_PLAN",
@@ -343,8 +379,9 @@ export async function POST(request, { params }) {
           templateId: template.id,
           memberId,
           coachId: planCoachId,
-          classId: effectiveTemplateClassId ?? tuitionPeriod.classId ?? null,
-          tuitionPeriodId,
+          classId: effectiveTemplateClassId ?? tuitionPeriod?.classId ?? null,
+          tuitionPeriodId: purchase ? null : tuitionPeriodId,
+          tuitionItemId: purchase ? purchase.item.id : null,
           title: template.title,
           description: template.description,
           goal: template.goal,

@@ -138,6 +138,9 @@ export async function GET(request) {
               amount: true,
               sharePercent: true,
               coachShareAmount: true,
+              // برنامه‌ی اختصاص‌یافته بابت این ردیف (خرید مستقل برنامه)
+              workoutPlan: { select: { id: true, title: true } },
+              nutritionPlan: { select: { id: true, title: true } },
             },
             orderBy: { id: "asc" },
           },
@@ -165,6 +168,9 @@ export async function GET(request) {
               totalSessions: true,
               usedSessions: true,
               isActive: true,
+              // خریدهای مستقلِ قدیمی: برنامه از راه دوره‌ی بدون کلاس وصل شده
+              workoutPlans: { select: { id: true, title: true } },
+              nutritionPlans: { select: { id: true, title: true } },
             },
 
             orderBy: {

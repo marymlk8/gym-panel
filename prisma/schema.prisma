@@ -69,12 +69,12 @@ model Coach {
   // --- سهم باشگاه (استثنای اختصاصی این مربی) و قیمت برنامه‌ها ---
   // null یعنی «از تنظیمات سراسری باشگاه (ClubSetting) استفاده شود».
   // شهریه‌ی کلاس و برنامه‌ها دو مسیر جدا هستند؛ هرکدام یا درصدی (PERCENT) یا مبلغ ثابت (FIXED).
-  classShareType      ClubShareType?
-  classShareValue     Decimal?
-  planShareType       ClubShareType?
-  planShareValue      Decimal?
-  workoutPlanPrice    Decimal? // قیمت پیش‌فرض برنامه‌ی تمرینی این مربی (تومان)
-  nutritionPlanPrice  Decimal? // قیمت پیش‌فرض برنامه‌ی غذایی این مربی (تومان)
+  classShareType     ClubShareType?
+  classShareValue    Decimal?
+  planShareType      ClubShareType?
+  planShareValue     Decimal?
+  workoutPlanPrice   Decimal? // قیمت پیش‌فرض برنامه‌ی تمرینی این مربی (تومان)
+  nutritionPlanPrice Decimal? // قیمت پیش‌فرض برنامه‌ی غذایی این مربی (تومان)
 
   classes                Class[]
   memberWorkoutPlans     MemberWorkoutPlan[]
@@ -196,20 +196,20 @@ model Attendance {
 }
 
 model Tuition {
-  id             Int           @id @default(autoincrement())
-  memberId       Int
-  coachId        Int
-  classId        Int?
-  amount         Decimal
-  discountCodeId Int?
-  discountAmount Decimal       @default(0)
+  id                  Int           @id @default(autoincrement())
+  memberId            Int
+  coachId             Int
+  classId             Int?
+  amount              Decimal
+  discountCodeId      Int?
+  discountAmount      Decimal       @default(0)
   // بخشی از discountAmount که از سهم مربی کم می‌شود (اسنپ‌شات لحظه‌ی ثبت شهریه)
-  discountCoachAmount Decimal  @default(0)
-  paidAt         DateTime      @default(now())
-  paymentMethod  PaymentMethod
-  note           String?
-  deletedAt      DateTime?
-  editedAt       DateTime?
+  discountCoachAmount Decimal       @default(0)
+  paidAt              DateTime      @default(now())
+  paymentMethod       PaymentMethod
+  note                String?
+  deletedAt           DateTime?
+  editedAt            DateTime?
 
   class          Class?          @relation(fields: [classId], references: [id])
   coach          Coach           @relation(fields: [coachId], references: [id])
@@ -243,12 +243,12 @@ enum ClubShareType {
 // تنظیمات سراسری باشگاه (فقط یک رکورد با id = 1)
 // سهم باشگاه از شهریه‌ی کلاس و از برنامه‌ها، هرکدام جدا؛ null = تعریف نشده.
 model ClubSetting {
-  id             Int            @id @default(1)
-  classShareType ClubShareType?
+  id              Int            @id @default(1)
+  classShareType  ClubShareType?
   classShareValue Decimal?
-  planShareType  ClubShareType?
-  planShareValue Decimal?
-  updatedAt      DateTime       @updatedAt
+  planShareType   ClubShareType?
+  planShareValue  Decimal?
+  updatedAt       DateTime       @updatedAt
 }
 
 model TuitionItem {
@@ -263,6 +263,10 @@ model TuitionItem {
   createdAt        DateTime        @default(now())
 
   tuition Tuition @relation(fields: [tuitionId], references: [id], onDelete: Cascade)
+
+  // خرید مستقل برنامه: برنامه‌ی اختصاص‌یافته بابت همین ردیف (حداکثر یکی؛ بر اساس type)
+  workoutPlan   MemberWorkoutPlan?
+  nutritionPlan MemberNutritionPlan?
 
   @@index([tuitionId])
   @@index([type])
@@ -330,12 +334,12 @@ model MemberBodyMeasurement {
   wristRight      Float?
 
   // نتیجه‌ی محاسبه‌گر کالری (CalorieCalculator) — کد پروژه از این ستون‌ها استفاده می‌کند
-  bmr             Float?
-  tdee            Float?
-  targetCalories  Float?
-  goalType        String? // maintain | loss | gain
-  activityLevel   String? // SEDENTARY | LIGHT | MODERATE | HIGH | VERY_HIGH
-  calculatedAt    DateTime?
+  bmr            Float?
+  tdee           Float?
+  targetCalories Float?
+  goalType       String? // maintain | loss | gain
+  activityLevel  String? // SEDENTARY | LIGHT | MODERATE | HIGH | VERY_HIGH
+  calculatedAt   DateTime?
 
   member        Member        @relation(fields: [memberId], references: [id], onDelete: Cascade)
   tuitionPeriod TuitionPeriod @relation(fields: [tuitionPeriodId], references: [id], onDelete: Cascade)
@@ -392,18 +396,18 @@ enum PlanVisibility {
 }
 
 model WorkoutPlanTemplate {
-  id          Int      @id @default(autoincrement())
+  id          Int            @id @default(autoincrement())
   coachId     Int
   title       String
   description String?
   goal        String?
   daysPerWeek Int
-  isActive    Boolean  @default(true)
+  isActive    Boolean        @default(true)
   visibility  PlanVisibility @default(PRIVATE)
-  isFree      Boolean      @default(false)
+  isFree      Boolean        @default(false)
   price       Decimal?
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
   classId     Int?
 
   memberPlans MemberWorkoutPlan[]
@@ -505,14 +509,17 @@ model MemberWorkoutPlan {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   classId         Int?
-  tuitionPeriodId Int
+  // منبع برنامه: «دوره‌ی شهریه‌ی کلاس» یا «خرید مستقل برنامه» (TuitionItem)؛ دقیقاً یکی از این دو.
+  tuitionPeriodId Int?
+  tuitionItemId   Int?     @unique
 
   days          MemberWorkoutDay[]
   class         Class?              @relation(fields: [classId], references: [id])
   coach         Coach               @relation(fields: [coachId], references: [id])
   member        Member              @relation(fields: [memberId], references: [id], onDelete: Cascade)
   template      WorkoutPlanTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
-  tuitionPeriod TuitionPeriod       @relation(fields: [tuitionPeriodId], references: [id], onDelete: Cascade)
+  tuitionPeriod TuitionPeriod?      @relation(fields: [tuitionPeriodId], references: [id], onDelete: Cascade)
+  tuitionItem   TuitionItem?        @relation(fields: [tuitionItemId], references: [id], onDelete: Restrict)
 
   @@unique([memberId, tuitionPeriodId])
   @@index([templateId])
@@ -691,7 +698,9 @@ model MemberNutritionPlan {
   templateId      Int
   memberId        Int
   coachId         Int
-  tuitionPeriodId Int
+  // منبع برنامه: «دوره‌ی شهریه‌ی کلاس» یا «خرید مستقل برنامه» (TuitionItem)؛ دقیقاً یکی از این دو.
+  tuitionPeriodId Int?
+  tuitionItemId   Int?     @unique
   title           String
   description     String?
   isActive        Boolean  @default(true)
@@ -706,7 +715,8 @@ model MemberNutritionPlan {
   template      NutritionPlanTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
   member        Member                @relation(fields: [memberId], references: [id], onDelete: Cascade)
   coach         Coach                 @relation(fields: [coachId], references: [id])
-  tuitionPeriod TuitionPeriod         @relation(fields: [tuitionPeriodId], references: [id], onDelete: Cascade)
+  tuitionPeriod TuitionPeriod?        @relation(fields: [tuitionPeriodId], references: [id], onDelete: Cascade)
+  tuitionItem   TuitionItem?          @relation(fields: [tuitionItemId], references: [id], onDelete: Restrict)
   days          MemberNutritionDay[]
 
   @@unique([memberId, tuitionPeriodId])
@@ -923,17 +933,17 @@ model DiscountCode {
   bearer            DiscountBearer @default(CLUB)
   coachSharePercent Int            @default(0)
 
-  coachId           Int?
-  coach             Coach?         @relation(fields: [coachId], references: [id], onDelete: SetNull)
+  coachId Int?
+  coach   Coach? @relation(fields: [coachId], references: [id], onDelete: SetNull)
 
-  isActive          Boolean        @default(true)
-  expiresAt         DateTime?
-  maxUses           Int?
-  usedCount         Int            @default(0)
-  createdAt         DateTime       @default(now())
-  updatedAt         DateTime       @updatedAt
+  isActive  Boolean   @default(true)
+  expiresAt DateTime?
+  maxUses   Int?
+  usedCount Int       @default(0)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
-  tuitions          Tuition[]
+  tuitions Tuition[]
 
   @@index([coachId])
 }

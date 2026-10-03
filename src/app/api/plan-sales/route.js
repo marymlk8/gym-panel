@@ -1,67 +1,63 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
-import { getClubSetting } from "@/lib/clubSettings";
-import { ITEM_TYPES, ITEM_TYPE_LABELS, buildPlanSale, normalizeMoney, resolveShareRule, toNum } from "@/lib/tuitionShare";
+import {
+  PLAN_TYPES,
+  createPlanPurchase,
+  purchaseInclude,
+  quotePlan,
+  serializePurchase,
+} from "@/lib/planPurchases";
 
-const PLAN_TYPES = [ITEM_TYPES.WORKOUT_PLAN, ITEM_TYPES.NUTRITION_PLAN];
-const DEFAULT_PRICE_KEY = {
-  [ITEM_TYPES.WORKOUT_PLAN]: "workoutPlanPrice",
-  [ITEM_TYPES.NUTRITION_PLAN]: "nutritionPlanPrice",
-};
+const ROLES = ["ADMIN", "RECEPTION"];
 
-// GET /api/plan-sales — آخرین فروش‌های مستقل برنامه (پرداخت بدون کلاس)
-export async function GET() {
-  const auth = await requireAuth(["ADMIN", "RECEPTION"]);
+function planItemWhere(extra = {}) {
+  return {
+    type: { in: PLAN_TYPES },
+    tuition: { deletedAt: null, classId: null },
+    ...extra,
+  };
+}
+
+// GET /api/plan-sales?memberId=&status=AWAITING_ASSIGNMENT|ASSIGNED&limit=
+// فهرست خریدهای مستقل برنامه (هر ردیف = یک برنامه‌ی خریداری‌شده).
+export async function GET(request) {
+  const auth = await requireAuth(ROLES);
   if (auth.response) return auth.response;
 
   try {
-    const sales = await prisma.tuition.findMany({
-      where: {
-        deletedAt: null,
-        classId: null,
-        items: { some: { type: { in: PLAN_TYPES } } },
-      },
-      orderBy: { paidAt: "desc" },
-      take: 100,
-      include: {
-        member: { select: { id: true, firstname: true, lastname: true } },
-        coach: { select: { id: true, firstname: true, lastname: true } },
-        items: { select: { type: true, amount: true, coachShareAmount: true } },
-      },
+    const { searchParams } = new URL(request.url);
+    const memberId = Number(searchParams.get("memberId"));
+    const status = searchParams.get("status");
+    const limit = Math.min(Math.max(Number(searchParams.get("limit")) || 100, 1), 200);
+
+    const where = planItemWhere();
+    if (Number.isInteger(memberId) && memberId > 0) where.tuition.memberId = memberId;
+
+    const rows = await prisma.tuitionItem.findMany({
+      where,
+      orderBy: { tuition: { paidAt: "desc" } },
+      take: limit,
+      include: purchaseInclude,
     });
 
-    return NextResponse.json({
-      sales: sales.map((t) => {
-        const item = t.items.find((i) => PLAN_TYPES.includes(i.type)) || t.items[0];
-        const amount = toNum(t.amount) ?? 0;
-        const coachShare = toNum(item?.coachShareAmount) ?? 0;
-        return {
-          id: t.id,
-          paidAt: t.paidAt,
-          paymentMethod: t.paymentMethod,
-          note: t.note,
-          type: item?.type || null,
-          typeLabel: ITEM_TYPE_LABELS[item?.type] || "—",
-          amount,
-          coachShare,
-          clubShare: amount - coachShare,
-          member: t.member,
-          coach: t.coach,
-        };
-      }),
-    });
+    let purchases = rows.map(serializePurchase);
+    if (status === "AWAITING_ASSIGNMENT" || status === "ASSIGNED") {
+      purchases = purchases.filter((p) => p.status === status);
+    }
+
+    return NextResponse.json({ purchases, sales: purchases });
   } catch (error) {
     console.error("GET /api/plan-sales error:", error);
-    return NextResponse.json({ error: "خطا در دریافت فروش برنامه‌ها." }, { status: 500 });
+    return NextResponse.json({ error: "خطا در دریافت خرید برنامه‌ها." }, { status: 500 });
   }
 }
 
-// POST /api/plan-sales — ثبت فروش مستقل برنامه
-// body: { memberId, coachId, type: "WORKOUT_PLAN" | "NUTRITION_PLAN", price?, paymentMethod?, note? }
-// price خالی → قیمت پیش‌فرض برنامه‌ی همان مربی؛ price = 0 → رایگان (هدیه).
+// POST /api/plan-sales — ثبت خرید مستقل یک برنامه
+// body: { memberId, coachId, type: "WORKOUT_PLAN" | "NUTRITION_PLAN", paymentMethod?, note? }
+// مبلغ هرگز از کلاینت پذیرفته نمی‌شود: قیمت از پروفایل مربی و سهم از قانون باشگاه می‌آید.
 export async function POST(request) {
-  const auth = await requireAuth(["ADMIN", "RECEPTION"]);
+  const auth = await requireAuth(ROLES);
   if (auth.response) return auth.response;
 
   try {
@@ -72,86 +68,55 @@ export async function POST(request) {
     if (!Number.isInteger(memberId) || memberId <= 0) {
       return NextResponse.json({ error: "شاگرد را انتخاب کنید." }, { status: 400 });
     }
-    if (!Number.isInteger(coachId) || coachId <= 0) {
-      return NextResponse.json({ error: "مربی را انتخاب کنید." }, { status: 400 });
-    }
-    if (!PLAN_TYPES.includes(body.type)) {
-      return NextResponse.json({ error: "نوع برنامه معتبر نیست." }, { status: 400 });
-    }
 
-    const [member, coach] = await Promise.all([
-      prisma.member.findUnique({ where: { id: memberId }, select: { id: true } }),
-      prisma.coach.findUnique({
-        where: { id: coachId },
-        select: {
-          id: true,
-          planShareType: true,
-          planShareValue: true,
-          workoutPlanPrice: true,
-          nutritionPlanPrice: true,
-        },
-      }),
-    ]);
+    const member = await prisma.member.findUnique({ where: { id: memberId }, select: { id: true } });
     if (!member) return NextResponse.json({ error: "شاگرد پیدا نشد." }, { status: 404 });
-    if (!coach) return NextResponse.json({ error: "مربی پیدا نشد." }, { status: 404 });
 
-    const label = ITEM_TYPE_LABELS[body.type];
-    const hasPrice = body.price !== undefined && body.price !== null && body.price !== "";
-    let price;
-    if (hasPrice) {
-      price = normalizeMoney(body.price);
-      if (price === null) {
-        return NextResponse.json({ error: `قیمت ${label} باید عدد صحیح و غیرمنفی (تومان) باشد.` }, { status: 400 });
-      }
-    } else {
-      price = normalizeMoney(toNum(coach[DEFAULT_PRICE_KEY[body.type]]));
-      if (!price || price <= 0) {
-        return NextResponse.json(
-          { error: `قیمت ${label} برای این مربی تعریف نشده است؛ قیمت را وارد کنید یا در پروفایل مربی ثبت کنید.` },
-          { status: 400 }
-        );
-      }
+    const quote = await quotePlan(prisma, { coachId, type: body.type });
+    if (!quote.ok) {
+      return NextResponse.json({ error: quote.error, code: quote.code }, { status: quote.status });
     }
 
-    const clubSetting = await getClubSetting(prisma);
-    const planRule = resolveShareRule({
-      coachType: coach.planShareType,
-      coachValue: coach.planShareValue,
-      clubType: clubSetting.planShareType,
-      clubValue: clubSetting.planShareValue,
+    // جلوگیری از خرید تکراری (دوبار کلیک/ثبت دوباره): همان نوع برنامه از همان مربی که هنوز اختصاص نیافته.
+    const pendingKey = quote.type === "WORKOUT_PLAN" ? "workoutPlan" : "nutritionPlan";
+    const pending = await prisma.tuitionItem.findFirst({
+      where: planItemWhere({
+        type: quote.type,
+        [pendingKey]: null,
+        tuition: { deletedAt: null, classId: null, memberId, coachId },
+      }),
+      select: { id: true },
     });
-
-    const sale = buildPlanSale({ type: body.type, price, planRule });
-    const paymentMethod = ["CASH", "ONLINE", "POS"].includes(body.paymentMethod) ? body.paymentMethod : "CASH";
-
-    const tuition = await prisma.$transaction(async (tx) => {
-      const created = await tx.tuition.create({
-        data: {
-          memberId,
-          coachId,
-          classId: null,
-          amount: sale.total,
-          paymentMethod,
-          note: typeof body.note === "string" && body.note.trim() ? body.note.trim() : null,
+    if (pending) {
+      return NextResponse.json(
+        {
+          error: `برای این شاگرد ${quote.typeLabel} از «${quote.coach.name}» خریداری شده و هنوز اختصاص داده نشده است؛ ابتدا همان را اختصاص دهید.`,
+          code: "PENDING_PURCHASE_EXISTS",
+          purchaseId: pending.id,
         },
-      });
-      await tx.tuitionItem.create({ data: { ...sale.item, tuitionId: created.id } });
-      return created;
-    });
+        { status: 409 }
+      );
+    }
+
+    const { item } = await prisma.$transaction((tx) =>
+      createPlanPurchase(tx, { memberId, quote, paymentMethod: body.paymentMethod, note: body.note })
+    );
 
     return NextResponse.json(
       {
         success: true,
-        message: price === 0 ? `${label} به‌صورت رایگان ثبت شد.` : `فروش ${label} ثبت شد.`,
-        id: tuition.id,
-        amount: sale.total,
-        coachShare: sale.coachShare,
-        clubShare: sale.clubShare,
+        message: quote.free ? `${quote.typeLabel} (رایگان) ثبت شد.` : `خرید ${quote.typeLabel} ثبت شد.`,
+        id: item.id,
+        purchaseId: item.id,
+        type: quote.type,
+        amount: quote.price,
+        coachShare: quote.coachShare,
+        clubShare: quote.clubShare,
       },
       { status: 201 }
     );
   } catch (error) {
     console.error("POST /api/plan-sales error:", error);
-    return NextResponse.json({ error: "خطا در ثبت فروش برنامه." }, { status: 500 });
+    return NextResponse.json({ error: "خطا در ثبت خرید برنامه." }, { status: 500 });
   }
 }
