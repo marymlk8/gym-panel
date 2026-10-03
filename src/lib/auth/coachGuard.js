@@ -81,7 +81,7 @@ export async function resolveCoachScope(user) {
 /** آیا این دوره‌ی شهریه مربوط به یکی از کلاس‌های همین مربی است؟ */
 export async function coachOwnsPeriod(coachId, periodId) {
   const found = await prisma.tuitionPeriod.findFirst({
-    where: { id: periodId, class: { coachId } },
+    where: { id: periodId, ...coachPeriodScope(coachId) },
     select: { id: true },
   });
   return Boolean(found);
