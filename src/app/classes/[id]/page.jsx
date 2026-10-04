@@ -26,6 +26,7 @@ import {
   SEMI_PRIVATE_SLOT_CAPACITY,
 } from "@/lib/classConstants";
 import { toPersianDigits } from "@/lib/formatters";
+import ScheduleOverlapPreview from "@/components/classes/ScheduleOverlapPreview";
 import {
   Card,
   SectionHeader,
@@ -826,14 +827,24 @@ export default function ClassDetailsPage({ params }) {
                   })}
                 </select>
               </div>
-            ) : (
-              <div className="flex items-end">
+            ) : null}
+
+            <div className="md:col-span-4">
+              <ScheduleOverlapPreview
+                classId={classId}
+                dayOfWeek={dayOfWeek}
+                startTime={startTime}
+                endTime={endTime}
+              />
+            </div>
+
+            {isGroupClass && (
+              <div className="md:col-span-4">
                 <Button
                   type="submit"
                   disabled={!isClassActive || scheduleSubmitting}
-                  className="w-full h-10"
                 >
-                  {scheduleSubmitting ? "در حال ثبت..." : "افزودن برنامه"}
+                  {scheduleSubmitting ? "در حال ثبت..." : "ثبت برنامه"}
                 </Button>
               </div>
             )}
@@ -1264,6 +1275,15 @@ export default function ClassDetailsPage({ params }) {
                     />
                   </div>
                 </div>
+
+                <ScheduleOverlapPreview
+                  classId={classId}
+                  dayOfWeek={editDayOfWeek}
+                  startTime={editStartTime}
+                  endTime={editEndTime}
+                  excludeType={isGroupClass ? "CLASS" : "MEMBER"}
+                  excludeId={editingSchedule.id}
+                />
 
                 {!isGroupClass && (
                   <div>
