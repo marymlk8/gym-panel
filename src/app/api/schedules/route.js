@@ -43,7 +43,7 @@ export async function GET(request) {
       return NextResponse.json({ error: "شناسه کلاس نامعتبر است." }, { status: 400 });
     }
 
-    if (type && !["GROUP", "PRIVATE"].includes(type)) {
+    if (type && !["GROUP", "PRIVATE", "SEMI_PRIVATE"].includes(type)) {
       return NextResponse.json({ error: "نوع کلاس نامعتبر است." }, { status: 400 });
     }
 
@@ -110,7 +110,7 @@ export async function GET(request) {
       ...classSchedules.map((item) => ({
         id: item.id,
         scheduleType: "CLASS",
-        type: "GROUP",
+        type: item.class.type,
         dayOfWeek: item.dayOfWeek,
         dayName: DAYS[item.dayOfWeek] || "نامشخص",
         startTime: item.startTime,
@@ -126,7 +126,7 @@ export async function GET(request) {
       ...memberSchedules.map((item) => ({
         id: item.id,
         scheduleType: "MEMBER",
-        type: "PRIVATE",
+        type: item.class.type,
         dayOfWeek: item.dayOfWeek,
         dayName: DAYS[item.dayOfWeek] || "نامشخص",
         startTime: item.startTime,
