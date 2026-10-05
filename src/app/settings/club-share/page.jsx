@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Percent, Banknote } from "lucide-react";
-import { Alert, Button, Card, SectionHeader } from "@/components/ui";
+import { Alert, Button, Card, PageHeader, SectionHeader } from "@/components/ui";
+import BackToSettings from "@/components/settings/BackToSettings";
 import { Table, TableBody, TableCell, TableHead, TableRow } from "@/components/ui";
 import { toEnglishDigits, formatPersianNumber } from "@/lib/formatters";
 
@@ -220,8 +221,8 @@ export default function ClubSharePage() {
 
   return (
     <div dir="rtl" className="space-y-6">
-      <SectionHeader
-        eyebrow="FINANCE"
+      <PageHeader
+        back={<BackToSettings />}
         title="سهم باشگاه از شهریه"
         description="مشخص کنید از شهریه‌ی هر کلاس و قیمت برنامه‌ها چقدر سهم باشگاه است؛ بقیه به‌عنوان سهم مربی ثبت می‌شود."
       />

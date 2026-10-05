@@ -1,17 +1,16 @@
 import ThemeSettingsCard from "@/components/ThemeSettingsCard";
+import BackToSettings from "@/components/settings/BackToSettings";
+import { PageHeader } from "@/components/ui";
 
-export default function SettingsPage() {
+export default function ThemeSettingsPage() {
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="t-page-title">تنظیمات سیستم</h1>
-        <p className="t-caption mt-1">مدیریت بخش‌های بصری و سیستم باشگاه</p>
-      </div>
-
-      {/* بخش تم باشگاه */}
+    <div dir="rtl" className="space-y-6">
+      <PageHeader
+        back={<BackToSettings />}
+        title="ظاهر و تم"
+        description="رنگ‌بندی و حالت روشن/تیره‌ی پنل باشگاه."
+      />
       <ThemeSettingsCard />
-
-      {/* بقیه تنظیماتت در اینجا... */}
     </div>
   );
 }

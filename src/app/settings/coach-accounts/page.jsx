@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronRight, Copy, KeyRound, ShieldCheck, ShieldOff, UserPlus, Wand2 } from "lucide-react";
-import { Alert, Badge, Button, Card, Field, Input, SectionHeader } from "@/components/ui";
+import { Copy, KeyRound, ShieldCheck, ShieldOff, UserPlus, Wand2 } from "lucide-react";
+import { Alert, Badge, Button, Card, Field, Input, PageHeader, SectionHeader } from "@/components/ui";
+import BackToSettings from "@/components/settings/BackToSettings";
 import { Table, TableBody, TableCell, TableHead, TableRow } from "@/components/ui";
 import { formatPersianDate, formatPersianNumber } from "@/lib/formatters";
 
@@ -186,15 +187,11 @@ export default function CoachAccountsPage() {
 
   return (
     <div dir="rtl" className="space-y-6">
-      <SectionHeader
-        eyebrow="COACH ACCOUNTS"
+      <PageHeader
+        back={<BackToSettings />}
         title="حساب ورود مربی‌ها"
         description="برای هر مربی نام کاربری و رمز تعریف کنید تا بتواند وارد پنل مربی شود. می‌توانید رمز را تغییر دهید یا ورود را غیرفعال کنید."
       />
-
-      <Button href="/settings" variant="ghost">
-        <ChevronRight size={16} /> بازگشت به تنظیمات
-      </Button>
 
       {error && <Alert variant="danger">{error}</Alert>}
 

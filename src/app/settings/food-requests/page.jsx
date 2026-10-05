@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Alert, Button, PageHeader } from "@/components/ui";
+import { Table, TableBody, TableCell, TableHead, TableRow } from "@/components/ui";
+import BackToSettings from "@/components/settings/BackToSettings";
 
 export default function FoodRequestsPage() {
   const [pending, setPending] = useState([]);
@@ -63,87 +66,56 @@ export default function FoodRequestsPage() {
   }
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold text-slate-800">
-            مواد غذایی در انتظار تأیید
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            مربیان می‌توانند حین ساخت برنامه غذایی، ماده جدیدی اضافه کنند که
-            بلافاصله در همان برنامه قابل استفاده است؛ اینجا تأیید می‌کنید تا
-            در بانک سراسری (لیست همه مربی‌ها) هم قرار بگیرد.
-          </p>
-        </div>
-      </div>
+    <div dir="rtl" className="space-y-6">
+      <PageHeader
+        back={<BackToSettings />}
+        title="درخواست‌های غذایی"
+        description="مربیان حین ساخت برنامه‌ی غذایی می‌توانند ماده‌ی جدید اضافه کنند که بلافاصله در همان برنامه قابل استفاده است. اینجا تأیید می‌کنید تا در بانک سراسری (برای همه‌ی مربی‌ها) هم قرار بگیرد."
+      />
 
-      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-        <table className="w-full text-right text-sm">
-          <thead className="bg-slate-50 text-slate-600 text-xs font-semibold border-b">
-            <tr>
-              <th className="p-4">نام</th>
-              <th className="p-4">ثبت‌کننده</th>
-              <th className="p-4">تاریخ ثبت</th>
-              <th className="p-4 text-center">عملیات</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {loading ? (
-              <tr>
-                <td colSpan="4" className="p-6 text-center text-slate-400">
-                  در حال بارگذاری...
-                </td>
-              </tr>
-            ) : error ? (
-              <tr>
-                <td colSpan="4" className="p-6 text-center text-rose-500">
-                  {error}
-                </td>
-              </tr>
-            ) : pending.length === 0 ? (
-              <tr>
-                <td colSpan="4" className="p-6 text-center text-slate-400">
-                  هیچ موردی در انتظار تأیید نیست.
-                </td>
-              </tr>
-            ) : (
-              pending.map((item) => (
-                <tr key={item.id} className="hover:bg-slate-50/50 transition">
-                  <td className="p-4 font-bold text-slate-800">
-                    {item.name}
-                  </td>
-                  <td className="p-4 text-slate-600">
-                    {item.createdBy?.username || "مربی"}
-                  </td>
-                  <td className="p-4 text-slate-500 text-xs">
-                    {item.createdAt
-                      ? new Date(item.createdAt).toLocaleDateString("fa-IR")
-                      : "—"}
-                  </td>
-                  <td className="p-4 text-center">
-                    <div className="flex items-center justify-center gap-2">
-                      <button
-                        disabled={actingId === item.id}
-                        onClick={() => handleAction(item.id, "APPROVE")}
-                        className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3 py-1.5 rounded-lg font-medium transition disabled:opacity-50"
-                      >
-                        تأیید و افزودن
-                      </button>
-                      <button
-                        disabled={actingId === item.id}
-                        onClick={() => handleAction(item.id, "REJECT")}
-                        className="bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs px-3 py-1.5 rounded-lg font-medium transition disabled:opacity-50"
-                      >
-                        رد
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      {error && <Alert variant="danger">{error}</Alert>}
+
+      <Table>
+        <TableHead>
+          <TableRow>
+            <TableCell header>نام</TableCell>
+            <TableCell header>ثبت‌کننده</TableCell>
+            <TableCell header>تاریخ ثبت</TableCell>
+            <TableCell header className="text-center">عملیات</TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {loading ? (
+            <TableRow>
+              <TableCell colSpan={4} className="py-8 text-center text-[var(--text-muted)]">در حال بارگذاری...</TableCell>
+            </TableRow>
+          ) : pending.length === 0 ? (
+            <TableRow>
+              <TableCell colSpan={4} className="py-8 text-center text-[var(--text-muted)]">هیچ موردی در انتظار تأیید نیست.</TableCell>
+            </TableRow>
+          ) : (
+            pending.map((item) => (
+              <TableRow key={item.id}>
+                <TableCell className="font-bold text-[var(--foreground)]">{item.name}</TableCell>
+                <TableCell>{item.createdBy?.username || "مربی"}</TableCell>
+                <TableCell className="text-xs">
+                  {item.createdAt ? new Date(item.createdAt).toLocaleDateString("fa-IR") : "—"}
+                </TableCell>
+                <TableCell>
+                  <div className="flex items-center justify-center gap-2">
+                    <Button size="sm" disabled={actingId === item.id} onClick={() => handleAction(item.id, "APPROVE")}>
+                      تأیید و افزودن
+                    </Button>
+                    <Button size="sm" variant="secondary" disabled={actingId === item.id} onClick={() => handleAction(item.id, "REJECT")}>
+                      رد
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))
+          )}
+        </TableBody>
+      </Table>
     </div>
   );
 }

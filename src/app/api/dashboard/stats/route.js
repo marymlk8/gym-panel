@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
+import { countActiveMembers } from "@/lib/clubStats";
 
 function getChangePercent(current, previous) {
   if (previous === 0) {
@@ -60,18 +61,8 @@ export async function GET() {
 
     const totalMemberCount = await prisma.member.count();
 
-    const activeMemberCount = await prisma.member.count({
-      where: {
-        enrollments: {
-          some: {
-            isActive: true,
-            class: {
-              isActive: true,
-            },
-          },
-        },
-      },
-    });
+    // «فعال» = دوره‌ی شهریه‌ی کلاسِ معتبر؛ همان تعریف لیست شاگردان و صفحه‌ی «آمار و عملکرد»
+    const activeMemberCount = await countActiveMembers(prisma, now);
 
     // ثبت‌نام‌های فعال ایجادشده در هفته جاری
     const currentWeekMemberEnrollments =
