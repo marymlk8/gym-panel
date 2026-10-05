@@ -107,8 +107,8 @@ export default function Sidebar() {
           <div className="space-y-1">
             {groups.map((group) => {
               const isSingle = group.items.length === 1 && group.title === "اصلی";
-              const isOpen = isSingle || !collapsed.has(group.title) || hasActive;
               const hasActive = active?.group === group.title;
+              const isOpen = isSingle || !collapsed.has(group.title) || hasActive;
 
               return (
                 <div key={group.title}>
