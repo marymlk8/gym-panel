@@ -23,6 +23,17 @@ function RateBar({ value }) {
   );
 }
 
+function SortHeader({ k, sort, onSort, children }) {
+  return (
+    <th className="px-3 py-2 text-start font-medium">
+      <button onClick={() => onSort(k)} className="inline-flex items-center gap-1 hover:text-slate-900 focus-visible:outline focus-visible:outline-2">
+        {children}
+        {sort.key === k && <span aria-hidden>{sort.dir === "asc" ? "▲" : "▼"}</span>}
+      </button>
+    </th>
+  );
+}
+
 function Stat({ label, value }) {
   return (
     <div className="flex-1 min-w-[130px] border-s border-slate-200 ps-4 first:border-s-0 first:ps-0">
@@ -62,8 +73,29 @@ export default function PerformanceReportPage() {
   }, [start, end]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    let cancelled = false;
+
+    async function run() {
+      setLoading(true);
+      setError("");
+      try {
+        const qs = new URLSearchParams({ start, end: end + "T23:59:59.999" });
+        const res = await fetch("/api/reports/performance?" + qs);
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || "خطا در دریافت گزارش.");
+        if (!cancelled) setData(json);
+      } catch (e) {
+        if (!cancelled) setError(e.message);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    run();
+    return () => {
+      cancelled = true;
+    };
+  }, [start, end]);
 
   const rows = useMemo(() => {
     if (!data) return [];
@@ -77,16 +109,7 @@ export default function PerformanceReportPage() {
   const toggleSort = (key) =>
     setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: "desc" }));
 
-  const Th = ({ k, children }) => (
-    <th className="px-3 py-2 text-start font-medium">
-      <button onClick={() => toggleSort(k)} className="inline-flex items-center gap-1 hover:text-slate-900 focus-visible:outline focus-visible:outline-2">
-        {children}
-        {sort.key === k && <span aria-hidden>{sort.dir === "asc" ? "▲" : "▼"}</span>}
-      </button>
-    </th>
-  );
-
-  const input = "rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700";
+   const input = "rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700";
 
   return (
     <main dir="rtl" className="mx-auto max-w-6xl space-y-6 p-4 sm:p-8">
@@ -166,11 +189,11 @@ export default function PerformanceReportPage() {
               <tr>
                 <th className="px-3 py-2 text-start font-medium">{view === "coach" ? "مربی" : "کلاس"}</th>
                 {view === "class" && <th className="px-3 py-2 text-start font-medium">مربی</th>}
-                {view === "coach" && <Th k="classes">کلاس‌ها</Th>}
-                <Th k="attendanceRate">نرخ حضور</Th>
-                <Th k="evaluations">ارزیابی‌ها</Th>
-                <Th k="average">میانگین نمره</Th>
-                <Th k="revenue">درآمد (تومان)</Th>
+                {view === "coach" && <SortHeader k="classes" sort={sort} onSort={toggleSort}>کلاس‌ها</SortHeader>}
+                <SortHeader k="attendanceRate" sort={sort} onSort={toggleSort}>نرخ حضور</SortHeader>
+                <SortHeader k="evaluations" sort={sort} onSort={toggleSort}>ارزیابی‌ها</SortHeader>
+                <SortHeader k="average" sort={sort} onSort={toggleSort}>میانگین نمره</SortHeader>
+                <SortHeader k="revenue" sort={sort} onSort={toggleSort}>درآمد (تومان)</SortHeader>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
