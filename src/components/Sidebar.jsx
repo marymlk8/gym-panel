@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, Dumbbell, UserPlus, X } from "lucide-react";
 import { findActiveItem, menuFor } from "@/lib/navigation";
-import { navIcon } from "@/components/navIcons";
+import { NavIcon } from "@/components/navIcons";
 
 // Header با این رویداد منو را در موبایل باز/بسته می‌کند
 export const SIDEBAR_TOGGLE_EVENT = "gym:toggle-sidebar";
@@ -25,17 +25,6 @@ export default function Sidebar() {
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => new Set(COLLAPSED_BY_DEFAULT));
-
-  // گروهِ صفحه‌ی جاری همیشه باز است
-  useEffect(() => {
-    if (!active?.group) return;
-    setCollapsed((cur) => {
-      if (!cur.has(active.group)) return cur;
-      const next = new Set(cur);
-      next.delete(active.group);
-      return next;
-    });
-  }, [active?.group]);
 
   // باز/بسته کردن از دکمه‌ی Header + Escape
   useEffect(() => {
@@ -118,7 +107,7 @@ export default function Sidebar() {
           <div className="space-y-1">
             {groups.map((group) => {
               const isSingle = group.items.length === 1 && group.title === "اصلی";
-              const isOpen = isSingle || !collapsed.has(group.title);
+              const isOpen = isSingle || !collapsed.has(group.title) || hasActive;
               const hasActive = active?.group === group.title;
 
               return (
@@ -141,7 +130,6 @@ export default function Sidebar() {
                   {isOpen && (
                     <div className="space-y-0.5">
                       {group.items.map((item) => {
-                        const Icon = navIcon(item.icon);
                         const isActive = active?.href === item.href;
                         return (
                           <Link
@@ -158,7 +146,8 @@ export default function Sidebar() {
                             {isActive && (
                               <span className="absolute bottom-2 right-0 top-2 w-1 rounded-l-full bg-[var(--primary-800)]" />
                             )}
-                            <Icon
+                            <NavIcon
+                              name={item.icon}
                               size={18}
                               strokeWidth={isActive ? 2.3 : 1.9}
                               className={isActive ? "text-[var(--primary-800)]" : "text-[var(--text-muted)]"}
