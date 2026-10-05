@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
-import { resolveCoachScope, coachOwnsPeriod } from "@/lib/auth/coachGuard";
+import { resolveCoachScope, coachCanAccessMember } from "@/lib/auth/coachGuard";
 import { calculatePlanTotals } from "@/lib/nutrition/calculator";
 import { estimatePlan } from "@/lib/workout/energyEstimate";
 import { calcBmi, calcAge, calcBmr } from "@/lib/nutrition/bodyCalculator";
@@ -51,12 +51,10 @@ export async function GET(_request, { params }) {
     if (auth.user?.role === "COACH") {
       const scope = await resolveCoachScope(auth.user);
       if (scope.response) return scope.response;
-      // برنامه‌ی خرید مستقل دوره ندارد؛ دسترسی فقط با مالکیتِ برنامه (مربیِ فروشنده) است.
-      const plansToCheck = [nutritionPlan, workoutPlan].filter(Boolean);
-      const planOwner = plansToCheck.some((plan) => plan.coachId === scope.coachId);
-      for (const plan of plansToCheck) {
-        const owns = plan.tuitionPeriodId != null && (await coachOwnsPeriod(scope.coachId, plan.tuitionPeriodId));
-        if (!owns && !planOwner) return NextResponse.json({ error: "دسترسی به تحلیل این شاگرد مجاز نیست." }, { status: 403 });
+      // قبلاً فقط «برنامه‌های جاری» چک می‌شد؛ شاگردِ بدون برنامه برای هر مربی‌ای باز بود.
+      // حالا مالکیتِ خودِ شاگرد (کلاس / خرید مستقل / برنامه‌ی ثبت‌شده) شرط است.
+      if (!(await coachCanAccessMember(scope.coachId, memberId))) {
+        return NextResponse.json({ error: "دسترسی به تحلیل این شاگرد مجاز نیست." }, { status: 403 });
       }
     }
 

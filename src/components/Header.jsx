@@ -100,7 +100,7 @@ export default function Header() {
 
         <div className="hidden flex-1 justify-center md:flex">
           <div className="w-full max-w-xl">
-            <SearchFormHeader />
+            {role !== "COACH" && <SearchFormHeader />}
           </div>
         </div>
 
@@ -177,9 +177,11 @@ export default function Header() {
               </span>
             </div>
           </div>
-          <div className="mt-3">
-            <SearchFormHeader />
-          </div>
+          {role !== "COACH" && (
+            <div className="mt-3">
+              <SearchFormHeader />
+            </div>
+          )}
         </div>
       )}
 

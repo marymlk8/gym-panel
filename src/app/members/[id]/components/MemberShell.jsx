@@ -5,40 +5,43 @@ import MemberActionsWrapper from "../MemberActionsWrapper";
 import { MemberHeader, MemberTabs } from "./MemberOverview";
 import { makeSafeMember } from "@/lib/safeMember";
 import { buildHeaderMetrics, pickSavedEnergy } from "@/lib/memberHeaderMetrics";
+import { auth } from "@/lib/auth/auth";
+import { currentPlanWhere } from "@/lib/plans/activePlan";
+import CoachMemberShell from "./CoachMemberShell";
 
 /** هدر + تب‌های مشترک پرونده‌ی شاگرد برای صفحه‌های زیرمجموعه */
 export default async function MemberShell({ memberId, activeTab, children, workoutPlanId = null, nutritionPlanId = null }) {
   const id = Number(memberId);
   if (!Number.isInteger(id)) notFound();
 
+  // مربی پرونده‌ی کامل (کدملی، آدرس، شهریه...) نمی‌بیند؛ پوسته‌ی امن مخصوص خودش را می‌گیرد.
+  const session = await auth();
+  if (session?.user?.role === "COACH") {
+    return (
+      <CoachMemberShell
+        memberId={id}
+        activeTab={activeTab === "workout" || activeTab === "nutrition" || activeTab === "body" ? activeTab : "overview"}
+        workoutPlanId={workoutPlanId}
+        nutritionPlanId={nutritionPlanId}
+      >
+        {children}
+      </CoachMemberShell>
+    );
+  }
+
+  const now0 = new Date();
   const [member, workoutPlan, nutritionPlan, latestMeasurement, savedEnergyRow, activeNutrition] = await Promise.all([
     prisma.member.findUnique({
       where: { id },
       include: { tuitionPeriods: true },
     }),
     prisma.memberWorkoutPlan.findFirst({
-      where: {
-        memberId: id,
-        isActive: true,
-        tuitionPeriod: {
-          isActive: true,
-          startDate: { lte: new Date() },
-          endDate: { gte: new Date() },
-        },
-      },
+      where: { memberId: id, ...currentPlanWhere(now0) },
       orderBy: { createdAt: "desc" },
       select: { id: true },
     }),
     prisma.memberNutritionPlan.findFirst({
-      where: {
-        memberId: id,
-        isActive: true,
-        tuitionPeriod: {
-          isActive: true,
-          startDate: { lte: new Date() },
-          endDate: { gte: new Date() },
-        },
-      },
+      where: { memberId: id, ...currentPlanWhere(now0) },
       orderBy: { createdAt: "desc" },
       select: { id: true },
     }),

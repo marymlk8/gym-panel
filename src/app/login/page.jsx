@@ -26,12 +26,25 @@ export default function LoginPage() {
     });
 
     if (result?.error) {
-      setError("نام کاربری یا رمز عبور اشتباه است.");
+      setError(
+        result.error === "TOO_MANY_ATTEMPTS"
+          ? "تعداد تلاش‌های ناموفق زیاد بود. چند دقیقه بعد دوباره امتحان کنید."
+          : "نام کاربری یا رمز عبور اشتباه است."
+      );
       setLoading(false);
       return;
     }
 
-    const session = await fetch("/api/auth/session").then((res) => res.json());
+    let session = null;
+    try {
+      const sessionRes = await fetch("/api/auth/session", { cache: "no-store" });
+      if (!sessionRes.ok) throw new Error("session");
+      session = await sessionRes.json();
+    } catch {
+      setError("ورود انجام شد اما دریافت اطلاعات نشست ناموفق بود. صفحه را تازه کنید و دوباره امتحان کنید.");
+      setLoading(false);
+      return;
+    }
 
     // نقش‌های موجود در پروژه: ADMIN، RECEPTION، COACH
     if (session?.user?.role === "COACH") {

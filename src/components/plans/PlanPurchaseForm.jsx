@@ -121,12 +121,17 @@ export default function PlanPurchaseForm({ memberId = null, onCompleted }) {
   useEffect(() => {
     let active = true;
     fetch("/api/coaches", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => {
+        if (!r.ok) throw new Error("خطا در دریافت فهرست مربی‌ها.");
+        return r.json();
+      })
       .then((d) => {
         if (!active || !d) return;
         setCoaches(Array.isArray(d) ? d : d.coaches || []);
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (active) setError(err.message || "خطا در دریافت فهرست مربی‌ها.");
+      });
     return () => {
       active = false;
     };
@@ -138,9 +143,9 @@ export default function PlanPurchaseForm({ memberId = null, onCompleted }) {
     if (fixedMember || member || q.length < 2) return;
     let active = true;
     const t = setTimeout(() => {
-      fetch(`/api/members?search=${encodeURIComponent(q)}`, { cache: "no-store" })
+      fetch(`/api/members?search=${encodeURIComponent(q)}&pageSize=8`, { cache: "no-store" })
         .then((r) => r.json().catch(() => []))
-        .then((d) => active && setMemberResults(Array.isArray(d) ? d.slice(0, 8) : []))
+        .then((d) => active && setMemberResults(Array.isArray(d) ? d.slice(0, 8) : Array.isArray(d?.members) ? d.members.slice(0, 8) : []))
         .catch(() => {});
     }, 300);
     return () => {

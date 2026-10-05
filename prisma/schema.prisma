@@ -49,6 +49,9 @@ model Member {
   workoutPlans     MemberWorkoutPlan[]
   tuitions         Tuition[]
   tuitionPeriods   TuitionPeriod[]
+
+  @@index([phone])
+  @@index([lastname, firstname])
 }
 
 model Coach {
@@ -84,6 +87,7 @@ model Coach {
   nutritionPlanTemplates NutritionPlanTemplate[]
   MemberNutritionPlan    MemberNutritionPlan[]
   discountCodes          DiscountCode[]
+  payouts                CoachPayout[]
 }
 
 model Class {
@@ -384,6 +388,8 @@ model User {
   tuitionPeriodExtensions TuitionPeriodExtension[]
   createdNutritionFoods   NutritionFood[]
   createdExercises        Exercise[]
+  coachPayoutsCreated     CoachPayout[]            @relation("PayoutCreatedBy")
+  expensesCreated         Expense[]                @relation("ExpenseCreatedBy")
 }
 
 /// سطح دسترسی قالب برنامه (تمرینی/غذایی)
@@ -946,4 +952,76 @@ model DiscountCode {
   tuitions Tuition[]
 
   @@index([coachId])
+}
+
+// ======================================================
+// مالی باشگاه: تسویه با مربیان + هزینه‌های عمومی
+// ======================================================
+
+// روش پرداخت «خروجی‌ها» (جدا از PaymentMethod که مخصوص دریافت شهریه است)
+enum OutflowMethod {
+  CASH // نقدی
+  BANK_TRANSFER // واریز بانکی (پایا / ساتنا)
+  CARD_TO_CARD // کارت به کارت
+  POS // کارتخوان
+  CHEQUE // چک
+}
+
+enum ExpenseCategory {
+  RENT // اجاره و شارژ ساختمان
+  UTILITIES // آب، برق، گاز، تلفن، اینترنت
+  MAINTENANCE // تعمیرات دستگاه‌ها و تأسیسات
+  EQUIPMENT // خرید دستگاه و تجهیزات
+  SALARY // حقوق پرسنل (غیر از سهم مربیان؛ تسویه‌ی مربی‌ها فقط در CoachPayout)
+  SUPPLIES // اقلام مصرفی، شوینده، بوفه
+  MARKETING // تبلیغات و چاپ
+  TAX_AND_LEGAL // بیمه، مالیات، عوارض
+  OTHER
+}
+
+// پرداخت‌های باشگاه به مربیان (تسویه‌ی سهم مربی).
+// مانده‌ی مربی ذخیره نمی‌شود؛ همیشه محاسبه می‌شود:
+//   مانده = جمع TuitionItem.coachShareAmount (شهریه‌های حذف‌نشده) − جمع CoachPayout.amount (حذف‌نشده)
+model CoachPayout {
+  id            Int           @id @default(autoincrement())
+  coachId       Int
+  amount        Decimal       @db.Decimal(12, 0) // تومان صحیح
+  paidAt        DateTime      @default(now())
+  paymentMethod OutflowMethod @default(CASH)
+  referenceCode String? // شماره پیگیری فیش / شبا
+  note          String?
+  createdById   Int?
+  deletedAt     DateTime? // حذف نرم؛ گزارش‌ها deletedAt = null را می‌شمارند
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  // Restrict: با حذف مربی، سابقه‌ی مالی پاک نشود
+  coach     Coach @relation(fields: [coachId], references: [id], onDelete: Restrict)
+  createdBy User? @relation("PayoutCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([coachId, paidAt])
+  @@index([paidAt])
+  @@index([deletedAt])
+}
+
+// هزینه‌های عمومی باشگاه (اجاره، قبوض، تعمیرات، ...)
+model Expense {
+  id            Int             @id @default(autoincrement())
+  title         String
+  category      ExpenseCategory @default(OTHER)
+  amount        Decimal         @db.Decimal(12, 0) // تومان صحیح
+  expenseDate   DateTime        @default(now())
+  paymentMethod OutflowMethod   @default(CASH)
+  receiptUrl    String? // مسیر تصویر فاکتور (خروجی /api/upload)
+  note          String?
+  createdById   Int?
+  deletedAt     DateTime?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  createdBy User? @relation("ExpenseCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([category])
+  @@index([expenseDate])
+  @@index([deletedAt])
 }

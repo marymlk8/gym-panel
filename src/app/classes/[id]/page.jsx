@@ -106,7 +106,7 @@ export default function ClassDetailsPage({ params }) {
         fetch(`/api/classes/${classId}`, {
           cache: "no-store",
         }),
-        fetch("/api/members", {
+        fetch("/api/members?mode=options", {
           cache: "no-store",
         }),
       ]);

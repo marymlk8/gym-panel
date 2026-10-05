@@ -9,7 +9,7 @@ import Script from "next/script";
 const vazirmatn = localFont({
   src: "../fonts/Vazirmatn/Vazirmatn[wght].woff2",
   display: "swap",
-  weight: "300 800",
+  weight: "200 600",
   variable: "--font-vazirmatn",
 });
 

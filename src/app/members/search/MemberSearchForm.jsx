@@ -34,13 +34,21 @@ export default function MemberSearchForm() {
 
       // جستجو در API
       const res = await fetch(
-        `/api/members/search?q=${encodeURIComponent(search)}`
+        `/api/members?search=${encodeURIComponent(search)}&pageSize=8`,
+        { cache: "no-store" }
       );
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
-      if (res.ok && data.length > 0) {
-        setResults(data);
+      if (!res.ok) {
+        setMessage(data?.error || "خطا در جستجوی شاگرد.");
+        return;
+      }
+
+      const list = Array.isArray(data?.members) ? data.members : [];
+
+      if (list.length > 0) {
+        setResults(list);
       } else {
         setMessage("شاگردی با این مشخصات پیدا نشد.");
       }

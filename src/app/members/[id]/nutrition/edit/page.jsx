@@ -2,6 +2,8 @@ import { notFound, redirect } from "next/navigation";
 import prisma from "@/lib/prisma";
 import { auth } from "@/lib/auth/auth";
 import MemberShell from "../../components/MemberShell";
+import { currentPlanWhere, coachCanAccessMemberPlan } from "@/lib/plans/activePlan";
+import { getSessionCoach, coachOwnsPeriod } from "@/lib/auth/coachGuard";
 import NutritionPlanEditor from "./NutritionPlanEditor";
 
 /**
@@ -28,14 +30,16 @@ export default async function MemberNutritionEditPage({ params, searchParams }) 
     where:
       Number.isInteger(requested) && requested > 0
         ? { id: requested, memberId }
-        : {
-            memberId,
-            isActive: true,
-            tuitionPeriod: { isActive: true, startDate: { lte: now }, endDate: { gte: now } },
-          },
+        : { memberId, ...currentPlanWhere(now) },
     orderBy: { createdAt: "desc" },
-    select: { id: true },
+    select: { id: true, coachId: true, tuitionPeriodId: true },
   });
+
+  // مربی فقط برنامه‌ی خودش را ویرایش می‌کند (API هم همین را چک می‌کند).
+  if (plan && role === "COACH") {
+    const me = await getSessionCoach();
+    if (!me || !(await coachCanAccessMemberPlan(me.coachId, plan, coachOwnsPeriod))) notFound();
+  }
 
   return (
     <MemberShell memberId={memberId} activeTab="nutrition" nutritionPlanId={plan?.id ?? null}>

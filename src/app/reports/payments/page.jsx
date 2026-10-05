@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import moment from "moment-jalaali";
 import { formatPersianNumber, formatPersianDate } from "@/lib/formatters";
+import { monthLabel } from "@/lib/financeUi";
 import { BarChart3, CalendarDays, CreditCard, Filter, GraduationCap, Printer, RotateCcw, Search, Tag, Users, WalletCards } from "lucide-react";
 
 moment.loadPersian({ dialect: "persian-modern" });
@@ -36,7 +37,15 @@ export default function PaymentReportPage() {
   const [report, setReport] = useState(null); const [loading, setLoading] = useState(false); const [error, setError] = useState("");
 
   useEffect(() => {
-    Promise.all([fetch("/api/coaches", { cache: "no-store" }).then(r => r.json()), fetch("/api/classes", { cache: "no-store" }).then(r => r.json())]).then(([t, c]) => { setCoachs(Array.isArray(t) ? t : t.coaches || t.coachs || []); setClasses(Array.isArray(c) ? c : c.classes || []); }).catch(() => {});
+    const load = async (url) => {
+      const res = await fetch(url, { cache: "no-store" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "خطا در دریافت فیلترها.");
+      return data;
+    };
+    Promise.all([load("/api/coaches"), load("/api/classes")])
+      .then(([t, c]) => { setCoachs(Array.isArray(t) ? t : t.coaches || t.coachs || []); setClasses(Array.isArray(c) ? c : c.classes || []); })
+      .catch((e) => setError(e.message || "خطا در دریافت فیلترها."));
   }, []);
 
   function chooseQuick(id) { setQuick(id); if (id !== "custom") { const r = rangeFor(id); setStart(r[0].format("jYYYY/jMM/jDD")); setEnd(r[1].format("jYYYY/jMM/jDD")); } }
@@ -104,7 +113,7 @@ export default function PaymentReportPage() {
         <Section title="درآمد به تفکیک نوع" icon={WalletCards}><div className="grid grid-cols-1 gap-3 sm:grid-cols-3">{Object.values(summary.byType || {}).map(t => <div key={t.type} className="rounded-2xl border border-neutral-100 bg-neutral-50 p-4"><div className="text-xs font-bold text-neutral-500">{t.label}</div><div className="mt-2 text-lg font-extrabold text-neutral-800">{money(t.amount)} <span className="text-[11px] font-bold text-neutral-400">تومان</span></div><div className="mt-1 text-[11px] font-medium text-neutral-400">{money(t.count)} ردیف · سهم مربی: {money(t.coachShare)}</div></div>)}</div></Section>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <Section title="روند درآمد" icon={BarChart3}>{(summary.revenueTrend || []).length ? <div className="space-y-3">{summary.revenueTrend.map(x => { const max = Math.max(...summary.revenueTrend.map(y => y.amount), 1); return <div key={x.key}><div className="mb-1 flex justify-between text-xs font-bold text-neutral-500"><span>{x.key}</span><span>{money(x.amount)} تومان</span></div><div className="h-2 rounded-full bg-neutral-100"><div className="h-2 rounded-full bg-primary-500" style={{width:`${Math.max(2, Math.round(x.amount/max*100))}%`}}/></div></div>})}</div> : <Muted>داده‌ای برای روند وجود ندارد.</Muted>}</Section>
+          <Section title="روند درآمد" icon={BarChart3}>{(summary.revenueTrend || []).length ? <div className="space-y-3">{summary.revenueTrend.map(x => { const max = Math.max(...summary.revenueTrend.map(y => y.amount), 1); return <div key={x.key}><div className="mb-1 flex justify-between text-xs font-bold text-neutral-500"><span>{monthLabel(x.key)}</span><span>{money(x.amount)} تومان</span></div><div className="h-2 rounded-full bg-neutral-100"><div className="h-2 rounded-full bg-primary-500" style={{width:`${Math.max(2, Math.round(x.amount/max*100))}%`}}/></div></div>})}</div> : <Muted>داده‌ای برای روند وجود ندارد.</Muted>}</Section>
           <Section title="روش‌های پرداخت" icon={CreditCard}><div className="grid grid-cols-3 gap-3">{Object.entries(methods).map(([key,label]) => <div key={key} className="rounded-2xl border border-neutral-100 bg-neutral-50 p-4 text-center"><div className="text-xs font-bold text-neutral-500">{label}</div><div className="mt-2 text-lg font-extrabold text-neutral-800">{money(summary.paymentMethods?.[key]?.amount)}</div><div className="mt-1 text-[11px] text-neutral-400">{money(summary.paymentMethods?.[key]?.count)} تراکنش</div></div>)}</div></Section>
         </div>
 

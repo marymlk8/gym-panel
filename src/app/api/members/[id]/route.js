@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
 import { makeSafeMember } from "@/lib/safeMember";
+import { normalizeDigits, validateNationalCode, validatePhone } from "@/lib/validation";
 
 const EDUCATION_LEVELS = new Set([
   "STUDENT",
@@ -140,7 +141,7 @@ export async function PUT(request, { params }) {
     const body = await request.json();
     const current = await prisma.member.findUnique({
       where: { id },
-      select: { id: true, nationalCode: true },
+      select: { id: true, nationalCode: true, phone: true, emergencyPhone: true },
     });
 
     if (!current) {
@@ -152,14 +153,42 @@ export async function PUT(request, { params }) {
 
     const firstname = String(body.firstname || "").trim();
     const lastname = String(body.lastname || "").trim();
-    const nationalCode = String(body.nationalCode ?? current.nationalCode).trim();
-    const phone = String(body.phone || "").trim();
+    // GET ارقام را فارسی برمی‌گرداند و فرم همان را پس می‌فرستد؛ پس قبل از مقایسه نرمال می‌کنیم.
+    let nationalCode = normalizeDigits(body.nationalCode ?? current.nationalCode);
+    let phone = normalizeDigits(body.phone || "");
 
     if (!firstname || !lastname || !nationalCode || !phone) {
       return NextResponse.json(
         { error: "نام، نام خانوادگی، کد ملی و شماره تماس الزامی است." },
         { status: 400 }
       );
+    }
+
+    // فقط وقتی مقدار تغییر کرده سخت‌گیرانه چک می‌شود تا رکوردهای قدیمی (با داده‌ی ناقص) همچنان قابل ویرایش باشند.
+    if (nationalCode !== normalizeDigits(current.nationalCode)) {
+      const check = validateNationalCode(nationalCode);
+      if (check.error) return NextResponse.json({ error: check.error }, { status: 400 });
+      nationalCode = check.value;
+    }
+
+    if (phone !== normalizeDigits(current.phone)) {
+      const check = validatePhone(phone);
+      if (check.error) return NextResponse.json({ error: check.error }, { status: 400 });
+      phone = check.value;
+    }
+
+    let emergencyPhone;
+    if (body.emergencyPhone !== undefined) {
+      const raw = String(body.emergencyPhone || "").trim();
+      if (!raw) {
+        emergencyPhone = null;
+      } else if (normalizeDigits(raw) === normalizeDigits(current.emergencyPhone)) {
+        emergencyPhone = normalizeDigits(raw);
+      } else {
+        const check = validatePhone(raw, "شماره اضطراری");
+        if (check.error) return NextResponse.json({ error: check.error }, { status: 400 });
+        emergencyPhone = check.value;
+      }
     }
 
     const educationLevel = normalizeEducationLevel(
@@ -226,9 +255,7 @@ export async function PUT(request, { params }) {
           : undefined,
         nationalCode,
         phone,
-        emergencyPhone: body.emergencyPhone !== undefined
-          ? (body.emergencyPhone ? String(body.emergencyPhone).trim() : null)
-          : undefined,
+        emergencyPhone,
         educationLevel,
         educationField: body.educationField !== undefined
           ? (body.educationField ? String(body.educationField).trim() : null)

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
+import { resolveCoachScope, coachCanAccessMember } from "@/lib/auth/coachGuard";
 
 // مقدارهای هدفِ محاسبه‌گر (GOAL_OPTIONS) → سه مقدار ذخیره‌شده در پایگاه‌داده
 const GOAL_TO_STORED = {
@@ -24,6 +25,13 @@ export async function POST(request, { params }) {
     const id = Number((await params).id);
     if (!Number.isInteger(id) || id <= 0) {
       return NextResponse.json({ error: "شناسه شاگرد نامعتبر است." }, { status: 400 });
+    }
+
+    // مربی فقط روی شاگردهای خودش می‌تواند نتیجه‌ی محاسبه‌گر را ذخیره کند.
+    const scope = await resolveCoachScope(__auth.user);
+    if (scope.response) return scope.response;
+    if (scope.coachId && !(await coachCanAccessMember(scope.coachId, id))) {
+      return NextResponse.json({ error: "این شاگرد متعلق به شما نیست." }, { status: 403 });
     }
 
     const body = await request.json();

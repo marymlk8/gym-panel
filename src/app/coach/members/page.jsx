@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Search, Users } from "lucide-react";
 import { Alert, Button, Card, Input, SectionHeader, Select } from "@/components/ui";
@@ -97,7 +98,7 @@ function MembersInner() {
             <TableBody>
               {members.map((m) => (
                 <TableRow key={m.id}>
-                  <TableCell className="font-extrabold">{m.firstname} {m.lastname}</TableCell>
+                  <TableCell className="font-extrabold"><Link href={`/coach/members/${m.id}`} className="hover:underline">{m.firstname} {m.lastname}</Link></TableCell>
                   <TableCell dir="ltr">{m.phone}</TableCell>
                   <TableCell>{m.classes.map((c) => c.title).join("، ")}</TableCell>
                   <TableCell>{m.physicalLimitations || "—"}</TableCell>

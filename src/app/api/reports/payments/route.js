@@ -2,6 +2,15 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
 import { ITEM_TYPE_LABELS } from "@/lib/tuitionShare";
+import {
+  dateWhere,
+  fullName,
+  isPlanSale,
+  monthKey,
+  parseRange,
+  paymentCoachShare,
+  toNumber,
+} from "@/lib/finance";
 
 const PAYMENT_METHOD_LABELS = {
   CASH: "نقدی",
@@ -16,19 +25,6 @@ const CLASS_TYPE_LABELS = {
 };
 
 
-const PLAN_ITEM_TYPES = ["WORKOUT_PLAN", "NUTRITION_PLAN"];
-
-// فروش مستقل برنامه: بدون کلاس و همه‌ی ریز اقلام از نوع برنامه.
-// (شهریه‌ی کلاس که برنامه هم همراهش خریداری شده، همچنان «شهریه» حساب می‌شود.)
-function isPlanSale(p) {
-  return (
-    p.classId == null &&
-    Array.isArray(p.items) &&
-    p.items.length > 0 &&
-    p.items.every((it) => PLAN_ITEM_TYPES.includes(it.type))
-  );
-}
-
 // نام برنامه‌ی خریداری‌شده برای هر ریز اقلام (یا null اگر هنوز اختصاص نیافته)
 function planTitleOf(payment, item) {
   const periods = payment.tuitionPeriods || [];
@@ -41,24 +37,8 @@ function planTitleOf(payment, item) {
   return null;
 }
 
-function fullName(person) {
-  if (!person) return "بدون نام";
-  return `${person.firstname || ""} ${person.lastname || ""}`.trim() || "بدون نام";
-}
-
-function toNumber(value) {
-  if (!value) return 0;
-  return Number(value);
-}
-
 function round(value, digits = 1) {
   return Number(Number(value || 0).toFixed(digits));
-}
-
-function monthKey(date) {
-  const d = new Date(date);
-  if (Number.isNaN(d.getTime())) return null;
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
 export async function GET(request) {
@@ -71,45 +51,24 @@ export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
 
-    const startParam = searchParams.get("start");
-    const endParam = searchParams.get("end");
     const coachIdParam = searchParams.get("coachId");
     const classIdParam = searchParams.get("classId");
     const classType = searchParams.get("classType");
     const paymentMethod = searchParams.get("paymentMethod");
 
-    // اگر تاریخ داده نشده بود، پیش‌فرض کل ماه جاری
-    const startDate = startParam
-      ? new Date(startParam)
-      : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-
-    const endDate = endParam
-      ? new Date(endParam)
-      : new Date();
-
-    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
-      return NextResponse.json(
-        { error: "فرمت تاریخ ارسال شده نامعتبر است." },
-        { status: 400 }
-      );
+    // همان پارسر بازه‌ی گزارش مالی (end تا پایان همان روز؛ پیش‌فرض: ابتدای ماه تا الان)
+    const range = parseRange(searchParams, { defaultToMonth: true });
+    if (range.error) {
+      return NextResponse.json({ error: range.error }, { status: 400 });
     }
-
-    if (startDate > endDate) {
-      return NextResponse.json(
-        { error: "تاریخ شروع نمی‌تواند بعد از تاریخ پایان باشد." },
-        { status: 400 }
-      );
-    }
+    const { start: startDate, end: endDate } = range;
 
     const coachId = coachIdParam ? Number(coachIdParam) : null;
     const classId = classIdParam ? Number(classIdParam) : null;
 
     // شرط‌های فیلتر
     const where = {
-      paidAt: {
-        gte: startDate,
-        lte: endDate,
-      },
+      ...dateWhere("paidAt", startDate, endDate),
       deletedAt: null,
       ...(Number.isInteger(coachId) && coachId > 0 ? { coachId } : {}),
       ...(Number.isInteger(classId) && classId > 0 ? { classId } : {}),
@@ -237,9 +196,6 @@ export async function GET(request) {
     //  • پرداخت‌های قدیمی بدون ریز اقلام: سهم مربی تعریف‌نشده → صفر
     //  • ردیف با sharePercent = null: درصد برای مربی تعریف نشده بود → صفر
     // ------------------------------------------------------
-    const paymentCoachShare = (p) =>
-      (p.items || []).reduce((sum, it) => sum + toNumber(it.coachShareAmount), 0);
-
     const totalCoachShare = payments.reduce((sum, p) => sum + paymentCoachShare(p), 0);
     const totalClubShare = totalAmount - totalCoachShare;
 

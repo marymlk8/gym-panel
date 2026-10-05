@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
 import { ArrowRight, Link2, Plus, Printer, Save, Trash2, Unlink } from "lucide-react";
 import { Alert, Button, Card, Field, Input, SectionHeader, Textarea } from "@/components/ui";
 import { MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, LINK_TYPE_LABELS } from "@/lib/workout/muscleGroups.js";
@@ -60,6 +61,8 @@ function normalizePlan(data) {
 }
 
 export default function WorkoutPlanEditor({ planId }) {
+  const { data: session } = useSession();
+  const isCoachUser = session?.user?.role === "COACH";
   const [plan, setPlan] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -264,7 +267,7 @@ export default function WorkoutPlanEditor({ planId }) {
   <div className="flex flex-wrap gap-2">
     {plan.member?.id && (
       <Button
-        href={`/members/${plan.member.id}`}
+        href={isCoachUser ? `/coach/members/${plan.member.id}` : `/members/${plan.member.id}`}
         variant="ghost"
         icon={<ArrowRight size={17} />}
       >

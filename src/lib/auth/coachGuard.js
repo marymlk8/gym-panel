@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth/authGuard";
+import { auth } from "@/lib/auth/auth";
 import prisma from "@/lib/prisma";
 
 /**
@@ -100,4 +101,57 @@ export function coachPeriodScope(coachId) {
       { classId: null, tuition: { coachId } },
     ],
   };
+}
+
+
+/**
+ * مربیِ نشست جاری برای Server Componentها (صفحه‌ها، نه APIها).
+ * نقش و فعال‌بودن از دیتابیس چک می‌شود؛ اگر کاربر مربیِ معتبر نباشد null برمی‌گردد.
+ *
+ *   const me = await getSessionCoach();
+ *   if (!me) return <Notice>...</Notice>;
+ */
+export async function getSessionCoach() {
+  const session = await auth();
+  if (!session?.user?.id || session.user.role !== "COACH") return null;
+
+  const user = await prisma.user.findUnique({
+    where: { id: Number(session.user.id) },
+    select: { role: true, isActive: true, coachId: true },
+  });
+
+  if (!user?.isActive || user.role !== "COACH" || !user.coachId) return null;
+  return { coachId: user.coachId, userId: Number(session.user.id) };
+}
+
+/**
+ * آیا این شاگرد «شاگرد این مربی» حساب می‌شود؟ یکی از این سه حالت کافی است:
+ *  ۱) ثبت‌نام (فعال یا سابق) در یکی از کلاس‌های همین مربی؛
+ *  ۲) خرید مستقل برنامه از همین مربی (بدون کلاس)؛
+ *  ۳) برنامه‌ی تمرینی/غذایی‌ای که به نام همین مربی برایش ثبت شده.
+ * (مورد ۲ و ۳ برای شاگردانی است که فقط برنامه خریده‌اند و در هیچ کلاسی نیستند.)
+ */
+export async function coachCanAccessMember(coachId, memberId) {
+  if (!coachId || !memberId) return false;
+
+  const [enrollment, purchase, workoutPlan, nutritionPlan] = await Promise.all([
+    prisma.enrollment.findFirst({
+      where: { memberId, class: { coachId } },
+      select: { id: true },
+    }),
+    prisma.tuition.findFirst({
+      where: { memberId, coachId, classId: null, deletedAt: null },
+      select: { id: true },
+    }),
+    prisma.memberWorkoutPlan.findFirst({
+      where: { memberId, coachId },
+      select: { id: true },
+    }),
+    prisma.memberNutritionPlan.findFirst({
+      where: { memberId, coachId },
+      select: { id: true },
+    }),
+  ]);
+
+  return Boolean(enrollment || purchase || workoutPlan || nutritionPlan);
 }

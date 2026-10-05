@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
 import { ArrowRight, Link2, Plus, Save, Trash2, Unlink } from "lucide-react";
 import {
   Alert,
@@ -50,6 +51,8 @@ function createDays(daysPerWeek) {
 }
 
 export default function NewWorkoutPlanPage() {
+  const { data: session } = useSession();
+  const isCoachUser = session?.user?.role === "COACH";
   const [form, setForm] = useState({
     title: "",
     goal: "",
@@ -78,16 +81,30 @@ export default function NewWorkoutPlanPage() {
   useEffect(() => {
     let active = true;
 
+    // مدیر/منشی: فهرست همه‌ی مربی‌ها. مربی به /api/coaches دسترسی ندارد و
+    // فقط خودش را از /api/coach می‌گیرد (مثل صفحه‌های حضور و غیاب و برنامه‌ی کلاس‌ها).
     fetch("/api/coaches", { cache: "no-store" })
       .then(async (res) => {
+        if (res.status === 403) {
+          const own = await fetch("/api/coach", { cache: "no-store" });
+          const ownData = await own.json();
+          if (!own.ok) throw new Error(ownData.error || "خطا در دریافت اطلاعات مربی.");
+          return { coaches: ownData.coach ? [ownData.coach] : [] };
+        }
         const data = await res.json();
 
         if (!res.ok) {
           throw new Error(data.error || "خطا در دریافت فهرست مربی‌ها.");
         }
-
+        return data;
+      })
+      .then((data) => {
         if (active) {
-          setCoaches(Array.isArray(data.coaches) ? data.coaches : []);
+          const list = Array.isArray(data.coaches) ? data.coaches : [];
+          setCoaches(list);
+          if (list.length === 1) {
+            setForm((prev) => (prev.coachId ? prev : { ...prev, coachId: String(list[0].id) }));
+          }
         }
       })
       .catch((err) => {
@@ -378,11 +395,13 @@ export default function NewWorkoutPlanPage() {
             disabled={saving}
           />
 
-          <PlanPriceFields
-            value={price}
-            onChange={setPrice}
-            disabled={saving}
-          />
+          {!isCoachUser && (
+            <PlanPriceFields
+              value={price}
+              onChange={setPrice}
+              disabled={saving}
+            />
+          )}
 
           {/* اطلاعات اصلی برنامه */}
           <div className="grid gap-5 md:grid-cols-2">

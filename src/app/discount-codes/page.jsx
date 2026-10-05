@@ -60,11 +60,17 @@ export default function DiscountCodesPage() {
   useEffect(() => {
     let active = true;
     fetch("/api/coaches", { cache: "no-store" })
-      .then((res) => res.json().catch(() => ({})))
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "خطا در دریافت فهرست مربی‌ها.");
+        return data;
+      })
       .then((data) => {
         if (active) setCoaches(Array.isArray(data.coaches) ? data.coaches : []);
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (active) setError(err.message || "خطا در دریافت فهرست مربی‌ها.");
+      });
     return () => {
       active = false;
     };

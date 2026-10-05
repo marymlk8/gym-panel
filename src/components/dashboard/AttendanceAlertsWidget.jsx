@@ -12,7 +12,9 @@ const TUITION_HINTS = {
 };
 
 /* لینک مستقیم به فرم حضور همان جلسه (تاریخ میلادی YYYY-MM-DD) */
-function attendanceHref(item, member) {
+function attendanceHref(item, member, isCoach = false) {
+  // مربی به صفحه‌ی مدیریتی شاگرد دسترسی ندارد؛ مستقیم به فرم حضور و غیاب خودش می‌رود.
+  if (isCoach) return "/coach/attendance";
   const scheduleId =
     item.scheduleId != null ? String(item.scheduleId) : String(item.scheduleKey || "").split(":")[1] || "";
 
@@ -27,7 +29,7 @@ function attendanceHref(item, member) {
   return `/members/${member.id}?${params.toString()}#workspace-${item.classId}`;
 }
 
-export default function AttendanceAlertsWidget() {
+export default function AttendanceAlertsWidget({ isCoach = false }) {
   const [pending, setPending] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -196,7 +198,7 @@ export default function AttendanceAlertsWidget() {
                     return (
                       <Link
                         key={member.id}
-                        href={attendanceHref(item, member)}
+                        href={attendanceHref(item, member, isCoach)}
                         className="group inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-soft)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--foreground)] transition-all hover:border-[var(--primary-border)] hover:bg-[var(--primary-soft)] active:scale-95"
                       >
                         <span>{member.name}</span>

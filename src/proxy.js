@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
+import { getAuthSecret } from "@/lib/auth/secret";
+import { shouldUseSecureCookies } from "@/lib/auth/secureCookie";
 
 // صفحات عمومی
 const PUBLIC_PATHS = ["/login"];
 
 // فقط ADMIN
-const ADMIN_ONLY_PAGES = ["/reports", "/settings", "/discount-codes"];
+const ADMIN_ONLY_PAGES = ["/reports", "/settings", "/discount-codes", "/finance"];
 
 // ADMIN + RECEPTION
 const STAFF_PAGES = [
@@ -24,9 +26,17 @@ const COACH_HOME = "/coach";
 
 // صفحه‌های مشترکی که ویرایشگرها/فرم‌های مربی به آن‌ها لینک می‌دهند.
 // امنیت واقعی این‌ها در APIهاست (مربی فقط قالب/شاگرد خودش را می‌بیند و تغییر می‌دهد).
+//
+// نکته‌ی امنیتی: صفحه‌های زیر داده را مستقیم از prisma می‌خوانند، پس خودشان
+// (MemberShell / صفحه‌ی برنامه‌ی شاگرد / تغذیه‌ی شاگرد) برای نقش COACH مالکیت را چک می‌کنند.
 const COACH_SHARED_PAGES = [
-  /^\/workout-plans\/\d+(\/(edit|print|assign))?\/?$/,
+  // لیست و ساخت برنامه‌ی تمرینی + جزئیات/ویرایش/چاپ/اختصاص
+  /^\/workout-plans(\/new|\/\d+(\/(edit|print|assign))?)?\/?$/,
+  // برنامه‌ی تمرینیِ اختصاص‌یافته به یک شاگرد (id = شناسه‌ی MemberWorkoutPlan)
+  /^\/workout-plans\/member\/\d+\/?$/,
   /^\/nutrition-plans(\/new|\/\d+(\/(edit|print|assign))?)?\/?$/,
+  // برنامه‌ی غذاییِ اختصاص‌یافته به شاگرد (نمایش/ویرایش/چاپ)
+  /^\/members\/\d+\/nutrition(\/(edit|print))?\/?$/,
 ];
 
 /**
@@ -51,7 +61,9 @@ const COACH_API_PREFIXES = [
 ];
 
 // از زیرمسیرهای /api/members/ فقط این‌ها برای مربی باز است
-const COACH_MEMBER_API = /^\/api\/members\/\d+\/(attendance|evaluations)(\/|$)/;
+// (هر کدام داخل خودش مالکیتِ مربی روی شاگرد را چک می‌کند)
+const COACH_MEMBER_API =
+  /^\/api\/members\/\d+\/(attendance|evaluations|energy-balance|nutrition-target|body-measurements\/energy)(\/|$)/;
 
 function matchesPage(pathname, list) {
   return list.some(
@@ -83,8 +95,8 @@ export default async function proxy(req) {
   // 2. احراز هویت JWT.
   const token = await getToken({
     req,
-    secret: process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET,
-    secureCookie: process.env.NODE_ENV === "production",
+    secret: getAuthSecret(),
+    secureCookie: shouldUseSecureCookies(),
   });
 
   const role = token?.role;

@@ -6,6 +6,7 @@ import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Gift,
   LayoutDashboard,
   Users,
   Dumbbell,
@@ -28,6 +29,9 @@ import {
   History,
   Percent,
   ShoppingBag,
+  Banknote,
+  Receipt,
+  TrendingUp,
   X,
   Menu,
 } from "lucide-react";
@@ -147,6 +151,21 @@ const menuGroups = [
         icon: BarChart3,
       },
       {
+        href: "/finance/payouts",
+        label: "تسویه با مربیان",
+        icon: Banknote,
+      },
+      {
+        href: "/finance/expenses",
+        label: "هزینه‌های باشگاه",
+        icon: Receipt,
+      },
+      {
+        href: "/reports/finance",
+        label: "گزارش مالی کلی",
+        icon: TrendingUp,
+      },
+      {
         href: "/settings/club-share",
         label: "سهم باشگاه از شهریه",
         icon: Percent,
@@ -245,6 +264,11 @@ const coachMenuGroups = [
         icon: Apple,
       },
       {
+        href: "/coach/plan-purchases",
+        label: "خرید برنامه‌ی شاگردان",
+        icon: Gift,
+      },
+      {
         href: "/coach/body-measurements",
         label: "اندازه‌گیری بدن",
         icon: Ruler,
@@ -253,6 +277,16 @@ const coachMenuGroups = [
         href: "/coach/exercises",
         label: "بانک حرکات",
         icon: ListChecks,
+      },
+    ],
+  },
+  {
+    title: "مالی",
+    items: [
+      {
+        href: "/coach/finance",
+        label: "مالی من",
+        icon: WalletCards,
       },
     ],
   },

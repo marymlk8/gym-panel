@@ -1,4 +1,7 @@
 import { notFound } from "next/navigation";
+import { auth } from "@/lib/auth/auth";
+import { coachCanAccessMemberPlan } from "@/lib/plans/activePlan";
+import { getSessionCoach, coachOwnsPeriod } from "@/lib/auth/coachGuard";
 import NutritionPrintSheet from "@/components/nutrition/NutritionPrintSheet";
 import {
   findMemberPlan,
@@ -24,6 +27,12 @@ export default async function MemberNutritionPrintPage({ params, searchParams })
     Number.isInteger(planId) && planId > 0 ? planId : null
   );
   if (!plan) notFound();
+
+  const session = await auth();
+  if (session?.user?.role === "COACH") {
+    const me = await getSessionCoach();
+    if (!me || !(await coachCanAccessMemberPlan(me.coachId, plan, coachOwnsPeriod))) notFound();
+  }
 
   return (
     <NutritionPrintSheet

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import moment from "moment-jalaali";
 import { requireAuth } from "@/lib/auth/authGuard";
+import { validateNationalCode, validatePhone } from "@/lib/validation";
+import { parsePagination } from "@/lib/finance";
 
 moment.loadPersian({ dialect: "persian-modern", usePersianDigits: false });
 
@@ -75,8 +77,8 @@ export async function POST(request) {
 
     const firstname = String(body.firstname || "").trim();
     const lastname = String(body.lastname || "").trim();
-    const nationalCode = String(body.nationalCode || "").trim();
-    const phone = String(body.phone || "").trim();
+    const rawNationalCode = String(body.nationalCode || "").trim();
+    const rawPhone = String(body.phone || "").trim();
 
     if (!firstname || !lastname) {
       return NextResponse.json(
@@ -85,18 +87,39 @@ export async function POST(request) {
       );
     }
 
-    if (!nationalCode) {
+    if (!rawNationalCode) {
       return NextResponse.json(
         { error: "کد ملی الزامی است." },
         { status: 400 }
       );
     }
 
-    if (!phone) {
+    if (!rawPhone) {
       return NextResponse.json(
         { error: "شماره تماس الزامی است." },
         { status: 400 }
       );
+    }
+
+    const nationalCodeCheck = validateNationalCode(rawNationalCode);
+    if (nationalCodeCheck.error) {
+      return NextResponse.json({ error: nationalCodeCheck.error }, { status: 400 });
+    }
+    const nationalCode = nationalCodeCheck.value;
+
+    const phoneCheck = validatePhone(rawPhone);
+    if (phoneCheck.error) {
+      return NextResponse.json({ error: phoneCheck.error }, { status: 400 });
+    }
+    const phone = phoneCheck.value;
+
+    let emergencyPhone = null;
+    if (body.emergencyPhone && String(body.emergencyPhone).trim()) {
+      const emergencyCheck = validatePhone(body.emergencyPhone, "شماره اضطراری");
+      if (emergencyCheck.error) {
+        return NextResponse.json({ error: emergencyCheck.error }, { status: 400 });
+      }
+      emergencyPhone = emergencyCheck.value;
     }
 
     const educationLevel = normalizeEducationLevel(body.educationLevel ?? body.educationLevel);
@@ -159,9 +182,7 @@ export async function POST(request) {
         profileImage: body.profileImage || null,
         nationalCode,
         phone,
-        emergencyPhone: body.emergencyPhone
-          ? String(body.emergencyPhone).trim()
-          : null,
+        emergencyPhone,
         educationLevel,
         educationField: body.educationField
           ? String(body.educationField).trim()
@@ -214,6 +235,37 @@ export async function POST(request) {
   }
 }
 
+// فقط ستون‌های لازم برای لیست و جست‌وجو؛ آدرس، اطلاعات پزشکی، یادداشت‌ها و ... برنمی‌گردند.
+const LIST_SELECT = {
+  id: true,
+  firstname: true,
+  lastname: true,
+  fathername: true,
+  phone: true,
+  nationalCode: true,
+  profileImage: true,
+  level: true,
+  createdAt: true,
+};
+
+// برای dropdownها فقط همین چند ستون
+const OPTIONS_SELECT = {
+  id: true,
+  firstname: true,
+  lastname: true,
+  phone: true,
+};
+const OPTIONS_LIMIT = 5000;
+
+/**
+ * GET /api/members?search=&page=1&pageSize=50
+ *   → { members, total, page, pageSize, totalPages }   (pageSize حداکثر ۲۰۰)
+ *
+ * GET /api/members?mode=options[&search=]
+ *   → { members, total, truncated }
+ *   لیست سبک (id، نام، تلفن) بدون صفحه‌بندی، فقط برای انتخابگرهای dropdown.
+ *   حداکثر ۵۰۰۰ رکورد؛ اگر بیشتر بود truncated=true می‌شود.
+ */
 export async function GET(request) {
   const auth = await requireAuth(["ADMIN", "RECEPTION"]);
   if (auth.response) return auth.response;
@@ -221,22 +273,63 @@ export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search")?.trim() || "";
+    const optionsMode = searchParams.get("mode") === "options";
 
-    const members = await prisma.member.findMany({
-      where: search
-        ? {
+    // هر کلمه باید در یکی از فیلدها باشد؛ پس «علی رضایی» (نام + نام خانوادگی) هم پیدا می‌شود.
+    // ی/ک عربی (ي ك) به فارسی تبدیل می‌شوند تا با کیبوردهای مختلف جواب بدهد.
+    const tokens = search
+      .replace(/ي/g, "ی")
+      .replace(/ك/g, "ک")
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 5);
+
+    const where = tokens.length
+      ? {
+          AND: tokens.map((token) => ({
             OR: [
-              { firstname: { contains: search } },
-              { lastname: { contains: search } },
-              { nationalCode: { contains: search } },
-              { phone: { contains: search } },
+              { firstname: { contains: token } },
+              { lastname: { contains: token } },
+              { nationalCode: { contains: token } },
+              { phone: { contains: token } },
             ],
-          }
-        : undefined,
-      orderBy: { id: "desc" },
-    });
+          })),
+        }
+      : undefined;
 
-    return NextResponse.json(members);
+    if (optionsMode) {
+      const [rows, total] = await Promise.all([
+        prisma.member.findMany({
+          where,
+          select: OPTIONS_SELECT,
+          orderBy: { id: "desc" },
+          take: OPTIONS_LIMIT,
+        }),
+        prisma.member.count({ where }),
+      ]);
+      return NextResponse.json({ members: rows, total, truncated: total > rows.length });
+    }
+
+    const { page, pageSize, skip } = parsePagination(searchParams);
+
+    const [members, total] = await Promise.all([
+      prisma.member.findMany({
+        where,
+        select: LIST_SELECT,
+        orderBy: { id: "desc" },
+        skip,
+        take: pageSize,
+      }),
+      prisma.member.count({ where }),
+    ]);
+
+    return NextResponse.json({
+      members,
+      total,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    });
   } catch (error) {
     console.error("GET /api/members error:", error);
     return NextResponse.json(

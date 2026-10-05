@@ -161,7 +161,7 @@ function NewBodyMeasurementPageContent() {
         setLoadingMembers(true);
         setError("");
 
-        const response = await fetch("/api/members", {
+        const response = await fetch("/api/members?mode=options", {
           cache: "no-store",
         });
 

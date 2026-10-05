@@ -11,6 +11,9 @@ import {
   calculatePlanTotals,
 } from "@/lib/nutrition/calculator";
 import { findMemberPlan } from "@/lib/nutrition/memberNutritionPlan";
+import { notFound } from "next/navigation";
+import { coachCanAccessMemberPlan } from "@/lib/plans/activePlan";
+import { getSessionCoach, coachOwnsPeriod } from "@/lib/auth/coachGuard";
 import { formatPersianDate, formatPersianNumber } from "@/lib/formatters";
 
 export default async function MemberNutritionPage({ params, searchParams }) {
@@ -28,6 +31,12 @@ export default async function MemberNutritionPage({ params, searchParams }) {
 
   // منشی فقط می‌بیند و چاپ می‌گیرد؛ ویرایش برای ادمین و مربی است (چک واقعی در API)
   const role = session?.user?.role;
+
+  // مربی فقط برنامه‌ی متعلق به خودش را می‌بیند.
+  if (plan && role === "COACH") {
+    const me = await getSessionCoach();
+    if (!me || !(await coachCanAccessMemberPlan(me.coachId, plan, coachOwnsPeriod))) notFound();
+  }
   const canEdit = role === "ADMIN" || role === "COACH";
 
   const n = formatPersianNumber;

@@ -212,11 +212,6 @@ export async function POST(req) {
   try {
     const data = await req.json();
 
-    console.log(
-      "WORKOUT POST DATA:",
-      JSON.stringify(data, null, 2)
-    );
-
     // -----------------------------
     // Basic fields
     // -----------------------------
@@ -609,8 +604,9 @@ export async function POST(req) {
               daysPerWeek,
               isActive: data.isActive !== false,
               visibility,
-              isFree,
-              price,
+              // قیمت را فقط مدیر/منشی تعیین می‌کند؛ مربی همیشه رایگان/بدون قیمت ثبت می‌شود.
+              isFree: __auth.user.role === "COACH" ? false : isFree,
+              price: __auth.user.role === "COACH" ? null : price,
             },
           });
 

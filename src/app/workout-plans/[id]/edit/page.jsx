@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
 import { ArrowRight, Link2, Plus, Save, Trash2, Lock, Unlink } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 
@@ -80,6 +81,8 @@ function normalizeDay(day) {
 }
 
 export default function EditWorkoutPlanPage() {
+  const { data: session } = useSession();
+  const isCoachUser = session?.user?.role === "COACH";
   const params = useParams();
   const router = useRouter();
 
@@ -785,11 +788,13 @@ export default function EditWorkoutPlanPage() {
             disabled={saving}
           />
 
-          <PlanPriceFields
-            value={price}
-            onChange={setPrice}
-            disabled={saving}
-          />
+          {!isCoachUser && (
+            <PlanPriceFields
+              value={price}
+              onChange={setPrice}
+              disabled={saving}
+            />
+          )}
 
           {/* اطلاعات اصلی برنامه */}
 
