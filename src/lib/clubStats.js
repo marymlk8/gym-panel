@@ -65,7 +65,7 @@ function startOfDay(d) {
 export function isPeriodValid(period, today = startOfDay(new Date())) {
   const total = Number(period.totalSessions || 0) || 12;
   const used = Number(period.usedSessions || 0);
-  return Boolean(period.isActive) && startOfDay(period.endDate) >= today && used < total;
+  return Boolean(period.isActive) && startOfDay(period.startDate) <= today && startOfDay(period.endDate) >= today && used < total;
 }
 
 /** تعداد شاگردان فعال (سبک؛ بدون خواندن همه‌ی شاگردان) — همان تعریف loadMemberStates */
