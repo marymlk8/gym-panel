@@ -5,7 +5,7 @@ import { signIn, signOut, useSession } from "next-auth/react";
 import { LogIn, LogOut, Menu } from "lucide-react";
 import SearchFormHeader from "@/app/members/search/SearchFormHeader";
 import { findPageTitle } from "@/lib/navigation";
-import { navIcon } from "@/components/navIcons";
+import { NavIcon } from "@/components/navIcons";
 import { SIDEBAR_TOGGLE_EVENT } from "@/components/Sidebar";
 
 const roleLabels = { ADMIN: "مدیر", RECEPTION: "منشی", COACH: "مربی" };
@@ -21,8 +21,6 @@ export default function Header() {
   const initial = (user?.username || "ک").trim().charAt(0).toUpperCase();
 
   const title = findPageTitle(pathname, role);
-  const Icon = navIcon(title.icon);
-
   const logout = () => signOut({ callbackUrl: "/login" });
   const login = () => signIn("credentials", { callbackUrl: "/" });
   const toggleSidebar = () => window.dispatchEvent(new Event(SIDEBAR_TOGGLE_EVENT));
@@ -48,7 +46,7 @@ export default function Header() {
         {/* عنوان صفحه + گروه */}
         <div className="flex min-w-0 shrink-0 items-center gap-2.5">
           <div className="hidden h-9 w-9 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] sm:flex">
-            <Icon size={18} strokeWidth={2} />
+            <NavIcon name={title.icon} size={18} strokeWidth={2} />
           </div>
           <div className="min-w-0 leading-tight">
             {title.group && (
