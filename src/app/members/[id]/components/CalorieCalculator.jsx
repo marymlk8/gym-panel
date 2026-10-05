@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { AlertTriangle, Flame, Ruler, Utensils } from "lucide-react";
 import { formatPersianNumber, toPersianDigits } from "@/lib/formatters";
 import {
@@ -73,6 +74,10 @@ export default function CalorieCalculator({
   nutritionPlan = null,
   hasMeasurement = true,
 }) {
+  // منشی فقط مشاهده می‌کند؛ ثبت هدف کالری فقط برای مدیر و مربی است (API هم همین را اعمال می‌کند).
+  const { data: session } = useSession();
+  const canApplyTarget = session?.user?.role !== "RECEPTION";
+
   const router = useRouter();
   const n = formatPersianNumber;
 
@@ -542,6 +547,7 @@ export default function CalorieCalculator({
                     )}
                   </p>
 
+{canApplyTarget && (
                   <button
                     type="button"
                     onClick={applyToNutritionPlan}
@@ -556,6 +562,7 @@ export default function CalorieCalculator({
                           plan.target
                         )} کیلوکالری)`}
                   </button>
+)}
 
                   {saveState && (
                     <p

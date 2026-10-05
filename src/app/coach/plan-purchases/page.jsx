@@ -115,26 +115,57 @@ export default function CoachPlanPurchasesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const load = useCallback(async (nextStatus) => {
-    setLoading(true);
-    setError("");
-    try {
-      const qs = nextStatus ? `?status=${nextStatus}` : "";
-      const res = await fetch(`/api/coach/plan-purchases${qs}`, { cache: "no-store" });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "خطا در دریافت خریدها.");
-      setPurchases(data.purchases || []);
-      setAwaitingCount(data.awaitingCount || 0);
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setLoading(false);
-    }
+  // فقط درخواست؛ هیچ setState ای ندارد (برای استفاده‌ی امن داخل effect)
+  const fetchPurchases = useCallback(async (nextStatus) => {
+    const qs = nextStatus ? `?status=${nextStatus}` : "";
+    const res = await fetch(`/api/coach/plan-purchases${qs}`, { cache: "no-store" });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "خطا در دریافت خریدها.");
+    return data;
   }, []);
 
+  // بارگذاری مجدد از روی رویداد (مثلاً بعد از اختصاص برنامه)
+  const load = useCallback(
+    (nextStatus) => {
+      setLoading(true);
+      setError("");
+      return fetchPurchases(nextStatus)
+        .then((data) => {
+          setPurchases(data.purchases || []);
+          setAwaitingCount(data.awaitingCount || 0);
+        })
+        .catch((e) => setError(e.message))
+        .finally(() => setLoading(false));
+    },
+    [fetchPurchases]
+  );
+
+  // بارگذاری با تغییر فیلتر
   useEffect(() => {
-    load(status);
-  }, [load, status]);
+    let cancelled = false;
+    fetchPurchases(status)
+      .then((data) => {
+        if (cancelled) return;
+        setError("");
+        setPurchases(data.purchases || []);
+        setAwaitingCount(data.awaitingCount || 0);
+      })
+      .catch((e) => {
+        if (!cancelled) setError(e.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchPurchases, status]);
+
+  function changeStatus(next) {
+    if (next === status) return;
+    setLoading(true); // نشانگر «در حال دریافت» همان لحظه‌ی کلیک، نه داخل effect
+    setStatus(next);
+  }
 
   return (
     <div dir="rtl" className="space-y-6">
@@ -149,7 +180,7 @@ export default function CoachPlanPurchasesPage() {
           <Button
             key={f.key || "all"}
             variant={status === f.key ? "primary" : "ghost"}
-            onClick={() => setStatus(f.key)}
+            onClick={() => changeStatus(f.key)}
           >
             {f.label}
             {f.key === "AWAITING_ASSIGNMENT" && awaitingCount > 0 ? ` (${formatPersianNumber(awaitingCount)})` : ""}

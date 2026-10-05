@@ -93,23 +93,45 @@ export default function PlanPurchaseList({ memberId, refreshKey = 0 }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/plan-sales?memberId=${memberId}`, { cache: "no-store" });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "خطا در دریافت خریدهای برنامه.");
-      setPurchases(Array.isArray(data.purchases) ? data.purchases : []);
-      setError("");
-    } catch (err) {
-      setError(err.message || "خطا در دریافت خریدهای برنامه.");
-    } finally {
-      setLoading(false);
-    }
+  // فقط درخواست؛ هیچ setState ای ندارد (برای استفاده‌ی امن داخل effect)
+  const fetchPurchases = useCallback(async () => {
+    const res = await fetch(`/api/plan-sales?memberId=${memberId}`, { cache: "no-store" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "خطا در دریافت خریدهای برنامه.");
+    return Array.isArray(data.purchases) ? data.purchases : [];
   }, [memberId]);
 
+  // بارگذاری مجدد بعد از اختصاص برنامه (از رویداد)
+  const load = useCallback(
+    () =>
+      fetchPurchases()
+        .then((list) => {
+          setPurchases(list);
+          setError("");
+        })
+        .catch((err) => setError(err.message || "خطا در دریافت خریدهای برنامه."))
+        .finally(() => setLoading(false)),
+    [fetchPurchases]
+  );
+
   useEffect(() => {
-    load();
-  }, [load, refreshKey]);
+    let cancelled = false;
+    fetchPurchases()
+      .then((list) => {
+        if (cancelled) return;
+        setPurchases(list);
+        setError("");
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message || "خطا در دریافت خریدهای برنامه.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchPurchases, refreshKey]);
 
   if (loading) return <p className="text-xs font-bold text-text-muted">در حال دریافت خریدها...</p>;
   if (error) return <Alert variant="danger">{error}</Alert>;

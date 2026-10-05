@@ -51,7 +51,7 @@ export default function RootLayout({ children }) {
 </head>
 
       <body
-        className={`${vazirmatn.className} min-h-full bg-[var(--background)] text-[var(--foreground)] antialiased`}
+        className={`${vazirmatn.className} ${vazirmatn.variable} min-h-full bg-[var(--background)] text-[var(--foreground)] antialiased`}
       >
         <Providers>
           <Sidebar />

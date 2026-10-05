@@ -36,23 +36,45 @@ export default function PlanSalesPage() {
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("ALL");
 
-  const loadSales = useCallback(async () => {
-    try {
-      const res = await fetch("/api/plan-sales", { cache: "no-store" });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "خطا در دریافت فروش‌ها.");
-      setSales(Array.isArray(data.purchases) ? data.purchases : []);
-      setError("");
-    } catch (err) {
-      setError(err?.message || "خطا در دریافت فروش‌ها.");
-    } finally {
-      setLoading(false);
-    }
+  // فقط درخواست؛ هیچ setState ای ندارد (برای استفاده‌ی امن داخل effect)
+  const fetchSales = useCallback(async () => {
+    const res = await fetch("/api/plan-sales", { cache: "no-store" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "خطا در دریافت فروش‌ها.");
+    return Array.isArray(data.purchases) ? data.purchases : [];
   }, []);
 
+  // بارگذاری مجدد بعد از ثبت فروش جدید (از رویداد)
+  const loadSales = useCallback(
+    () =>
+      fetchSales()
+        .then((list) => {
+          setSales(list);
+          setError("");
+        })
+        .catch((err) => setError(err?.message || "خطا در دریافت فروش‌ها."))
+        .finally(() => setLoading(false)),
+    [fetchSales]
+  );
+
   useEffect(() => {
-    loadSales();
-  }, [loadSales]);
+    let cancelled = false;
+    fetchSales()
+      .then((list) => {
+        if (cancelled) return;
+        setSales(list);
+        setError("");
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err?.message || "خطا در دریافت فروش‌ها.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchSales]);
 
   const rows = useMemo(
     () => (filter === "ALL" ? sales : sales.filter((s) => s.status === filter)),

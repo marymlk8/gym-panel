@@ -160,10 +160,10 @@ function EmptyState({ title, description }) {
 
 function ClassCard({ enrollment }) {
   const schedules =
-    enrollment.class?.type === "PRIVATE"
-      ? enrollment.memberSchedules || []
-      : enrollment.class?.schedules || [];
-
+  enrollment.class?.type === "PRIVATE" ||
+  enrollment.class?.type === "SEMI_PRIVATE"
+    ? enrollment.memberSchedules || []
+    : enrollment.class?.schedules || [];
   return (
     <article className="group flex flex-col justify-between rounded-xl border border-slate-150 bg-slate-50/40 p-4 transition hover:border-slate-300 hover:bg-white">
       <div>
@@ -174,8 +174,12 @@ function ClassCard({ enrollment }) {
             </h3>
             <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-400">
               <span className="font-medium">
-                {enrollment.class?.type === "PRIVATE" ? "خصوصی" : "گروهی"}
-              </span>
+               {enrollment.class?.type === "PRIVATE"
+                 ? "خصوصی"
+                 : enrollment.class?.type === "SEMI_PRIVATE"
+                 ? "نیمه‌خصوصی"
+                 : "گروهی"}
+                    </span>
               <span>•</span>
               <span>ثبت‌نام: {formatDate(enrollment.createdAt)}</span>
             </div>

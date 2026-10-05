@@ -155,15 +155,11 @@ export default function PlanPurchaseForm({ memberId = null, onCompleted }) {
   }, [memberQuery, member, fixedMember]);
 
   // پیش‌فاکتور + فهرست برنامه‌های همان مربی، با تغییر مربی یا نوع
+  // (ریست انتخاب‌ها و نشانگر «در حال دریافت» در handler تغییر مربی/نوع انجام می‌شود، نه اینجا)
   useEffect(() => {
-    setTemplateId("");
-    setTemplates([]);
-    setQuote(null);
     if (!coachId) return;
 
     let active = true;
-    setQuoteLoading(true);
-    setTemplatesLoading(true);
 
     fetch(`/api/plan-sales/quote?coachId=${coachId}&type=${type}`, { cache: "no-store" })
       .then(async (r) => ({ ok: r.ok, data: await r.json().catch(() => ({})) }))
@@ -181,6 +177,25 @@ export default function PlanPurchaseForm({ memberId = null, onCompleted }) {
       active = false;
     };
   }, [coachId, type]);
+
+  // با تغییر مربی یا نوع برنامه: انتخاب قبلی پاک و دریافت جدید علامت‌گذاری می‌شود.
+  function resetPlanSelection(nextCoachId) {
+    setTemplateId("");
+    setTemplates([]);
+    setQuote(null);
+    setQuoteLoading(Boolean(nextCoachId));
+    setTemplatesLoading(Boolean(nextCoachId));
+  }
+
+  function handleCoachChange(value) {
+    setCoachId(value);
+    resetPlanSelection(value);
+  }
+
+  function handleTypeChange(value) {
+    setType(value);
+    resetPlanSelection(coachId);
+  }
 
   const selectedTemplate = useMemo(
     () => templates.find((t) => String(t.id) === String(templateId)) || null,
@@ -313,7 +328,7 @@ export default function PlanPurchaseForm({ memberId = null, onCompleted }) {
       <div className="grid gap-4 md:grid-cols-2">
         <div>
           <label className={labelCls}>مربی صاحب برنامه</label>
-          <Select value={coachId} onChange={(e) => setCoachId(e.target.value)} disabled={saving}>
+          <Select value={coachId} onChange={(e) => handleCoachChange(e.target.value)} disabled={saving}>
             <option value="">انتخاب مربی</option>
             {coaches.map((c) => (
               <option key={c.id} value={c.id}>
@@ -325,7 +340,7 @@ export default function PlanPurchaseForm({ memberId = null, onCompleted }) {
 
         <div>
           <span className={labelCls}>نوع برنامه</span>
-          <Segmented name="plan-type" value={type} onChange={setType} options={TYPE_OPTIONS} disabled={saving} />
+          <Segmented name="plan-type" value={type} onChange={handleTypeChange} options={TYPE_OPTIONS} disabled={saving} />
         </div>
       </div>
 

@@ -3,6 +3,8 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
+import { handleApiError } from "@/lib/api/response";
+import { quotePlan } from "@/lib/planPurchases";
 import { getGroupEnrollmentCutoff } from "@/lib/groupEnrollment";
 import { resolveDiscountCode } from "@/lib/discountCodes";
 import { planTuitionPeriod } from "@/lib/tuitionPeriods";
@@ -309,8 +311,8 @@ export async function POST(request) {
     }
 
     // ------------------------------------------------------
-    // برنامه‌های اضافه (هزینه‌ی جدا): قیمت پیش‌فرض از خود مربیِ کلاس می‌آید
-    // و فقط در صورت ارسال، با مبلغ دستی جایگزین می‌شود. درصد سهم همیشه از مربی خوانده می‌شود.
+    // برنامه‌های اضافه (هزینه‌ی جدا): قیمت و درصد سهم همیشه از پروفایل مربیِ کلاس خوانده می‌شود
+    // (مبلغ دستی پذیرفته نمی‌شود).
     // ------------------------------------------------------
     const coachFinance = await prisma.coach.findUnique({
       where: { id: selectedClass.coachId },
@@ -331,11 +333,6 @@ export async function POST(request) {
       [ITEM_TYPES.WORKOUT_PLAN]: "برنامه تمرینی",
       [ITEM_TYPES.NUTRITION_PLAN]: "برنامه غذایی",
     };
-    const DEFAULT_PRICE_KEY = {
-      [ITEM_TYPES.WORKOUT_PLAN]: "workoutPlanPrice",
-      [ITEM_TYPES.NUTRITION_PLAN]: "nutritionPlanPrice",
-    };
-
     const requestedPlans = [];
     const seenPlanTypes = new Set();
 
@@ -349,23 +346,14 @@ export async function POST(request) {
       if (seenPlanTypes.has(type)) continue;
       seenPlanTypes.add(type);
 
-      const hasOverride = raw.price !== undefined && raw.price !== null && raw.price !== "";
-      const price = hasOverride
-        ? normalizeMoney(raw.price)
-        : normalizeMoney(toNum(coachFinance?.[DEFAULT_PRICE_KEY[type]]));
-
-      if (!price || price <= 0) {
-        return NextResponse.json(
-          {
-            error: hasOverride
-              ? `قیمت ${PLAN_LABELS[type]} معتبر نیست.`
-              : `قیمت ${PLAN_LABELS[type]} برای این مربی تعریف نشده است؛ قیمت را وارد کنید یا در پروفایل مربی ثبت کنید.`,
-          },
-          { status: 400 }
-        );
+      // قیمت «فقط» از پروفایل مربیِ کلاس خوانده می‌شود؛ هر price ارسالی از کلاینت نادیده گرفته می‌شود.
+      // همان قانون صفحه‌ی فروش برنامه (quotePlan): اگر قیمت یا سهم تعریف نشده باشد، ثبت انجام نمی‌شود.
+      const quote = await quotePlan(prisma, { coachId: selectedClass.coachId, type });
+      if (!quote.ok) {
+        return NextResponse.json({ error: quote.error, code: quote.code }, { status: quote.status });
       }
 
-      requestedPlans.push({ type, price });
+      requestedPlans.push({ type, price: quote.price });
     }
 
     const normalizedPaymentMethod = ["CASH", "ONLINE", "POS"].includes(paymentMethod)
@@ -604,8 +592,6 @@ export async function POST(request) {
       { status: 201 }
     );
   } catch (error) {
-    console.error("POST /api/tuitions error:", error);
-
     if (error?.isDiscountError) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
@@ -617,16 +603,8 @@ export async function POST(request) {
         { status: 409 }
       );
     }
-console.error("POST /api/tuitions FULL ERROR:", error);
 
-return NextResponse.json(
-  {
-    error: "خطا در ثبت شهریه",
-    details: error?.message || String(error),
-    code: error?.code || null,
-    meta: error?.meta || null,
-  },
-  { status: 500 }
-);
+    // جزئیات فنی (نام جدول/ستون) فقط در development برگردانده می‌شود.
+    return handleApiError(error, "خطا در ثبت شهریه", "POST /api/tuitions error:");
   }
 }

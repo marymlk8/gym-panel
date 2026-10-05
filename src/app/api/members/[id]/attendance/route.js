@@ -2,7 +2,6 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
-import { auth } from "@/lib/auth/auth";
 import {
   VALID_STATUSES,
   SESSION_STATUSES,
@@ -25,16 +24,18 @@ function fail(code, message, status = 400) {
   return NextResponse.json({ error: message, code }, { status });
 }
 
-async function getOwnCoachId() {
-  const session = await auth();
-  if (session?.user?.role !== "COACH") return { ownCoachId: null };
+// مربی از روی user.id → coachId تعیین می‌شود (نه username داخل JWT).
+async function getOwnCoachId(user) {
+  if (user?.role !== "COACH") return { ownCoachId: null };
 
-  const coach = await prisma.coach.findFirst({
-    where: { user: { username: session.user.username } },
-    select: { id: true },
+  const row = await prisma.user.findUnique({
+    where: { id: Number(user.id) },
+    select: { coachId: true },
   });
-  if (!coach) return { error: fail("COACH_NOT_LINKED", "حساب کاربری به پرونده مربی متصل نشده است.", 404) };
-  return { ownCoachId: coach.id };
+  if (!row?.coachId) {
+    return { error: fail("COACH_NOT_LINKED", "حساب کاربری به پرونده مربی متصل نشده است.", 404) };
+  }
+  return { ownCoachId: row.coachId };
 }
 
 export async function GET(request, { params }) {
@@ -46,13 +47,18 @@ export async function GET(request, { params }) {
     const memberId = getId(resolvedParams);
     if (!memberId) return fail("INVALID_MEMBER", "شناسه شاگرد نامعتبر است.");
 
+    // مربی فقط ثبت‌نام و حضور و غیابِ کلاس‌های خودش را می‌بیند (قبلاً همه‌ی کلاس‌ها را می‌دید).
+    const own = await getOwnCoachId(__auth.user);
+    if (own.error) return own.error;
+    const classScope = own.ownCoachId ? { class: { coachId: own.ownCoachId } } : {};
+
     const [enrollments, attendances] = await Promise.all([
       prisma.enrollment.findMany({
-        where: { memberId, isActive: true },
+        where: { memberId, isActive: true, ...classScope },
         include: { class: { select: { id: true, title: true, type: true } } },
       }),
       prisma.attendance.findMany({
-        where: { memberId },
+        where: { memberId, ...classScope },
         orderBy: { date: "desc" },
         include: { class: { select: { id: true, title: true } } },
       }),
@@ -72,7 +78,7 @@ export async function POST(request, { params }) {
   const __auth = await requireAuth(["ADMIN", "RECEPTION", "COACH"]);
   if (__auth.response) return __auth.response;
 
-  const own = await getOwnCoachId();
+  const own = await getOwnCoachId(__auth.user);
   if (own.error) return own.error;
 
   try {

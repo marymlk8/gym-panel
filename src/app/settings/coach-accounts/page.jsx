@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ChevronRight, Copy, KeyRound, ShieldCheck, ShieldOff, UserPlus, Wand2 } from "lucide-react";
 import { Alert, Badge, Button, Card, Field, Input, SectionHeader } from "@/components/ui";
 import { Table, TableBody, TableCell, TableHead, TableRow } from "@/components/ui";
@@ -60,23 +60,29 @@ export default function CoachAccountsPage() {
   const [credentials, setCredentials] = useState(null); // فقط همین نشست، برای یادداشت رمز
   const [copied, setCopied] = useState(false);
 
-  const load = useCallback(async () => {
-    setError("");
-    try {
-      const res = await fetch("/api/settings/coach-accounts", { cache: "no-store" });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "خطا در دریافت حساب مربی‌ها.");
-      setAccounts(data.accounts || []);
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    load();
-  }, [load]);
+    let cancelled = false;
+    fetch("/api/settings/coach-accounts", { cache: "no-store" })
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "خطا در دریافت حساب مربی‌ها.");
+        return data;
+      })
+      .then((data) => {
+        if (cancelled) return;
+        setError("");
+        setAccounts(data.accounts || []);
+      })
+      .catch((e) => {
+        if (!cancelled) setError(e.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const counts = useMemo(() => {
     const c = { ALL: accounts.length, NONE: 0, ACTIVE: 0, INACTIVE: 0 };

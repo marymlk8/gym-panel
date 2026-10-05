@@ -214,7 +214,11 @@ model Tuition {
   note                String?
   deletedAt           DateTime?
   editedAt            DateTime?
+  // چه کسی پرداخت را حذف کرد (ردپای مالی)
+  deletedById         Int?
 
+  deletedBy      User?              @relation("TuitionDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
+  auditLogs      TuitionAuditLog[]
   class          Class?          @relation(fields: [classId], references: [id])
   coach          Coach           @relation(fields: [coachId], references: [id])
   member         Member          @relation(fields: [memberId], references: [id])
@@ -228,6 +232,35 @@ model Tuition {
   @@index([discountCodeId])
   @@index([paidAt])
   @@index([deletedAt])
+}
+
+enum TuitionAuditAction {
+  EDIT
+  DELETE
+}
+
+/// ردپای مالی پرداخت‌ها: هر ویرایش یا حذفِ یک پرداخت (چه کسی، کی، مقدار قبلی و جدید).
+/// با حذف کاربر، رکورد می‌ماند (userId خالی می‌شود).
+model TuitionAuditLog {
+  id                Int                @id @default(autoincrement())
+  tuitionId         Int
+  action            TuitionAuditAction
+  userId            Int?
+  // مقدار قبل و بعد از ویرایش (برای DELETE فقط مقدار قبل پر است)
+  fromPaymentMethod PaymentMethod?
+  toPaymentMethod   PaymentMethod?
+  fromNote          String?
+  toNote            String?
+  // مبلغ پرداخت در لحظه‌ی عملیات
+  amount            Decimal
+  createdAt         DateTime           @default(now())
+
+  tuition Tuition @relation(fields: [tuitionId], references: [id], onDelete: Cascade)
+  user    User?   @relation("TuitionAuditUser", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([tuitionId])
+  @@index([userId])
+  @@index([createdAt])
 }
 
 // ریز اقلام هر پرداخت. Tuition.amount همان «جمع کل» می‌ماند تا گزارش‌های قبلی نشکنند.
@@ -390,6 +423,8 @@ model User {
   createdExercises        Exercise[]
   coachPayoutsCreated     CoachPayout[]            @relation("PayoutCreatedBy")
   expensesCreated         Expense[]                @relation("ExpenseCreatedBy")
+  tuitionsDeleted         Tuition[]                @relation("TuitionDeletedBy")
+  tuitionAuditLogs        TuitionAuditLog[]        @relation("TuitionAuditUser")
 }
 
 /// سطح دسترسی قالب برنامه (تمرینی/غذایی)

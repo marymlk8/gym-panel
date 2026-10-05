@@ -60,7 +60,9 @@ export default function TodayScheduleCard({ schedule = {} }) {
   const studentCount = schedule.memberCount ?? schedule.studentCount;
 
   const status = getScheduleStatus(schedule.startTime, schedule.endTime);
-
+console.log("TodayScheduleCard schedule:", schedule);
+console.log("classType:", schedule.classType);
+console.log("type:", schedule.type);
   return (
     <Link
       href={schedule.classId ? `/classes/${schedule.classId}` : "#"}

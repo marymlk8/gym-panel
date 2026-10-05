@@ -78,21 +78,26 @@ export default function Dashboard() {
    * ------------------------------------------------------------------
    */
   useEffect(() => {
-    const now = moment();
+    // یک تیک بعد از mount؛ همان رفتار قبلی، ولی setState مستقیم داخل بدنه‌ی effect نیست.
+    const timer = setTimeout(() => {
+      const now = moment();
 
-    setCurrentDateText(
-      now.format("dddd، jD jMMMM jYYYY")
-    );
+      setCurrentDateText(
+        now.format("dddd، jD jMMMM jYYYY")
+      );
 
-    setGreetingText(
-      greetingFor(now.hour())
-    );
+      setGreetingText(
+        greetingFor(now.hour())
+      );
 
-    const randomIndex = Math.floor(
-      Math.random() * MOTIVATIONAL_QUOTES.length
-    );
+      const randomIndex = Math.floor(
+        Math.random() * MOTIVATIONAL_QUOTES.length
+      );
 
-    setQuote(MOTIVATIONAL_QUOTES[randomIndex]);
+      setQuote(MOTIVATIONAL_QUOTES[randomIndex]);
+    }, 0);
+
+    return () => clearTimeout(timer);
   }, []);
 
   const [todaySchedules, setTodaySchedules] = useState([]);

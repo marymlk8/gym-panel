@@ -10,6 +10,7 @@ import {
   toNum,
 } from "@/lib/tuitionShare";
 import { getClubSetting } from "@/lib/clubSettings";
+import { quotePlan } from "@/lib/planPurchases";
 
 // ==========================================================
 // POST /api/tuitions/plan-only
@@ -24,7 +25,7 @@ import { getClubSetting } from "@/lib/clubSettings";
 // دوره‌ی بدون کلاس فقط برای اختصاص برنامه به کار می‌رود؛ حضور و غیاب، هشدار سررسید
 // و شمارش کلاس‌ها بر پایه‌ی کلاس هستند و آن را نمی‌بینند.
 //
-// body: { memberId, coachId, plans: [{ type, price? }], validityDays?, paymentMethod?, note? }
+// body: { memberId, coachId, plans: [{ type }], validityDays?, paymentMethod?, note? }
 // ==========================================================
 
 const PLAN_TYPES = [ITEM_TYPES.WORKOUT_PLAN, ITEM_TYPES.NUTRITION_PLAN];
@@ -86,7 +87,7 @@ export async function POST(request) {
     if (!coach) return fail("مربی پیدا نشد.", 404);
 
     // ------------------------------------------------------
-    // برنامه‌های انتخاب‌شده؛ قیمت پیش‌فرض از مربی، با امکان قیمت دستی
+    // برنامه‌های انتخاب‌شده؛ قیمت فقط از پروفایل مربی (قیمت دستی پذیرفته نمی‌شود)
     // ------------------------------------------------------
     const plans = [];
     const seen = new Set();
@@ -97,21 +98,11 @@ export async function POST(request) {
       if (seen.has(type)) continue;
       seen.add(type);
 
-      const label = ITEM_TYPE_LABELS[type];
-      const hasOverride = raw.price !== undefined && raw.price !== null && raw.price !== "";
-      const price = hasOverride
-        ? normalizeMoney(raw.price)
-        : normalizeMoney(toNum(coach[PRICE_FIELD[type]]));
+      // قیمت «فقط» از پروفایل مربی خوانده می‌شود؛ هر price ارسالی از کلاینت نادیده گرفته می‌شود.
+      const quote = await quotePlan(prisma, { coachId, type });
+      if (!quote.ok) return NextResponse.json({ error: quote.error, code: quote.code }, { status: quote.status });
 
-      if (!price || price <= 0) {
-        return fail(
-          hasOverride
-            ? `قیمت ${label} معتبر نیست.`
-            : `قیمت ${label} برای این مربی تعریف نشده است؛ قیمت را وارد کنید یا در پروفایل مربی ثبت کنید.`
-        );
-      }
-
-      plans.push({ type, price });
+      plans.push({ type, price: quote.price });
     }
 
     if (plans.length === 0) return fail("حداقل یک برنامه (تمرینی یا غذایی) را انتخاب کنید.");

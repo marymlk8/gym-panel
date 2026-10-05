@@ -8,6 +8,9 @@ import { requireAuth } from "@/lib/auth/authGuard";
 //  PUT    ویرایش روش پرداخت و توضیح (مبلغ و تخفیف قابل ویرایش نیست)
 //  DELETE حذف نرم (soft delete): پرداخت به تاریخچه می‌رود و در گزارش‌ها نمی‌آید
 //
+// ردپای مالی: هر ویرایش/حذف در TuitionAuditLog ثبت می‌شود (چه کسی، کی، مقدار قبلی و جدید)
+// و Tuition.deletedById حذف‌کننده را نگه می‌دارد. مشاهده: GET /api/tuitions/[id]/audit (فقط ADMIN).
+//
 // قانون مشترک: اگر حتی یک جلسه از دوره‌ی این پرداخت استفاده شده باشد،
 // نه ویرایش مجاز است و نه حذف (هم‌راستا با دکمه‌های صفحه‌ی پرداخت‌ها).
 // ==========================================================
@@ -19,6 +22,11 @@ function fail(status, userMessage) {
   err.status = status;
   err.userMessage = userMessage;
   return err;
+}
+
+function toUserId(value) {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : null;
 }
 
 async function parseId(params) {
@@ -97,9 +105,11 @@ export async function PUT(request, { params }) {
     const note = typeof body.note === "string" && body.note.trim() ? body.note.trim() : null;
 
     const updated = await prisma.$transaction(async (tx) => {
-      await loadEditableTuition(tx, tuitionId, "ویرایش");
+      const before = await loadEditableTuition(tx, tuitionId, "ویرایش");
 
-      return tx.tuition.update({
+      const changed = before.paymentMethod !== body.paymentMethod || (before.note ?? null) !== note;
+
+      const row = await tx.tuition.update({
         where: { id: tuitionId },
         data: {
           paymentMethod: body.paymentMethod,
@@ -107,6 +117,24 @@ export async function PUT(request, { params }) {
           editedAt: new Date(),
         },
       });
+
+      // فقط وقتی چیزی واقعاً عوض شده لاگ می‌شود.
+      if (changed) {
+        await tx.tuitionAuditLog.create({
+          data: {
+            tuitionId,
+            action: "EDIT",
+            userId: toUserId(__auth.user?.id),
+            fromPaymentMethod: before.paymentMethod,
+            toPaymentMethod: body.paymentMethod,
+            fromNote: before.note ?? null,
+            toNote: note,
+            amount: before.amount,
+          },
+        });
+      }
+
+      return row;
     });
 
     return NextResponse.json({ success: true, tuition: updated }, { status: 200 });
@@ -131,7 +159,18 @@ export async function DELETE(_request, { params }) {
       // ۱) حذف نرم: در لیست اصلی و گزارش‌ها نمی‌آید، در تاریخچه «حذف‌شده» دیده می‌شود.
       await tx.tuition.update({
         where: { id: tuitionId },
-        data: { deletedAt: new Date() },
+        data: { deletedAt: new Date(), deletedById: toUserId(__auth.user?.id) },
+      });
+
+      await tx.tuitionAuditLog.create({
+        data: {
+          tuitionId,
+          action: "DELETE",
+          userId: toUserId(__auth.user?.id),
+          fromPaymentMethod: tuition.paymentMethod,
+          fromNote: tuition.note ?? null,
+          amount: tuition.amount,
+        },
       });
 
       // ۲) دوره‌های این پرداخت غیرفعال می‌شوند تا دوره‌ی «زنده»ای باقی نماند
@@ -142,6 +181,17 @@ export async function DELETE(_request, { params }) {
           data: { isActive: false },
         });
       }
+
+      // ۲-ب) خرید مستقل برنامه: برنامه‌ی اختصاص‌یافته بابت این پرداخت هم غیرفعال شود؛
+      //      وگرنه پرداخت حذف می‌شود ولی شاگرد برنامه را رایگان نگه می‌دارد.
+      await tx.memberWorkoutPlan.updateMany({
+        where: { tuitionItem: { tuitionId } },
+        data: { isActive: false },
+      });
+      await tx.memberNutritionPlan.updateMany({
+        where: { tuitionItem: { tuitionId } },
+        data: { isActive: false },
+      });
 
       // ۳) اگر کد تخفیف استفاده شده بود، یک ظرفیت به آن برگردد.
       if (tuition.discountCodeId) {

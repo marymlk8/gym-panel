@@ -25,6 +25,7 @@ import {
   Alert,
   EmptyState
 } from "@/components/ui";
+import ScheduleOverview from "@/components/classes/ScheduleOverview";
 
 const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 400;
@@ -189,6 +190,9 @@ export default function ClassesPage() {
             </Button>
           </div>
         </Card>
+
+        {/* وضعیت برنامه باشگاه: ظرفیت و شلوغی هفته، قبل از ساخت کلاس یا برنامه‌ی جدید */}
+        <ScheduleOverview refreshToken={classes} />
 
         {/* ۳. نوار جستجو و تاگل کلاس‌های فعال/سابق */}
         <Card className="p-4">

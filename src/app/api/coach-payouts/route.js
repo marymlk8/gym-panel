@@ -111,31 +111,54 @@ export async function POST(request) {
     const coach = await prisma.coach.findUnique({ where: { id: coachId }, select: { id: true } });
     if (!coach) return apiError("مربی پیدا نشد.", 404);
 
-    const [current] = await getCoachBalances(prisma, { coachId });
-    const balanceBefore = current?.balance ?? 0;
+    // چک مانده و ثبت تسویه در یک تراکنش Serializable: دوبار کلیک یا دو درخواست هم‌زمان
+    // نمی‌تواند هر دو از یک «مانده» عبور کنند.
+    let created;
+    let balanceBefore;
+    try {
+      ({ created, balanceBefore } = await prisma.$transaction(
+        async (tx) => {
+          const [current] = await getCoachBalances(tx, { coachId });
+          const balance = current?.balance ?? 0;
 
-    if (amount > balanceBefore && body.confirmOverpay !== true) {
-      return apiError(
-        balanceBefore > 0
-          ? "مبلغ وارد شده از مانده‌ی طلب مربی بیشتر است."
-          : "طلبی برای این مربی باقی نمانده است؛ این پرداخت بیش‌پرداخت حساب می‌شود.",
-        409,
-        { code: "OVERPAY", balance: balanceBefore, requiresConfirmation: true }
-      );
+          if (amount > balance && body.confirmOverpay !== true) {
+            const signal = new Error("OVERPAY");
+            signal.overpayBalance = balance;
+            throw signal;
+          }
+
+          const row = await tx.coachPayout.create({
+            data: {
+              coachId,
+              amount,
+              paidAt,
+              paymentMethod,
+              referenceCode: ref.value,
+              note: note.value,
+              createdById: positiveIntOrNull(auth.user.id),
+            },
+            include: PAYOUT_INCLUDE,
+          });
+          return { created: row, balanceBefore: balance };
+        },
+        { isolationLevel: "Serializable", timeout: 15000 }
+      ));
+    } catch (txError) {
+      if (txError?.overpayBalance !== undefined) {
+        const balance = txError.overpayBalance;
+        return apiError(
+          balance > 0
+            ? "مبلغ وارد شده از مانده‌ی طلب مربی بیشتر است."
+            : "طلبی برای این مربی باقی نمانده است؛ این پرداخت بیش‌پرداخت حساب می‌شود.",
+          409,
+          { code: "OVERPAY", balance, requiresConfirmation: true }
+        );
+      }
+      if (txError?.code === "P2034") {
+        return apiError("هم‌زمان عملیات دیگری روی حساب این مربی انجام شد. لطفاً دوباره تلاش کنید.", 409);
+      }
+      throw txError;
     }
-
-    const created = await prisma.coachPayout.create({
-      data: {
-        coachId,
-        amount,
-        paidAt,
-        paymentMethod,
-        referenceCode: ref.value,
-        note: note.value,
-        createdById: positiveIntOrNull(auth.user.id),
-      },
-      include: PAYOUT_INCLUDE,
-    });
 
     return apiSuccess({ payout: serializePayout(created), balance: balanceBefore - amount }, 201);
   } catch (error) {

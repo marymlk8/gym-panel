@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
-import { auth as getSession } from "@/lib/auth/auth";
 import { currentPlanWhere } from "@/lib/plans/activePlan";
 
 function intInRange(value, min, max) {
@@ -11,8 +10,9 @@ function intInRange(value, min, max) {
 
 // POST /api/members/[id]/nutrition-target
 // ثبت هدف کالری و ماکروی روزانه روی برنامه‌ی غذایی فعال شاگرد
+// فقط ADMIN و COACH؛ منشی (RECEPTION) فقط مشاهده می‌کند.
 export async function POST(request, { params }) {
-  const __auth = await requireAuth(["ADMIN", "RECEPTION", "COACH"]);
+  const __auth = await requireAuth(["ADMIN", "COACH"]);
   if (__auth.response) return __auth.response;
 
   try {
@@ -21,7 +21,10 @@ export async function POST(request, { params }) {
       return NextResponse.json({ error: "شناسه شاگرد نامعتبر است." }, { status: 400 });
     }
 
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "بدنه درخواست نامعتبر است." }, { status: 400 });
+    }
     const targetCalories = intInRange(body.targetCalories, 800, 6000);
     const targetProtein = intInRange(body.targetProtein, 0, 500);
     const targetCarbs = intInRange(body.targetCarbs, 0, 1000);
@@ -44,14 +47,13 @@ export async function POST(request, { params }) {
       return NextResponse.json({ error: "برای این شاگرد برنامه غذایی فعالی وجود ندارد." }, { status: 404 });
     }
 
-    // مربی فقط روی برنامه‌ی خودش می‌تواند هدف ثبت کند
-    const session = await getSession();
-    if (session?.user?.role === "COACH") {
-      const coach = await prisma.coach.findFirst({
-        where: { user: { username: session.user.username } },
-        select: { id: true },
+    // مربی فقط روی برنامه‌ی خودش می‌تواند هدف ثبت کند (شناسایی از روی user.id، نه username)
+    if (__auth.user?.role === "COACH") {
+      const row = await prisma.user.findUnique({
+        where: { id: Number(__auth.user.id) },
+        select: { coachId: true },
       });
-      if (!coach || coach.id !== plan.coachId) {
+      if (!row?.coachId || row.coachId !== plan.coachId) {
         return NextResponse.json({ error: "این برنامه متعلق به این مربی نیست." }, { status: 403 });
       }
     }

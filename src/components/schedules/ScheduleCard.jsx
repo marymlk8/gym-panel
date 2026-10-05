@@ -4,9 +4,16 @@ import { Badge, Card } from "@/components/ui";
 import { formatPersianTime } from "@/lib/formatters";
 
 export function ScheduleBadge({ type }) {
+  const isPrivate = type === "PRIVATE";
+  const isSemiPrivate = type === "SEMI_PRIVATE";
+
   return (
-    <Badge variant={type === "PRIVATE" ? "warning" : "brand"}>
-      {type === "PRIVATE" ? "خصوصی" : "گروهی"}
+    <Badge variant={isPrivate ? "warning" : isSemiPrivate ? "brand" : "brand"}>
+      {isPrivate
+        ? "خصوصی"
+        : isSemiPrivate
+        ? "نیمه‌خصوصی"
+        : "گروهی"}
     </Badge>
   );
 }
@@ -15,14 +22,24 @@ export function EmptyState({ children = "برنامه‌ای برای نمایش
   return (
     <Card className="border-dashed py-12 text-center border-[var(--border-soft)] bg-[var(--surface)]">
       <CalendarDays className="mx-auto h-10 w-10 text-[var(--text-muted)]" />
-      <p className="mt-3 text-sm font-bold text-[var(--text-muted)]">{children}</p>
+      <p className="mt-3 text-sm font-bold text-[var(--text-muted)]">
+        {children}
+      </p>
     </Card>
   );
 }
 
 export default function ScheduleCard({ schedule }) {
-  const coachName = `${schedule.coach?.firstname || ""} ${schedule.coach?.lastname || ""}`.trim();
-  const memberName = `${schedule.member?.firstname || ""} ${schedule.member?.lastname || ""}`.trim();
+  const coachName = `${schedule.coach?.firstname || ""} ${
+    schedule.coach?.lastname || ""
+  }`.trim();
+
+  const memberName = `${schedule.member?.firstname || ""} ${
+    schedule.member?.lastname || ""
+  }`.trim();
+
+  const isPrivate = schedule.type === "PRIVATE";
+  const isSemiPrivate = schedule.type === "SEMI_PRIVATE";
 
   return (
     <Card
@@ -33,14 +50,17 @@ export default function ScheduleCard({ schedule }) {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <ScheduleBadge type={schedule.type} />
+
             <span className="text-xs font-bold text-[var(--text-muted)]">
               {schedule.dayName}
             </span>
           </div>
+
           <h3 className="mt-3 truncate text-base font-extrabold text-[var(--foreground)]">
             {schedule.class?.title || "بدون عنوان"}
           </h3>
         </div>
+
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)]">
           <Dumbbell className="h-5 w-5" />
         </div>
@@ -52,25 +72,41 @@ export default function ScheduleCard({ schedule }) {
             <Clock3 className="h-4 w-4" />
             <span>ساعت</span>
           </div>
-          <p className="mt-1 text-sm font-extrabold text-[var(--foreground)]" dir="ltr">
-            {formatPersianTime(schedule.startTime)} تا {formatPersianTime(schedule.endTime)}
+
+          <p
+            className="mt-1 text-sm font-extrabold text-[var(--foreground)]"
+            dir="ltr"
+          >
+            {formatPersianTime(schedule.startTime)} تا{" "}
+            {formatPersianTime(schedule.endTime)}
           </p>
         </div>
 
         <div className="rounded-2xl bg-[var(--surface-muted)] p-3">
           <div className="flex items-center gap-2 text-xs font-bold text-[var(--text-muted)]">
             <UserRound className="h-4 w-4" />
-            <span>{schedule.type === "PRIVATE" ? "شاگرد" : "مربی"}</span>
+
+            <span>
+              {isPrivate ? "شاگرد" : isSemiPrivate ? "شاگردان" : "مربی"}
+            </span>
           </div>
+
           <p className="mt-1 truncate text-sm font-extrabold text-[var(--foreground)]">
-            {schedule.type === "PRIVATE" ? memberName || "بدون نام" : coachName || "بدون نام"}
+            {isPrivate
+              ? memberName || "بدون نام"
+              : isSemiPrivate
+              ? memberName || "بدون نام"
+              : coachName || "بدون نام"}
           </p>
         </div>
       </div>
 
-      {schedule.type === "PRIVATE" && coachName && (
+      {isPrivate && coachName && (
         <div className="mt-3 text-xs font-medium text-[var(--text-muted)]">
-          مربی: <span className="font-bold text-[var(--foreground)]">{coachName}</span>
+          مربی:{" "}
+          <span className="font-bold text-[var(--foreground)]">
+            {coachName}
+          </span>
         </div>
       )}
 
@@ -78,6 +114,7 @@ export default function ScheduleCard({ schedule }) {
         <span className="text-[11px] font-medium text-[var(--text-muted)]">
           {schedule.isActive ? "کلاس فعال" : "کلاس آرشیو شده"}
         </span>
+
         {schedule.member?.id ? (
           <Link
             href={`/members/${schedule.member.id}`}
