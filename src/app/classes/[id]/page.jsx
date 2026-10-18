@@ -649,7 +649,7 @@ export default function ClassDetailsPage({ params }) {
               disabled={!isClassActive}
               value={selectedMemberId}
               onChange={(e) => setSelectedMemberId(e.target.value)}
-              className="h-11 flex-1 rounded-xl border border-border bg-surface px-3 text-sm text-foreground outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-50 disabled:opacity-50"
+              className="ui-field h-11 flex-1 px-3 text-sm"
             >
               <option value="">-- انتخاب شاگرد از فهرست اعضای باشگاه --</option>
               {availableMembers.map((member) => (
@@ -698,7 +698,7 @@ export default function ClassDetailsPage({ params }) {
                 return (
                   <div
                     key={enrollment.id}
-                    className="flex items-center justify-between rounded-xl border border-border/70 bg-surface p-3 transition hover:border-border"
+                    className="ui-card flex items-center justify-between p-3"
                   >
                     <div className="flex items-center gap-3">
                       <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary-50 text-xs font-bold text-primary-900">
@@ -751,7 +751,7 @@ export default function ClassDetailsPage({ params }) {
           {/* فرم ایجاد نوبت جدید */}
           <form
             onSubmit={handleAddSchedule}
-            className="mb-6 grid gap-3 rounded-2xl border border-border/80 bg-surface-muted/40 p-4 md:grid-cols-4"
+            className="ui-card-muted mb-6 grid gap-3 p-4 md:grid-cols-4"
           >
             <div>
               <label className="mb-1 block text-xs font-semibold text-text-muted">
@@ -761,7 +761,7 @@ export default function ClassDetailsPage({ params }) {
                 value={dayOfWeek}
                 onChange={(e) => setDayOfWeek(e.target.value)}
                 disabled={!isClassActive}
-                className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs text-foreground outline-none transition focus:border-primary-500"
+                className="ui-field h-10 w-full px-3 text-xs"
               >
                 <option value="">انتخاب روز</option>
                 {DAYS.map((day) => (
@@ -781,7 +781,7 @@ export default function ClassDetailsPage({ params }) {
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
                 disabled={!isClassActive}
-                className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs text-foreground outline-none transition focus:border-primary-500"
+                className="ui-field h-10 w-full px-3 text-xs"
               />
             </div>
 
@@ -794,7 +794,7 @@ export default function ClassDetailsPage({ params }) {
                 value={endTime}
                 onChange={(e) => setEndTime(e.target.value)}
                 disabled={!isClassActive}
-                className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs text-foreground outline-none transition focus:border-primary-500"
+                className="ui-field h-10 w-full px-3 text-xs"
               />
             </div>
 
@@ -807,7 +807,7 @@ export default function ClassDetailsPage({ params }) {
                   value={scheduleMemberId}
                   onChange={(e) => setScheduleMemberId(e.target.value)}
                   disabled={!isClassActive}
-                  className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs text-foreground outline-none transition focus:border-primary-500"
+                  className="ui-field h-10 w-full px-3 text-xs"
                 >
                   <option value="">انتخاب شاگرد</option>
                   {enrolledStudents.map((enrollment) => {
@@ -877,7 +877,7 @@ export default function ClassDetailsPage({ params }) {
                 schedules.map((schedule) => (
                   <div
                     key={schedule.id}
-                    className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between"
+                    className="ui-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="flex items-center gap-3">
                       <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary-50 text-primary-900">
@@ -897,7 +897,7 @@ export default function ClassDetailsPage({ params }) {
                       <button
                         type="button"
                         onClick={() => openEdit(schedule)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-border bg-white px-3 py-1.5 text-xs font-semibold text-foreground transition hover:border-primary-300"
+                        className="ui-btn inline-flex items-center gap-1 px-3 py-1.5 text-xs"
                       >
                         <Edit2 size={13} />
                         <span>ویرایش</span>
@@ -906,7 +906,7 @@ export default function ClassDetailsPage({ params }) {
                       <button
                         type="button"
                         onClick={() => handleDeleteSchedule(schedule)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50/60 px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-100"
+                        className="ui-btn ui-btn-danger inline-flex items-center gap-1 px-3 py-1.5 text-xs"
                       >
                         <Trash2 size={13} />
                         <span>حذف</span>
@@ -929,7 +929,7 @@ export default function ClassDetailsPage({ params }) {
                 schedules.map((schedule) => (
                   <div
                     key={schedule.id}
-                    className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between"
+                    className="ui-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="flex items-center gap-3">
                       <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary-50 text-primary-900">
@@ -949,7 +949,7 @@ export default function ClassDetailsPage({ params }) {
                       <button
                         type="button"
                         onClick={() => openEdit(schedule)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-border bg-white px-3 py-1.5 text-xs font-semibold text-foreground transition hover:border-primary-300"
+                        className="ui-btn inline-flex items-center gap-1 px-3 py-1.5 text-xs"
                       >
                         <Edit2 size={13} />
                         <span>ویرایش</span>
@@ -958,7 +958,7 @@ export default function ClassDetailsPage({ params }) {
                       <button
                         type="button"
                         onClick={() => handleDeleteSchedule(schedule)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50/60 px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-100"
+                        className="ui-btn ui-btn-danger inline-flex items-center gap-1 px-3 py-1.5 text-xs"
                       >
                         <Trash2 size={13} />
                         <span>حذف</span>
@@ -1013,7 +1013,7 @@ export default function ClassDetailsPage({ params }) {
                   return (
                     <div
                       key={slot.key}
-                      className="rounded-2xl border border-border bg-surface p-5 shadow-xs transition hover:border-primary-200"
+                      className="ui-card p-5"
                     >
                       {/* هدر تایم‌اسلات */}
                       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-3">
@@ -1069,7 +1069,7 @@ export default function ClassDetailsPage({ params }) {
                           return (
                             <div
                               key={schedule.id}
-                              className="flex items-center justify-between rounded-xl border border-border/60 bg-surface-muted/40 p-2.5 px-3"
+                              className="ui-card-muted flex items-center justify-between p-2.5 px-3"
                             >
                               <div className="flex items-center gap-2.5">
                                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary-200/60 text-xs font-black text-primary-900">
@@ -1091,14 +1091,14 @@ export default function ClassDetailsPage({ params }) {
                                 <button
                                   type="button"
                                   onClick={() => openEdit(schedule)}
-                                  className="rounded-lg border border-border bg-white px-2 py-1 text-[11px] font-semibold text-text-muted hover:text-foreground"
+                                  className="ui-btn px-2 py-1 text-[11px]"
                                 >
                                   ویرایش
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteSchedule(schedule)}
-                                  className="rounded-lg border border-red-200 bg-red-50/60 px-2 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-100"
+                                  className="ui-btn ui-btn-danger px-2 py-1 text-[11px]"
                                 >
                                   حذف
                                 </button>
@@ -1124,7 +1124,7 @@ export default function ClassDetailsPage({ params }) {
                                 scheduleSubmitting ||
                                 availableForThisSlot.length === 0
                               }
-                              className="h-9 flex-1 rounded-lg border border-border bg-surface px-3 text-xs text-foreground outline-none transition focus:border-primary-500 disabled:opacity-50"
+                              className="ui-field h-9 flex-1 px-3 text-xs"
                             >
                               <option value="">
                                 {availableForThisSlot.length === 0
@@ -1198,7 +1198,7 @@ export default function ClassDetailsPage({ params }) {
                                   setScheduleSubmitting(false);
                                 }
                               }}
-                              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary-800 px-4 text-xs font-bold text-white transition hover:bg-primary-900 disabled:opacity-40"
+                              className="ui-btn ui-btn-primary inline-flex h-9 items-center justify-center gap-1.5 px-4 text-xs"
                             >
                               <Plus size={14} />
                               <span>{scheduleSubmitting ? "در حال ثبت..." : "افزودن به این نوبت"}</span>
@@ -1239,7 +1239,7 @@ export default function ClassDetailsPage({ params }) {
                   <select
                     value={editDayOfWeek}
                     onChange={(e) => setEditDayOfWeek(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs text-foreground outline-none focus:border-primary-500"
+                    className="ui-field h-10 w-full px-3 text-xs"
                   >
                     <option value="">انتخاب روز</option>
                     {DAYS.map((day) => (
@@ -1259,7 +1259,7 @@ export default function ClassDetailsPage({ params }) {
                       type="time"
                       value={editStartTime}
                       onChange={(e) => setEditStartTime(e.target.value)}
-                      className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs text-foreground outline-none focus:border-primary-500"
+                      className="ui-field h-10 w-full px-3 text-xs"
                     />
                   </div>
 
@@ -1271,7 +1271,7 @@ export default function ClassDetailsPage({ params }) {
                       type="time"
                       value={editEndTime}
                       onChange={(e) => setEditEndTime(e.target.value)}
-                      className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs text-foreground outline-none focus:border-primary-500"
+                      className="ui-field h-10 w-full px-3 text-xs"
                     />
                   </div>
                 </div>
@@ -1293,7 +1293,7 @@ export default function ClassDetailsPage({ params }) {
                     <select
                       value={editMemberId}
                       onChange={(e) => setEditMemberId(e.target.value)}
-                      className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs text-foreground outline-none focus:border-primary-500"
+                      className="ui-field h-10 w-full px-3 text-xs"
                     >
                       <option value="">انتخاب شاگرد</option>
                       {enrolledStudents.map((enrollment) => {

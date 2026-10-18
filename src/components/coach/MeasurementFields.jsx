@@ -90,7 +90,7 @@ export default function MeasurementFields({ form, onChange }) {
           rows={3}
           value={form.note}
           onChange={(e) => onChange("note", e.target.value)}
-          className="w-full rounded-xl border border-border bg-white px-3 py-2 text-sm outline-none focus:border-primary-400"
+          className="ui-field w-full px-3 py-2 text-sm"
         />
       </Field>
     </div>

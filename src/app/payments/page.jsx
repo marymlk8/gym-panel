@@ -385,9 +385,9 @@ const stats = useMemo(() => {
   // جدول (دسکتاپ) و کارت‌ها (موبایل) برای یک دسته از پرداخت‌ها
   const renderRows = (rows, kind) => (
     <>
-            <div className="hidden overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm lg:block">
+            <div className="ui-card hidden overflow-hidden lg:block">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[1000px] border-collapse">
+                <table className="ui-table w-full min-w-[1000px] border-collapse">
                   <thead>
                     <tr className="border-b border-neutral-100 bg-neutral-50/80">
                       <th className="px-5 py-4 text-right text-xs font-extrabold text-neutral-500">
@@ -541,7 +541,7 @@ const stats = useMemo(() => {
                               <button
                                 type="button"
                                 onClick={() => openEdit(payment)}
-                                className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-primary-50 text-primary-600 transition hover:bg-primary-600 hover:text-white"
+                                className="ui-btn ui-btn-soft inline-flex h-9 w-9 items-center justify-center"
                                 title="ویرایش پرداخت"
                               >
                                 <Pencil size={16} />
@@ -553,7 +553,7 @@ const stats = useMemo(() => {
                                 type="button"
                                 onClick={() => deletePayment(payment)}
                                 disabled={deletingPaymentId === payment.id}
-                                className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-danger-50 text-danger-600 transition hover:bg-danger-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                                className="ui-btn ui-btn-danger inline-flex h-9 w-9 items-center justify-center"
                                 title="حذف پرداخت"
                               >
                                 <Trash2 size={16} />
@@ -580,13 +580,7 @@ const stats = useMemo(() => {
               {rows.map((payment) => (
                 <div
                   key={payment.id}
-                  className="
-                    rounded-2xl
-                    border border-neutral-200
-                    bg-white
-                    p-4
-                    shadow-sm
-                  "
+                  className="ui-card p-4"
                 >
                   {/* Member */}
                   <div className="flex items-center justify-between gap-3">
@@ -696,7 +690,7 @@ const stats = useMemo(() => {
                       <button
                         type="button"
                         onClick={() => openEdit(payment)}
-                        className="inline-flex w-12 items-center justify-center rounded-2xl bg-primary-50 text-primary-600 transition hover:bg-primary-600 hover:text-white"
+                        className="ui-btn ui-btn-soft inline-flex w-12 items-center justify-center"
                         title="ویرایش"
                       >
                         <Pencil size={16} />
@@ -708,7 +702,7 @@ const stats = useMemo(() => {
                         type="button"
                         onClick={() => deletePayment(payment)}
                         disabled={deletingPaymentId === payment.id}
-                        className="inline-flex w-12 items-center justify-center rounded-2xl bg-danger-50 text-danger-600 transition hover:bg-danger-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                        className="ui-btn ui-btn-danger inline-flex w-12 items-center justify-center"
                         title="حذف"
                       >
                         <Trash2 size={16} />
@@ -762,7 +756,7 @@ const stats = useMemo(() => {
               className={`inline-flex items-center justify-center gap-2 rounded-2xl border px-4 py-3 text-sm font-bold shadow-sm transition ${
                 showHistory
                   ? "border-primary-200 bg-primary-50 text-primary-700"
-                  : "border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50"
+                  : "border-neutral-200 bg-[var(--surface)] text-neutral-700 hover:bg-neutral-50"
               }`}
             >
               <History size={17} />
@@ -773,25 +767,7 @@ const stats = useMemo(() => {
             type="button"
             onClick={loadTuitions}
             disabled={loading}
-            className="
-              inline-flex
-              items-center
-              justify-center
-              gap-2
-              rounded-2xl
-              border border-neutral-200
-              bg-white
-              px-4
-              py-3
-              text-sm
-              font-bold
-              text-neutral-700
-              shadow-sm
-              transition
-              hover:bg-neutral-50
-              disabled:cursor-not-allowed
-              disabled:opacity-50
-            "
+            className="ui-btn inline-flex items-center justify-center gap-2 px-4 py-3 text-sm"
           >
             <RefreshCw
               size={17}
@@ -854,7 +830,7 @@ const stats = useMemo(() => {
         </section>
 
         {/* Filters */}
-        <section className="mb-6 rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm sm:p-5">
+        <section className="ui-card mb-6 p-4 sm:p-5">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_220px_auto]">
             {/* Search */}
             <div>
@@ -886,25 +862,7 @@ const stats = useMemo(() => {
                     setSearch(e.target.value)
                   }
                   placeholder="نام شاگرد، استاد یا کلاس..."
-                  className="
-                    w-full
-                    rounded-2xl
-                    border border-neutral-200
-                    bg-neutral-50
-                    py-3
-                    pr-11
-                    pl-4
-                    text-sm
-                    font-medium
-                    text-neutral-800
-                    outline-none
-                    transition
-                    placeholder:text-neutral-400
-                    focus:border-primary-400
-                    focus:bg-white
-                    focus:ring-4
-                    focus:ring-primary-50
-                  "
+                  className="ui-field w-full py-3 pr-11 pl-4 text-sm"
                 />
               </div>
             </div>
@@ -924,23 +882,7 @@ const stats = useMemo(() => {
                 onChange={(e) =>
                   setPaymentMethod(e.target.value)
                 }
-                className="
-                  w-full
-                  rounded-2xl
-                  border border-neutral-200
-                  bg-neutral-50
-                  px-4
-                  py-3
-                  text-sm
-                  font-bold
-                  text-neutral-700
-                  outline-none
-                  transition
-                  focus:border-primary-400
-                  focus:bg-white
-                  focus:ring-4
-                  focus:ring-primary-50
-                "
+                className="ui-field w-full px-4 py-3 text-sm"
               >
                 <option value="ALL">
                   همه روش‌ها
@@ -966,26 +908,7 @@ const stats = useMemo(() => {
                 type="button"
                 onClick={clearFilters}
                 disabled={!hasFilters}
-                className="
-                  inline-flex
-                  h-[46px]
-                  w-full
-                  items-center
-                  justify-center
-                  gap-2
-                  rounded-2xl
-                  border border-neutral-200
-                  bg-white
-                  px-4
-                  text-sm
-                  font-bold
-                  text-neutral-600
-                  transition
-                  hover:bg-neutral-50
-                  disabled:cursor-not-allowed
-                  disabled:opacity-40
-                  lg:w-auto
-                "
+                className="ui-btn inline-flex h-[46px] w-full items-center justify-center gap-2 px-4 text-sm lg:w-auto"
               >
                 <X size={16} />
                 پاک کردن فیلتر
@@ -1013,7 +936,7 @@ const stats = useMemo(() => {
 
         {/* Loading */}
         {loading && (
-          <div className="rounded-2xl border border-neutral-200 bg-white p-10 text-center shadow-sm">
+          <div className="ui-card p-10 text-center">
             <RefreshCw
               size={28}
               className="mx-auto animate-spin text-primary-500"
@@ -1027,7 +950,7 @@ const stats = useMemo(() => {
 
         {/* Empty */}
         {!loading && filteredTuitions.length === 0 && (
-          <div className="rounded-2xl border border-dashed border-neutral-300 bg-white p-12 text-center">
+          <div className="rounded-2xl border border-dashed border-neutral-300 bg-[var(--surface)] p-12 text-center">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-neutral-100 text-neutral-400">
               <WalletCards size={25} />
             </div>
@@ -1046,21 +969,7 @@ const stats = useMemo(() => {
               <button
                 type="button"
                 onClick={clearFilters}
-                className="
-                  mt-5
-                  inline-flex
-                  items-center
-                  gap-2
-                  rounded-xl
-                  bg-primary-600
-                  px-4
-                  py-2.5
-                  text-sm
-                  font-bold
-                  text-white
-                  transition
-                  hover:bg-primary-700
-                "
+                className="ui-btn ui-btn-primary mt-5 inline-flex items-center gap-2 px-4 py-2.5 text-sm"
               >
                 حذف فیلترها
               </button>
@@ -1087,7 +996,7 @@ const stats = useMemo(() => {
               {classPayments.length > 0 ? (
                 renderRows(classPayments, "class")
               ) : (
-                <div className="rounded-2xl border border-dashed border-neutral-300 bg-white p-8 text-center text-sm font-bold text-neutral-400">
+                <div className="rounded-2xl border border-dashed border-neutral-300 bg-[var(--surface)] p-8 text-center text-sm font-bold text-neutral-400">
                   شهریه‌ای برای نمایش وجود ندارد.
                 </div>
               )}
@@ -1109,7 +1018,7 @@ const stats = useMemo(() => {
               {planPayments.length > 0 ? (
                 renderRows(planPayments, "plan")
               ) : (
-                <div className="rounded-2xl border border-dashed border-neutral-300 bg-white p-8 text-center text-sm font-bold text-neutral-400">
+                <div className="rounded-2xl border border-dashed border-neutral-300 bg-[var(--surface)] p-8 text-center text-sm font-bold text-neutral-400">
                   فروش برنامه‌ای برای نمایش وجود ندارد.
                 </div>
               )}
@@ -1123,7 +1032,7 @@ const stats = useMemo(() => {
     className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-900/40 p-4 backdrop-blur-sm"
     dir="rtl"
   >
-    <div className="w-full max-w-lg rounded-2xl border border-neutral-200 bg-white shadow-2xl">
+    <div className="ui-card w-full max-w-lg">
       {/* Header */}
       <div className="flex items-center justify-between border-b border-neutral-100 px-6 py-5">
         <div>
@@ -1157,7 +1066,7 @@ const stats = useMemo(() => {
           <select
             value={editMethod}
             onChange={(e) => setEditMethod(e.target.value)}
-            className="w-full rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm font-bold outline-none focus:border-primary-400 focus:bg-white focus:ring-4 focus:ring-primary-50"
+            className="ui-field w-full px-4 py-3 text-sm"
           >
             <option value="CASH">نقدی</option>
             <option value="ONLINE">آنلاین</option>
@@ -1175,7 +1084,7 @@ const stats = useMemo(() => {
             rows={4}
             value={editNote}
             onChange={(e) => setEditNote(e.target.value)}
-            className="w-full resize-none rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm font-medium outline-none focus:border-primary-400 focus:bg-white focus:ring-4 focus:ring-primary-50"
+            className="ui-field w-full resize-none px-4 py-3 text-sm"
           />
         </div>
 
@@ -1185,7 +1094,7 @@ const stats = useMemo(() => {
             type="button"
             onClick={() => setEditingPayment(null)}
             disabled={savingPayment}
-            className="rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-sm font-extrabold text-neutral-600 hover:bg-neutral-50 disabled:opacity-50"
+            className="ui-btn px-4 py-3 text-sm"
           >
             انصراف
           </button>
@@ -1194,7 +1103,7 @@ const stats = useMemo(() => {
             type="button"
             onClick={saveEdit}
             disabled={savingPayment}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-primary-600 px-4 py-3 text-sm font-extrabold text-white hover:bg-primary-700 disabled:opacity-50"
+            className="ui-btn ui-btn-primary inline-flex items-center justify-center gap-2 px-4 py-3 text-sm"
           >
             <Save size={16} />
             {savingPayment ? "در حال ذخیره..." : "ذخیره تغییرات"}

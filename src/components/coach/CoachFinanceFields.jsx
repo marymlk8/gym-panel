@@ -53,8 +53,7 @@ export function coachFinanceToPayload(values) {
   return out;
 }
 
-const inputCls =
-  "h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm font-semibold text-text outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-100";
+const inputCls = "ui-field h-11 w-full px-3 text-sm";
 
 function FinanceInput({ label, hint, suffix, name, value, onChange }) {
   return (
@@ -84,7 +83,7 @@ function FinanceInput({ label, hint, suffix, name, value, onChange }) {
 
 export default function CoachFinanceFields({ values, onChange }) {
   return (
-    <div className="space-y-4 rounded-2xl border border-border bg-surface p-6 shadow-sm">
+    <div className="ui-card space-y-4 p-6">
       <div className="border-b border-border pb-2">
         <h2 className="text-base font-black text-text">قیمت برنامه‌ها</h2>
         <p className="mt-1 text-[11px] font-medium leading-5 text-text-muted">

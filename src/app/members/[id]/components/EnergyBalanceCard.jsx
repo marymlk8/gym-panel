@@ -54,7 +54,7 @@ function BarRow({ label, value, max, barClass, note }) {
 
 function Stat({ label, children, hint }) {
   return (
-    <div className="rounded-2xl border border-neutral-100 bg-neutral-50/60 px-4 py-3">
+    <div className="ui-card-muted px-4 py-3">
       <div className="text-[11px] font-semibold text-neutral-400">{label}</div>
       <div className="t-num mt-0.5 text-lg font-extrabold text-neutral-900">{children}</div>
       {hint && <div className="mt-0.5 text-[10px] font-medium leading-5 text-neutral-400">{hint}</div>}

@@ -172,7 +172,7 @@ if (extendable) {
         منقضی شده
       </span>
 
-      <span className="text-xs text-gray-500">
+      <span className="text-xs text-neutral-500">
         {getRemainingSessions(period)} جلسه باقی‌مانده
       </span>
 
@@ -180,7 +180,7 @@ if (extendable) {
         type="button"
         onClick={() => onExtend?.(period)}
         disabled={extending}
-        className="mt-1 inline-flex h-8 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 px-3 text-[11px] font-bold text-amber-700 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+        className="ui-btn mt-1 inline-flex h-8 items-center justify-center px-3 text-[11px]"
       >
         {extending ? "در حال تمدید..." : "تمدید مهلت"}
       </button>
@@ -310,7 +310,7 @@ export default function TuitionList({
   if (validTuitions.length === 0) {
     return (
       <div
-        className="mt-4 flex items-start gap-3 rounded-2xl border border-neutral-100 bg-white p-5 text-right shadow-sm"
+        className="ui-card mt-4 flex items-start gap-3 p-5 text-right"
         dir="rtl"
       >
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-neutral-100 text-neutral-500">
@@ -383,7 +383,7 @@ export default function TuitionList({
       </div>
 
       {/* جدول */}
-      <div className="overflow-hidden rounded-2xl border border-neutral-100 bg-white shadow-sm">
+      <div className="ui-card overflow-hidden">
         {/* هدر جدول */}
         <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-4">
           <div>
@@ -403,7 +403,7 @@ export default function TuitionList({
 
         {/* جدول دسکتاپ */}
         <div className="hidden overflow-x-auto sm:block">
-          <table className="w-full min-w-[800px] text-right text-xs">
+          <table className="ui-table w-full min-w-[800px] text-right text-xs">
             <thead>
               <tr className="border-b border-neutral-100 bg-neutral-50/80 text-neutral-500">
                 <th className="px-5 py-3 font-bold">
@@ -604,7 +604,7 @@ export default function TuitionList({
             <button
               type="button"
               onClick={() => setShowAll((v) => !v)}
-              className="inline-flex h-10 items-center justify-center rounded-2xl border border-primary-100 bg-primary-50 px-4 text-xs font-bold text-primary-600 transition hover:bg-primary-600 hover:text-white"
+              className="ui-btn ui-btn-soft inline-flex h-10 items-center justify-center px-4 text-xs"
             >
               {showAll ? "نمایش کمتر" : "نمایش همه پرداخت‌ها"}
             </button>

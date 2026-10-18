@@ -10,3 +10,6 @@ export { default as Segmented } from "./Segmented";
 export { Table, TableBody, TableCell, TableHead, TableRow } from "./table";
 export { Field, Input, Textarea, Select } from "./FormField";
 export { default as Avatar } from "./avatar";
+export { default as ImageSlot } from "./ImageSlot";
+export { default as AnimatedNumber } from "./AnimatedNumber";
+export { default as Reveal } from "./Reveal";

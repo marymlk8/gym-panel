@@ -62,7 +62,7 @@ function InfoItem({ label, value, multiline = false, highlight = false }) {
 function InfoCard({ title, icon, badge, children, className = "" }) {
   return (
     <section
-      className={`relative overflow-hidden rounded-3xl border border-[var(--border-soft)] bg-[var(--surface)] p-6 shadow-sm backdrop-blur-sm transition-all duration-300 hover:shadow-md ${className}`}
+      className={`ui-card relative overflow-hidden p-6 ${className}`}
     >
       <header className="mb-5 flex items-center justify-between border-b border-[var(--border-soft)] pb-4">
         <div className="flex items-center gap-3">
@@ -155,7 +155,7 @@ export default async function MemberInformationPage({ params }) {
         </nav>
 
         {/* Hero Profile Card */}
-        <section className="relative overflow-hidden rounded-3xl border border-[var(--border-soft)] bg-[var(--surface)] p-6 shadow-sm sm:p-8">
+        <section className="ui-card relative overflow-hidden p-6 sm:p-8">
           <div className="absolute top-0 right-0 h-32 w-32 -translate-y-12 translate-x-12 rounded-full bg-[var(--primary)]/10 blur-2xl pointer-events-none" />
 
           <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
@@ -255,28 +255,28 @@ export default async function MemberInformationPage({ params }) {
             className="md:col-span-2"
           >
             <div className="grid gap-6 sm:grid-cols-2">
-              <div className="rounded-2xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/50 p-4">
+              <div className="ui-card-muted p-4">
                 <span className="text-[11px] font-bold text-[var(--text-muted)]">بیماری‌ها و سوابق خاص</span>
                 <p className="mt-2 text-xs font-semibold leading-relaxed text-[var(--foreground)]">
                   {valueOrDash(member.medicalConditions)}
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/50 p-4">
+              <div className="ui-card-muted p-4">
                 <span className="text-[11px] font-bold text-[var(--text-muted)]">داروهای مصرفی</span>
                 <p className="mt-2 text-xs font-semibold leading-relaxed text-[var(--foreground)]">
                   {valueOrDash(member.medications)}
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/50 p-4">
+              <div className="ui-card-muted p-4">
                 <span className="text-[11px] font-bold text-[var(--text-muted)]">محدودیت‌های حرکتی و جسمانی</span>
                 <p className="mt-2 text-xs font-semibold leading-relaxed text-[var(--foreground)]">
                   {valueOrDash(member.physicalLimitations)}
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/50 p-4">
+              <div className="ui-card-muted p-4">
                 <span className="text-[11px] font-bold text-[var(--text-muted)]">یادداشت حرکات اصلاحی</span>
                 <p className="mt-2 text-xs font-semibold leading-relaxed text-[var(--foreground)]">
                   {valueOrDash(member.correctiveExerciseNotes)}

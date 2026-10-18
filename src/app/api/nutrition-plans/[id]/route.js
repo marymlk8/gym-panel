@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
 import { parseVisibility, coachCanUsePlan } from "@/lib/plans/visibility";
+import { parsePlanPrice } from "@/lib/plans/planPrice";
 import { calculatePlanTotals, calculateShoppingList } from "@/lib/nutrition/calculator";
 
 const READ_ROLES = ["ADMIN", "RECEPTION", "COACH"];
@@ -128,6 +129,13 @@ export async function PATCH(request, { params }) {
       const visibility = parseVisibility(body.visibility);
       if (!visibility) return responseError("سطح دسترسی باید «خصوصی» یا «عمومی» باشد.");
       data.visibility = visibility;
+    }
+    // قیمت را فقط مدیر تعیین می‌کند؛ برای مربی مقدار فعلی دست‌نخورده می‌ماند.
+    if (auth.session?.user?.role !== "COACH" && (body.price !== undefined || body.isFree !== undefined)) {
+      const parsedPrice = parsePlanPrice(body.isFree, body.price);
+      if (parsedPrice.error) return responseError(parsedPrice.error);
+      data.isFree = parsedPrice.isFree;
+      data.price = parsedPrice.price;
     }
     if (body.targetCalories !== undefined) data.targetCalories = toOptionalNumber(body.targetCalories);
     if (body.targetProtein !== undefined) data.targetProtein = toOptionalNumber(body.targetProtein);

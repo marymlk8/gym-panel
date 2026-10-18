@@ -10,8 +10,10 @@
     "db:seed": "node prisma/seed.js",
     "db:seed:coaches": "node prisma/seeds/coaches.js",
     "db:seed:members": "node prisma/seeds/members.js",
+    "db:seed:demo": "node prisma/seeds/demo.js",
     "db:seed:nutrition": "node prisma/seed-nutrition-foods.js",
-    "db:seed:exercises": "node prisma/seeds/exercises.js"
+    "db:seed:exercises": "node prisma/seeds/exercises.js",
+    "ui:audit": "node src/scripts/ui-audit.mjs"
   },
   "prisma": {
     "seed": "node prisma/seed.js"

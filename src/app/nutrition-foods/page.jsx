@@ -78,6 +78,8 @@ const SERVING_UNITS = [
   "TEASPOON",
   "GLASS",
   "CUP",
+  "SLICE",
+  "PALM",
 ];
 const SERVING_UNIT_LABELS = {
   GRAM: "گرم",
@@ -87,6 +89,8 @@ const SERVING_UNIT_LABELS = {
   TEASPOON: "قاشق چای‌خوری",
   GLASS: "لیوان",
   CUP: "پیمانه / فنجان",
+  SLICE: "برش",
+  PALM: "کف دست",
 };
 
 function formatNumber(value, maximumFractionDigits = 1) {
@@ -489,7 +493,7 @@ export default function NutritionFoodsPage() {
               <select
                 value={form.category}
                 onChange={(e) => setForm((c) => ({ ...c, category: e.target.value }))}
-                className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-foreground outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-50"
+                className="ui-field h-10 w-full px-3 text-xs"
               >
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>
@@ -509,7 +513,7 @@ export default function NutritionFoodsPage() {
                     servingBaseAmount: "1",
                   }));
                 }}
-                className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-foreground outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-50"
+                className="ui-field h-10 w-full px-3 text-xs"
               >
                 {BASE_UNITS.map((unit) => (
                   <option key={unit} value={unit}>{BASE_UNIT_LABELS[unit]}</option>
@@ -528,7 +532,7 @@ export default function NutritionFoodsPage() {
                     servingBaseAmount: servingUnit === c.baseUnit ? "1" : c.servingBaseAmount,
                   }));
                 }}
-                className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-foreground outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-50"
+                className="ui-field h-10 w-full px-3 text-xs"
               >
                 {SERVING_UNITS.map((unit) => (
                   <option key={unit} value={unit}>{SERVING_UNIT_LABELS[unit]}</option>
@@ -569,10 +573,10 @@ export default function NutritionFoodsPage() {
 
       {/* درخواست‌های در انتظار تأیید مدیریت */}
       {isAdminView && pending.length > 0 && (
-        <Card className="border-amber-200 bg-amber-50/20 p-5">
-          <div className="mb-4 flex items-center justify-between border-b border-amber-200/60 pb-3">
+        <Card className="border-warning-200 bg-warning-50/20 p-5">
+          <div className="mb-4 flex items-center justify-between border-b border-warning-200/60 pb-3">
             <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-100 text-amber-800">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-warning-100 text-warning-800">
                 <Flame size={14} />
               </span>
               <h2 className="text-sm font-bold text-foreground">
@@ -585,7 +589,7 @@ export default function NutritionFoodsPage() {
             {pending.map((food) => (
               <div
                 key={food.id}
-                className="flex flex-col justify-between gap-3 rounded-xl border border-amber-200 bg-surface p-4 shadow-xs"
+                className="ui-card flex flex-col justify-between gap-3 p-4"
               >
                 <div>
                   <div className="flex items-center justify-between">
@@ -641,7 +645,7 @@ export default function NutritionFoodsPage() {
               <button
                 type="button"
                 onClick={() => setSearch("")}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted transition hover:text-red-500"
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted transition hover:text-danger-600"
                 aria-label="پاک کردن جستجو"
               >
                 <X size={16} />
@@ -653,7 +657,7 @@ export default function NutritionFoodsPage() {
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-foreground outline-none transition focus:border-primary-500"
+              className="ui-field h-10 w-full px-3 text-xs"
             >
               <option value="">همه دسته‌بندی‌ها</option>
               {CATEGORIES.map((c) => (
@@ -669,7 +673,7 @@ export default function NutritionFoodsPage() {
                   setCategoryFilter("");
                 }}
                 title="پاکسازی فیلترها"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-text-muted transition hover:border-red-300 hover:text-red-600"
+                className="ui-btn flex h-10 w-10 shrink-0 items-center justify-center"
               >
                 <RotateCcw size={15} />
               </button>
@@ -715,7 +719,7 @@ export default function NutritionFoodsPage() {
           <>
             {/* Desktop Table */}
             <div className="hidden lg:block overflow-x-auto">
-              <table className="w-full table-fixed border-collapse text-right">
+              <table className="ui-table w-full table-fixed border-collapse text-right">
                 <colgroup>
                   <col className="w-[5%]" />
                   <col className="w-[21%]" />
@@ -783,7 +787,7 @@ export default function NutritionFoodsPage() {
                                         onChange={(e) =>
                                           setEditForm((c) => ({ ...c, category: e.target.value }))
                                         }
-                                        className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs font-bold"
+                                        className="ui-field h-10 w-full px-3 text-xs"
                                       >
                                         {CATEGORIES.map((c) => (
                                           <option key={c} value={c}>
@@ -804,7 +808,7 @@ export default function NutritionFoodsPage() {
                                             servingBaseAmount: "1",
                                           }))
                                         }
-                                        className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs font-bold"
+                                        className="ui-field h-10 w-full px-3 text-xs"
                                       >
                                         {BASE_UNITS.map((u) => (
                                           <option key={u} value={u}>
@@ -826,7 +830,7 @@ export default function NutritionFoodsPage() {
                                               servingUnit === c.baseUnit ? "1" : c.servingBaseAmount,
                                           }));
                                         }}
-                                        className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs font-bold"
+                                        className="ui-field h-10 w-full px-3 text-xs"
                                       >
                                         {SERVING_UNITS.map((u) => (
                                           <option key={u} value={u}>
@@ -963,7 +967,7 @@ export default function NutritionFoodsPage() {
                                         type="button"
                                         onClick={() => handleToggleActive(food)}
                                         disabled={busyId === food.id}
-                                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-border text-text-muted transition hover:border-primary-500 hover:text-primary-800 disabled:opacity-40"
+                                        className="ui-btn flex h-7 w-7 items-center justify-center"
                                         title={food.isActive ? "غیرفعال کردن" : "فعال کردن"}
                                       >
                                         {food.isActive ? <X size={13} /> : <Check size={13} />}
@@ -972,7 +976,7 @@ export default function NutritionFoodsPage() {
                                       <button
                                         type="button"
                                         onClick={() => startEdit(food)}
-                                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-border text-text-muted transition hover:border-primary-500 hover:text-primary-800"
+                                        className="ui-btn flex h-7 w-7 items-center justify-center"
                                         title="ویرایش"
                                       >
                                         <Pencil size={13} />
@@ -982,7 +986,7 @@ export default function NutritionFoodsPage() {
                                         type="button"
                                         onClick={() => handleDelete(food)}
                                         disabled={busyId === food.id}
-                                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-border text-text-muted transition hover:border-red-400 hover:text-red-600 disabled:opacity-40"
+                                        className="ui-btn flex h-7 w-7 items-center justify-center"
                                         title="حذف"
                                       >
                                         <Trash2 size={13} />
@@ -1017,7 +1021,7 @@ export default function NutritionFoodsPage() {
                       }`}
                     >
                       {editingId === food.id ? (
-                        <div className="space-y-4 rounded-xl border border-primary-200 bg-surface p-4">
+                        <div className="ui-card space-y-4 p-4">
                           <div className="grid gap-3 sm:grid-cols-2">
                             <Field label="نام">
                               <Input
@@ -1035,7 +1039,7 @@ export default function NutritionFoodsPage() {
                                 onChange={(e) =>
                                   setEditForm((c) => ({ ...c, category: e.target.value }))
                                 }
-                                className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs font-bold"
+                                className="ui-field h-10 w-full px-3 text-xs"
                               >
                                 {CATEGORIES.map((c) => (
                                   <option key={c} value={c}>
@@ -1056,7 +1060,7 @@ export default function NutritionFoodsPage() {
                                     servingBaseAmount: "1",
                                   }))
                                 }
-                                className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs font-bold"
+                                className="ui-field h-10 w-full px-3 text-xs"
                               >
                                 {BASE_UNITS.map((u) => (
                                   <option key={u} value={u}>
@@ -1078,7 +1082,7 @@ export default function NutritionFoodsPage() {
                                       servingUnit === c.baseUnit ? "1" : c.servingBaseAmount,
                                   }));
                                 }}
-                                className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs font-bold"
+                                className="ui-field h-10 w-full px-3 text-xs"
                               >
                                 {SERVING_UNITS.map((u) => (
                                   <option key={u} value={u}>
@@ -1202,7 +1206,7 @@ export default function NutritionFoodsPage() {
                                 type="button"
                                 onClick={() => handleToggleActive(food)}
                                 disabled={busyId === food.id}
-                                className="rounded-lg border border-border px-2.5 py-1 text-xs font-semibold text-text-muted transition hover:border-primary-500 hover:text-primary-800 disabled:opacity-40"
+                                className="ui-btn px-2.5 py-1 text-xs"
                               >
                                 {food.isActive ? "غیرفعال‌سازی" : "فعال‌سازی"}
                               </button>
@@ -1210,7 +1214,7 @@ export default function NutritionFoodsPage() {
                               <button
                                 type="button"
                                 onClick={() => startEdit(food)}
-                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-text-muted transition hover:border-primary-500 hover:text-primary-800"
+                                className="ui-btn flex h-8 w-8 items-center justify-center"
                                 aria-label="ویرایش"
                               >
                                 <Pencil size={14} />
@@ -1220,7 +1224,7 @@ export default function NutritionFoodsPage() {
                                 type="button"
                                 onClick={() => handleDelete(food)}
                                 disabled={busyId === food.id}
-                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-text-muted transition hover:border-red-400 hover:text-red-600 disabled:opacity-40"
+                                className="ui-btn flex h-8 w-8 items-center justify-center"
                                 aria-label="حذف"
                               >
                                 <Trash2 size={14} />

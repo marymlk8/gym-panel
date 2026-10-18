@@ -2,32 +2,21 @@ import React from "react";
 
 export default function PageHeader({ title, description, actions, back }) {
   return (
-    <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="anim-in mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         {back && <div className="mb-2">{back}</div>}
 
-        <h1
-          style={{ color: "var(--foreground)" }}
-          className="text-xl sm:text-2xl font-extrabold tracking-tight"
-        >
-          {title}
-        </h1>
+        <div className="flex items-center gap-3">
+          <span className="hidden h-8 w-1.5 rounded-full bg-[image:var(--grad-brand)] sm:block" />
+          <h1 className="text-xl font-extrabold tracking-tight text-[var(--foreground)] sm:text-2xl">{title}</h1>
+        </div>
 
         {description && (
-          <p
-            style={{ color: "var(--text-muted)" }}
-            className="mt-1 text-xs sm:text-sm leading-6"
-          >
-            {description}
-          </p>
+          <p className="mt-1.5 text-xs leading-6 text-[var(--text-muted)] sm:mr-[1.125rem] sm:text-sm">{description}</p>
         )}
       </div>
 
-      {actions && (
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {actions}
-        </div>
-      )}
+      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }

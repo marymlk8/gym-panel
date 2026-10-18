@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -16,8 +16,7 @@ import {
   defaultGoalFor,
 } from "@/lib/nutrition/bodyCalculator";
 
-const fieldCls =
-  "h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-xs font-bold text-neutral-800 outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-100";
+const fieldCls = "ui-field h-11 w-full px-3 text-xs";
 
 function Field({ label, children, hint }) {
   return (
@@ -40,7 +39,7 @@ function Field({ label, children, hint }) {
 function Result({ label, value, unit, tone = "" }) {
   return (
     <div
-      className={`rounded-2xl border border-neutral-100 bg-neutral-50/60 px-4 py-3 ${tone}`}
+      className={`ui-card-muted px-4 py-3 ${tone}`}
     >
       <div className="text-[11px] font-semibold text-neutral-400">
         {label}
@@ -103,12 +102,33 @@ export default function CalorieCalculator({
     bodyFat != null ? String(bodyFat) : ""
   );
 
-  const [saving, setSaving] = useState(false);
-  const [saveState, setSaveState] = useState(null);
+  // یک دکمه‌ی ثبت برای هر دو مقصد (برنامه‌ی غذایی فعال + آخرین اندازه‌گیری بدن)
+  const [busy, setBusy] = useState(false);
+  const [saveReport, setSaveReport] = useState(null); // { ok, lines: [{ok, text}] }
 
-  const [isSaving, setIsSaving] = useState(false);
-  const [saveStatus, setSaveStatus] = useState(null);
-  const [saveError, setSaveError] = useState("");
+  // سطح فعالیت: مثل صفحه‌ی اختصاص، از روزهای تمرین در برنامه‌ی کلاس‌ها پیشنهاد می‌شود
+  const [activitySuggested, setActivitySuggested] = useState(false);
+  useEffect(() => {
+    if (!memberId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/nutrition-plans/calc-profile?memberId=${memberId}`, { cache: "no-store" });
+        if (!res.ok) return; // منشی یا خطا: انتخاب دستی می‌ماند
+        const data = await res.json();
+        const suggested = data?.profile?.suggestedActivity;
+        if (!cancelled && suggested) {
+          setActivity((cur) => cur || suggested);
+          setActivitySuggested(true);
+        }
+      } catch {
+        /* پیشنهاد اختیاری است */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [memberId]);
 
   const ageNum = ageInput === "" ? null : Number(ageInput);
 
@@ -127,104 +147,68 @@ export default function CalorieCalculator({
   );
 
   /*
-   * ذخیره نتایج محاسبه انرژی
+   * ثبت یک‌جای نتیجه‌ی محاسبه:
+   *  - برنامه‌ی غذایی فعال: کالری + ماکروها (ادمین/مربی)
+   *  - آخرین اندازه‌گیری بدن: BMR / TDEE / هدف (اگر اندازه‌گیری‌ای وجود داشته باشد)
+   * هرکدام که ممکن نباشد، دلیلش در گزارش نوشته می‌شود؛ مربی دیگر مجبور نیست دو دکمه را جدا بزند.
    */
-  const handleSaveResults = async () => {
-    if (!plan?.target || !memberId) {
-      return;
-    }
+  async function saveAll() {
+    if (!plan?.target || !memberId || busy) return;
 
-    if (!hasMeasurement) {
-      setSaveError("ابتدا یک اندازه‌گیری بدنی ثبت کنید.");
-      setSaveStatus("error");
-      return;
-    }
+    setBusy(true);
+    setSaveReport(null);
+    const lines = [];
 
-    setIsSaving(true);
-    setSaveStatus(null);
-    setSaveError("");
+    async function post(url, payload) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "ثبت انجام نشد.");
+    }
 
     try {
-      const res = await fetch(
-        `/api/members/${memberId}/body-measurements/energy`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
+      if (nutritionPlan && canApplyTarget) {
+        try {
+          await post(`/api/members/${memberId}/nutrition-target`, {
+            targetCalories: plan.target,
+            targetProtein: plan.macros.protein,
+            targetCarbs: plan.macros.carbs,
+            targetFat: plan.macros.fat,
+          });
+          lines.push({ ok: true, text: "هدف کالری و ماکرو روی برنامه‌ی غذایی ثبت شد." });
+        } catch (e) {
+          lines.push({ ok: false, text: `برنامه‌ی غذایی: ${e.message}` });
+        }
+      } else if (!nutritionPlan) {
+        lines.push({ ok: false, text: "برنامه‌ی غذایی فعالی نیست؛ هدف روی برنامه ثبت نشد." });
+      }
+
+      if (hasMeasurement) {
+        try {
+          await post(`/api/members/${memberId}/body-measurements/energy`, {
             bmr: Math.round(plan.bmr.value),
             tdee: Math.round(plan.tdee),
             targetCalories: Math.round(plan.target),
             goalType: goal,
             activityLevel: activity,
-          }),
+            sex: sex || undefined,
+            age: ageNum ?? undefined,
+          });
+          lines.push({ ok: true, text: "نتیجه روی آخرین اندازه‌گیری بدن ثبت شد." });
+        } catch (e) {
+          lines.push({ ok: false, text: `اندازه‌گیری بدن: ${e.message}` });
         }
-      );
-
-      const json = await res.json();
-
-      if (!res.ok) {
-        throw new Error(json.error || "ثبت انجام نشد.");
+      } else {
+        lines.push({ ok: false, text: "اندازه‌گیری بدنی نیست؛ برای ثبت روی بدن (و ذخیره‌ی جنسیت و سن) ابتدا یک اندازه‌گیری ثبت کنید یا جنسیت و تاریخ تولد را در پروفایل شاگرد وارد کنید." });
       }
 
-      setSaveStatus("success");
-      router.refresh();
-    } catch (err) {
-      console.error("Save energy failed:", err);
-      setSaveError(err.message || "");
-      setSaveStatus("error");
+      setSaveReport({ ok: lines.some((l) => l.ok), lines });
+      if (lines.some((l) => l.ok)) router.refresh();
     } finally {
-      setIsSaving(false);
-
-      setTimeout(() => {
-        setSaveStatus(null);
-      }, 5000);
-    }
-  };
-
-  async function applyToNutritionPlan() {
-    if (!plan.target) return;
-
-    setSaving(true);
-    setSaveState(null);
-
-    try {
-      const res = await fetch(
-        `/api/members/${memberId}/nutrition-target`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            targetCalories: plan.target,
-            targetProtein: plan.macros.protein,
-            targetCarbs: plan.macros.carbs,
-            targetFat: plan.macros.fat,
-          }),
-        }
-      );
-
-      const data = await res.json().catch(() => ({}));
-
-      if (!res.ok) {
-        throw new Error(data.error || "ثبت انجام نشد.");
-      }
-
-      setSaveState({
-        ok: true,
-        message: "هدف کالری روی برنامه غذایی ثبت شد.",
-      });
-
-      router.refresh();
-    } catch (e) {
-      setSaveState({
-        ok: false,
-        message: e.message || "ثبت انجام نشد.",
-      });
-    } finally {
-      setSaving(false);
+      setBusy(false);
     }
   }
 
@@ -306,7 +290,7 @@ export default function CalorieCalculator({
           hint={
             birthDay
               ? "از تاریخ تولد"
-              : "تاریخ تولد ثبت نشده"
+              : "تاریخ تولد ثبت نشده؛ با «ثبت» همین عدد ذخیره می‌شود"
           }
         >
           <input
@@ -367,7 +351,7 @@ export default function CalorieCalculator({
           </select>
         </Field>
 
-        <Field label="میزان فعالیت">
+        <Field label="میزان فعالیت" hint={activitySuggested ? "پیشنهاد از روی برنامه‌ی کلاس‌ها" : undefined}>
           <select
             className={fieldCls}
             value={activity}
@@ -422,7 +406,7 @@ export default function CalorieCalculator({
           {memberId != null && (
             <Link
               href={`/members/${memberId}/body-measurements`}
-              className="shrink-0 rounded-xl bg-white px-3 py-2 text-[11px] font-extrabold text-primary-800 shadow-sm ring-1 ring-primary-100 transition hover:bg-primary-100"
+              className="shrink-0 rounded-xl bg-[var(--surface)] px-3 py-2 text-[11px] font-extrabold text-primary-800 shadow-sm ring-1 ring-primary-100 transition hover:bg-primary-100"
             >
               ثبت اندازه‌گیری
             </Link>
@@ -432,7 +416,7 @@ export default function CalorieCalculator({
 
       {/* BMI فقط با وزن و قد */}
       {plan.bmi != null && (
-        <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-neutral-100 bg-neutral-50/60 px-4 py-3">
+        <div className="ui-card-muted mt-4 flex items-center justify-between gap-3 px-4 py-3">
           <div>
             <div className="text-[11px] font-semibold text-neutral-400">
               شاخص توده بدنی (BMI)
@@ -532,55 +516,22 @@ export default function CalorieCalculator({
           )}
 
           {memberId != null && (
-            <div className="rounded-2xl border border-neutral-100 bg-white p-4">
-              {nutritionPlan ? (
-                <>
-                  <p className="text-[11px] font-bold text-neutral-600">
-                    برنامه غذایی فعال: {nutritionPlan.title}
-
-                    {nutritionPlan.targetCalories != null && (
-                      <span className="mr-2 font-medium text-neutral-400">
-                        (هدف فعلی:{" "}
-                        {n(nutritionPlan.targetCalories)}{" "}
-                        کیلوکالری)
-                      </span>
-                    )}
-                  </p>
-
-{canApplyTarget && (
-                  <button
-                    type="button"
-                    onClick={applyToNutritionPlan}
-                    disabled={saving}
-                    className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-primary-600 text-xs font-bold text-white shadow-sm transition hover:bg-primary-700 disabled:opacity-60"
-                  >
-                    <Utensils size={16} />
-
-                    {saving
-                      ? "در حال ثبت..."
-                      : `استفاده در برنامه غذایی (${n(
-                          plan.target
-                        )} کیلوکالری)`}
-                  </button>
-)}
-
-                  {saveState && (
-                    <p
-                      className={`mt-2 text-[11px] font-bold ${
-                        saveState.ok
-                          ? "text-success-700"
-                          : "text-danger-700"
-                      }`}
-                    >
-                      {saveState.message}
-                    </p>
+            <div className="ui-card space-y-3 p-4">
+              {nutritionPlan && (
+                <p className="text-[11px] font-bold text-neutral-600">
+                  برنامه غذایی فعال: {nutritionPlan.title}
+                  {nutritionPlan.targetCalories != null && (
+                    <span className="mr-2 font-medium text-neutral-400">
+                      (هدف فعلی: {n(nutritionPlan.targetCalories)} کیلوکالری)
+                    </span>
                   )}
-                </>
-              ) : (
-                <p className="text-[11px] font-medium leading-6 text-neutral-500">
-                  برای ثبت این کالری به‌عنوان هدف، ابتدا یک
-                  برنامه غذایی به این شاگرد اختصاص بدهید.
+                </p>
+              )}
 
+              {!nutritionPlan && (
+                <p className="text-[11px] font-medium leading-6 text-neutral-500">
+                  هنوز برنامه غذایی‌ای به این شاگرد اختصاص داده نشده است. در صفحه‌ی اختصاص، همین نیاز محاسبه‌شده
+                  با میانگین قالب مقایسه می‌شود.
                   <Link
                     href={`/nutrition-plans?memberId=${memberId}`}
                     className="mr-1.5 font-bold text-primary-700 underline underline-offset-2"
@@ -589,46 +540,29 @@ export default function CalorieCalculator({
                   </Link>
                 </p>
               )}
-            </div>
-          )}
 
-          {/* ذخیره نتیجه محاسبه انرژی */}
-          {plan?.target != null && (
-            <div className="mt-4 flex items-center gap-3">
               <button
                 type="button"
-                onClick={handleSaveResults}
-                disabled={
-                  isSaving || !hasMeasurement
-                }
-                className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                onClick={saveAll}
+                disabled={busy || (!hasMeasurement && !(nutritionPlan && canApplyTarget))}
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-primary-600 text-xs font-bold text-white shadow-sm transition hover:bg-primary-700 disabled:opacity-60"
               >
-                {isSaving ? (
-                  <>
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                    در حال ذخیره...
-                  </>
-                ) : (
-                  "ذخیره نتایج"
-                )}
+                <Utensils size={16} />
+                {busy ? "در حال ثبت..." : `ثبت هدف (${n(plan.target)} کیلوکالری)`}
               </button>
 
-              {saveStatus === "success" && (
-                <span className="text-sm text-emerald-600">
-                  نتایج با موفقیت ذخیره شد
-                </span>
-              )}
-
-              {saveStatus === "error" && (
-                <span className="text-sm text-red-500">
-                  {saveError || "خطا در ذخیره‌سازی"}
-                </span>
-              )}
-
-              {!hasMeasurement && (
-                <span className="text-[11px] font-medium text-neutral-400">
-                  برای ذخیره، ابتدا یک اندازه‌گیری بدنی ثبت کنید.
-                </span>
+              {saveReport && (
+                <ul className="space-y-1">
+                  {saveReport.lines.map((l) => (
+                    <li
+                      key={l.text}
+                      className={`text-[11px] font-bold ${l.ok ? "text-success-700" : "text-neutral-500"}`}
+                    >
+                      {l.ok ? "✓ " : "• "}
+                      {l.text}
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
           )}

@@ -33,8 +33,7 @@ function rangeFor(id) {
   return null;
 }
 
-const selectClass =
-  "w-full rounded-2xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/60 px-3 py-2.5 text-sm font-bold text-[var(--foreground)] outline-none focus:border-[var(--primary)]";
+const selectClass = "ui-field w-full px-3 py-2.5 text-sm";
 
 function Kpi({ label, value, hint }) {
   return (
@@ -165,7 +164,7 @@ export default function DiscountCodeHistoryPage() {
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-primary-600 px-4 py-2.5 text-sm font-extrabold text-white transition hover:bg-primary-700 disabled:opacity-60"
+              className="ui-btn ui-btn-primary inline-flex w-full items-center justify-center gap-2 px-4 py-2.5 text-sm"
             >
               <Search size={16} />
               {loading ? "در حال دریافت..." : "اعمال فیلتر"}

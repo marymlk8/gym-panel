@@ -58,7 +58,7 @@ function LatestTuitionCard({
 }) {
   if (!tuition) {
     return (
-      <div className="rounded-2xl border border-dashed border-neutral-200 bg-white px-4 py-5">
+      <div className="rounded-2xl border border-dashed border-neutral-200 bg-[var(--surface)] px-4 py-5">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-xs font-bold text-neutral-700">
@@ -116,7 +116,7 @@ function LatestTuitionCard({
     !sessionsFinished;
 
   return (
-    <div className="rounded-2xl border border-neutral-100 bg-white p-4">
+    <div className="ui-card p-4">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -1388,7 +1388,7 @@ export default async function MemberDetailsPage({
 
                             <details
                               id={`past-attendance-${classId}`}
-                              className="group rounded-xl border border-border bg-white"
+                              className="group rounded-xl border border-border bg-[var(--surface)]"
                             >
                               <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-xs font-bold text-text-secondary [&::-webkit-details-marker]:hidden">
                                 ثبت حضور برای جلسه‌ی گذشته

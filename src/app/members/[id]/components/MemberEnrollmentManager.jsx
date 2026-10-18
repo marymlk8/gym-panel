@@ -68,7 +68,7 @@ export default function MemberEnrollmentManager({
 };
 
   return (
-    <div className="bg-white rounded-2xl p-6 shadow-sm border border-neutral-100 mb-8">
+    <div className="ui-card p-6 mb-8">
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-4 border-b border-neutral-100">
         <div>
           <h3 className="text-lg font-bold text-neutral-800">
@@ -89,7 +89,7 @@ export default function MemberEnrollmentManager({
               setError("");
             }}
             disabled={loading || unEnrolledClasses.length === 0}
-            className="w-full bg-neutral-50 border border-neutral-200 rounded-xl px-4 py-2.5 text-sm text-neutral-700 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-60"
+            className="ui-field w-full px-4 py-2.5 text-sm"
           >
             <option value="">
               {unEnrolledClasses.length === 0
@@ -107,7 +107,7 @@ export default function MemberEnrollmentManager({
         <button
           type="submit"
           disabled={loading || !selectedClassId}
-          className="bg-primary-600 hover:bg-primary-700 text-white font-medium text-sm px-6 py-2.5 rounded-xl transition-all shadow-sm hover:shadow disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+          className="ui-btn ui-btn-primary text-sm px-6 py-2.5 flex items-center justify-center gap-2"
         >
           {loading ? (
             <span>در حال ثبت...</span>

@@ -265,7 +265,7 @@ icon={<Plus size={17} />}
             setSearch("");
           }}
           disabled={loadingMembers}
-          className="w-full rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-sm text-neutral-800 outline-none transition focus:border-accent-400 focus:ring-4 focus:ring-accent-50 disabled:cursor-not-allowed disabled:bg-neutral-50"
+          className="ui-field w-full px-4 py-3 text-sm"
         >
           <option value="">
             {loadingMembers
@@ -465,7 +465,7 @@ icon={<Plus size={17} />}
                   <td>
                     <Link
                       href={`/body-measurements/${item.id}`}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-bold text-neutral-600 transition hover:bg-neutral-50"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-[var(--surface)] px-3 py-2 text-xs font-bold text-neutral-600 transition hover:bg-neutral-50"
                     >
                       <Eye size={15} />
                       مشاهده

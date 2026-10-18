@@ -27,9 +27,9 @@ export function Card({ icon: Icon, title, subtitle, action, children }) {
 export function Metric({ icon: Icon, label, value, unit, hint, children }) {
   const has = value != null && value !== "";
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-neutral-100 bg-neutral-50/60 px-4 py-3.5">
+    <div className="ui-card-muted flex items-center gap-3 px-4 py-3.5">
       {Icon && (
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-primary-600 shadow-sm ring-1 ring-neutral-100">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--surface)] text-primary-600 shadow-sm ring-1 ring-neutral-100">
           <Icon size={18} />
         </span>
       )}
@@ -53,7 +53,7 @@ export function SmallLink({ href, children, primary = false }) {
       className={
         primary
           ? "inline-flex items-center gap-1 rounded-xl bg-primary-50 px-3 py-2 text-xs font-bold text-primary-800 transition-colors hover:bg-primary-100"
-          : "inline-flex items-center gap-1 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-bold text-neutral-700 transition-colors hover:bg-neutral-50"
+          : "inline-flex items-center gap-1 rounded-xl border border-neutral-200 bg-[var(--surface)] px-3 py-2 text-xs font-bold text-neutral-700 transition-colors hover:bg-neutral-50"
       }
     >
       {children}

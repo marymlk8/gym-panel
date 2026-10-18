@@ -715,7 +715,7 @@ export default function TuitionForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="mb-4 rounded-3xl border border-neutral-100 bg-white p-5 text-right shadow-sm"
+      className="ui-card mb-4 p-5 text-right"
       dir="rtl"
     >
       <div className="mb-5 flex items-center justify-between border-b border-neutral-100 pb-3.5">
@@ -782,7 +782,7 @@ export default function TuitionForm({
             }
             disabled={loading}
             required
-            className="w-full rounded-2xl border border-neutral-200 bg-neutral-50/50 px-3 py-2.5 text-xs font-medium text-neutral-800 outline-none transition focus:border-primary-500 focus:bg-white focus:ring-2 focus:ring-primary-500/10 disabled:opacity-50"
+            className="ui-field w-full px-3 py-2.5 text-xs"
           >
             <option value="">
               -- انتخاب کلاس شاگرد --
@@ -834,7 +834,7 @@ export default function TuitionForm({
 
           {selectedClass ? (
             <div className="grid grid-cols-2 gap-2">
-              <div className="rounded-2xl border border-neutral-200 bg-neutral-50 px-3 py-2.5">
+              <div className="ui-card-muted px-3 py-2.5">
                 <p className="text-[10px] font-medium text-neutral-400">
                   مبلغ شهریه
                 </p>
@@ -848,7 +848,7 @@ export default function TuitionForm({
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-neutral-200 bg-neutral-50 px-3 py-2.5">
+              <div className="ui-card-muted px-3 py-2.5">
                 <p className="text-[10px] font-medium text-neutral-400">
                   تعداد جلسات
                 </p>
@@ -867,7 +867,7 @@ export default function TuitionForm({
               </div>
             </div>
           ) : (
-            <div className="rounded-2xl border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-xs text-neutral-400">
+            <div className="ui-card-muted px-3 py-2.5 text-xs">
               ابتدا کلاس را انتخاب کنید.
             </div>
           )}
@@ -877,7 +877,7 @@ export default function TuitionForm({
       {selectedClass && (
         <div className="mb-4">
           {periodsLoading ? (
-            <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-3 text-xs text-neutral-500">
+            <div className="ui-card-muted p-3 text-xs">
               در حال بررسی وضعیت دوره شهریه...
             </div>
           ) : activePeriod ? (
@@ -929,7 +929,7 @@ export default function TuitionForm({
 
           {!periodsLoading &&
             extendablePeriod && (
-              <div className="mt-3 rounded-2xl border border-neutral-200 bg-neutral-50 p-4 text-xs text-neutral-700">
+              <div className="ui-card-muted mt-3 p-4 text-xs">
                 <p className="font-bold text-neutral-800">
                   تمدید مهلت دوره (بدون پرداخت)
                 </p>
@@ -969,7 +969,7 @@ export default function TuitionForm({
                     disabled={
                       extending || loading
                     }
-                    className="rounded-2xl border border-neutral-200 bg-white px-3 py-2 text-xs font-medium text-neutral-800 outline-none focus:border-primary-500 disabled:opacity-50"
+                    className="ui-field px-3 py-2 text-xs"
                   >
                     <option value="3">
                       ۳ روز
@@ -994,7 +994,7 @@ export default function TuitionForm({
                     disabled={
                       extending || loading
                     }
-                    className="inline-flex h-9 items-center justify-center gap-2 rounded-2xl border border-primary-600 bg-primary-600 px-4 text-xs font-bold text-white transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400"
+                    className="ui-btn ui-btn-primary inline-flex h-9 items-center justify-center gap-2 px-4 text-xs"
                   >
                     {extending
                       ? "در حال تمدید..."
@@ -1073,7 +1073,7 @@ export default function TuitionForm({
             loading ||
             !!activePeriod
           }
-          className="w-full rounded-2xl border border-neutral-200 bg-neutral-50/50 px-3 py-2.5 text-xs font-medium text-neutral-800 outline-none transition focus:border-primary-500 focus:bg-white focus:ring-2 focus:ring-primary-500/10 disabled:opacity-50"
+          className="ui-field w-full px-3 py-2.5 text-xs"
         >
           <option value="CASH">
             نقدی
@@ -1116,7 +1116,7 @@ export default function TuitionForm({
             loading ||
             !!activePeriod
           }
-          className="w-full resize-none rounded-2xl border border-neutral-200 bg-neutral-50/50 p-3 text-xs font-medium text-neutral-800 outline-none transition focus:border-primary-500 focus:bg-white focus:ring-2 focus:ring-primary-500/10 disabled:opacity-50"
+          className="ui-field w-full resize-none p-3 text-xs"
         />
       </div>
 
@@ -1128,7 +1128,7 @@ export default function TuitionForm({
           periodsLoading ||
           !!activePeriod
         }
-        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-primary-600 bg-primary-600 px-5 text-xs font-bold text-white shadow-sm transition-all duration-150 hover:bg-primary-700 hover:shadow-md active:scale-[0.99] disabled:cursor-not-allowed disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400 disabled:shadow-none"
+        className="ui-btn ui-btn-primary inline-flex h-11 w-full items-center justify-center gap-2 px-5 text-xs"
       >
         {loading ? (
           <span>

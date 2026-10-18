@@ -413,7 +413,7 @@ export default function EditCoachPage({ params }) {
             تصویر
         ====================================================== */}
 
-        <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm">
+        <div className="ui-card p-6">
           <label className="mb-3 block text-sm font-bold text-text">
             عکس پروفایل مربی
           </label>
@@ -465,7 +465,7 @@ export default function EditCoachPage({ params }) {
             اطلاعات فردی
         ====================================================== */}
 
-        <div className="space-y-4 rounded-2xl border border-border bg-surface p-6 shadow-sm">
+        <div className="ui-card space-y-4 p-6">
           <h2 className="border-b border-border pb-2 text-base font-black text-text">
             اطلاعات فردی
           </h2>
@@ -520,7 +520,7 @@ export default function EditCoachPage({ params }) {
                 placeholder="۱۴۰۳/۰۸/۱۴"
                 inputMode="numeric"
                 dir="ltr"
-                className="w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-left text-sm text-text outline-none transition placeholder:text-text-muted/60 focus:border-primary focus:ring-2 focus:ring-primary/20"
+                className="ui-field w-full px-3.5 py-2.5 text-left text-sm"
               />
             </div>
           </div>
@@ -530,7 +530,7 @@ export default function EditCoachPage({ params }) {
             اطلاعات تحصیلی و شغلی
         ====================================================== */}
 
-        <div className="space-y-4 rounded-2xl border border-border bg-surface p-6 shadow-sm">
+        <div className="ui-card space-y-4 p-6">
           <h2 className="border-b border-border pb-2 text-base font-black text-text">
             اطلاعات تحصیلی و شغلی
           </h2>
@@ -576,7 +576,7 @@ export default function EditCoachPage({ params }) {
             آدرس و بیوگرافی
         ====================================================== */}
 
-        <div className="space-y-4 rounded-2xl border border-border bg-surface p-6 shadow-sm">
+        <div className="ui-card space-y-4 p-6">
           <h2 className="border-b border-border pb-2 text-base font-black text-text">
             اطلاعات تکمیلی
           </h2>
@@ -719,7 +719,7 @@ function FormTextarea({
         value={value}
         onChange={onChange}
         placeholder={placeholder}
-        className="w-full resize-y rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-text outline-none transition placeholder:text-text-muted/60 focus:border-primary focus:ring-2 focus:ring-primary/20"
+        className="ui-field w-full resize-y px-3.5 py-2.5 text-sm"
       />
     </div>
   );

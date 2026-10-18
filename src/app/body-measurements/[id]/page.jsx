@@ -656,7 +656,7 @@ icon={<ArrowRight size={17} />}
           }
           rows={5}
           placeholder="توضیحات..."
-          className="w-full resize-y rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-sm text-neutral-800 outline-none transition placeholder:text-neutral-400 focus:border-accent-400 focus:ring-4 focus:ring-accent-50"
+          className="ui-field w-full resize-y px-4 py-3 text-sm"
         />
       </Field>
     </Card>

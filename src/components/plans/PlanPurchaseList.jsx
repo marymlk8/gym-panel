@@ -144,7 +144,7 @@ export default function PlanPurchaseList({ memberId, refreshKey = 0 }) {
       {purchases.map((p) => {
         const href = planHref(memberId, p.assignedPlan);
         return (
-          <li key={p.id} className="rounded-2xl border border-border-soft bg-white p-4">
+          <li key={p.id} className="ui-card p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <p className="text-sm font-extrabold text-text">

@@ -76,7 +76,7 @@ function MemberCard({ member }) {
     >
       <div
         className={`absolute inset-x-0 top-0 h-1 ${
-          isActive ? "bg-emerald-500" : "bg-slate-400/40"
+          isActive ? "bg-emerald-500" : "bg-neutral-400/40"
         }`}
       />
 
@@ -94,7 +94,7 @@ function MemberCard({ member }) {
 
               <span
                 className={`absolute -bottom-1 -left-1 h-3.5 w-3.5 rounded-full border-2 border-surface ${
-                  isActive ? "bg-emerald-500" : "bg-slate-400"
+                  isActive ? "bg-emerald-500" : "bg-neutral-400"
                 }`}
               />
             </div>
@@ -130,7 +130,7 @@ function MemberCard({ member }) {
         <div className="mt-6 flex items-center gap-2">
           <span
             className={`h-1.5 w-1.5 rounded-full ${
-              isActive ? "bg-emerald-500" : "bg-slate-400"
+              isActive ? "bg-emerald-500" : "bg-neutral-400"
             }`}
           />
 

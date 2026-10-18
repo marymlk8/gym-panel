@@ -409,7 +409,7 @@ export default function NewCoachPage() {
                     e.target.value
                   )
                 }
-                className="w-full rounded-2xl border border-border bg-surface px-4 py-3 text-sm text-text outline-none transition focus:border-primary-500 focus:ring-4 focus:ring-primary-50"
+                className="ui-field w-full px-4 py-3 text-sm"
               >
                 <option value="">
                   انتخاب مقطع تحصیلی

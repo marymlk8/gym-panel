@@ -3,7 +3,7 @@
 import { ChevronDown } from "lucide-react";
 
 export const controlClass =
-  "w-full rounded-xl border px-4 py-3 text-sm outline-none transition-all placeholder:opacity-50 disabled:opacity-50 disabled:cursor-not-allowed";
+  "w-full rounded-[var(--radius-control)] border px-4 py-3 text-sm outline-none transition-all duration-200 placeholder:opacity-50 hover:border-[var(--border-strong)] focus:shadow-[0_0_0_4px_color-mix(in_srgb,var(--primary)_16%,transparent)] disabled:opacity-50 disabled:cursor-not-allowed";
 
 export function Field({
   label,
@@ -51,7 +51,7 @@ export function Input({ error = false, className = "", style = {}, ...props }) {
         color: "var(--foreground)",
         ...style,
       }}
-      className={`${controlClass} focus:border-[var(--primary-800)] ${
+      className={`${controlClass} focus:border-[var(--primary)] ${
         error ? "border-red-500 focus:border-red-500" : ""
       } ${className}`}
     />
@@ -73,7 +73,7 @@ export function Textarea({
         color: "var(--foreground)",
         ...style,
       }}
-      className={`${controlClass} min-h-24 resize-none leading-7 focus:border-[var(--primary-800)] ${
+      className={`${controlClass} min-h-24 resize-none leading-7 focus:border-[var(--primary)] ${
         error ? "border-red-500" : ""
       } ${className}`}
     />
@@ -99,7 +99,7 @@ export function Select({
           color: "var(--foreground)",
           ...style,
         }}
-        className={`${controlClass} appearance-none pl-10 focus:border-[var(--primary-800)] ${
+        className={`${controlClass} appearance-none pl-10 focus:border-[var(--primary)] ${
           error ? "border-red-500" : ""
         } ${className}`}
       >

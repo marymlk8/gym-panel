@@ -7,6 +7,7 @@ import SearchFormHeader from "@/app/members/search/SearchFormHeader";
 import { findPageTitle } from "@/lib/navigation";
 import { NavIcon } from "@/components/navIcons";
 import { SIDEBAR_TOGGLE_EVENT } from "@/components/Sidebar";
+import HeaderThemePicker from "@/components/HeaderThemePicker";
 
 const roleLabels = { ADMIN: "مدیر", RECEPTION: "منشی", COACH: "مربی" };
 
@@ -28,7 +29,7 @@ export default function Header() {
   return (
     <header
       dir="rtl"
-      className="sticky top-0 z-30 border-b border-[var(--border-soft)] bg-[var(--surface)]/90 backdrop-blur-xl transition-colors"
+      className="glass sticky top-0 z-30 border-b transition-colors"
     >
       <div className="mx-auto flex min-h-[68px] items-center gap-3 px-4 sm:px-6 lg:px-8">
         {/* دکمه‌ی منو (فقط موبایل/تبلت) */}
@@ -37,7 +38,7 @@ export default function Header() {
             type="button"
             onClick={toggleSidebar}
             aria-label="باز کردن منو"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--border-soft)] bg-[var(--surface)] text-[var(--text-secondary)] transition-colors hover:border-[var(--primary-border)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] lg:hidden"
+            className="ui-btn flex h-10 w-10 shrink-0 items-center justify-center lg:hidden"
           >
             <Menu size={20} strokeWidth={2} />
           </button>
@@ -45,7 +46,7 @@ export default function Header() {
 
         {/* عنوان صفحه + گروه */}
         <div className="flex min-w-0 shrink-0 items-center gap-2.5">
-          <div className="hidden h-9 w-9 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] sm:flex">
+          <div className="hidden h-10 w-10 items-center justify-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)] sm:flex">
             <NavIcon name={title.icon} size={18} strokeWidth={2} />
           </div>
           <div className="min-w-0 leading-tight">
@@ -63,9 +64,11 @@ export default function Header() {
 
         {/* کاربر و خروج */}
         <div className="mr-auto flex shrink-0 items-center gap-2.5">
+          <HeaderThemePicker />
+
           {isLoggedIn && user && (
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--primary-800)] text-sm font-extrabold text-white">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[image:var(--grad-brand)] text-sm font-extrabold text-white shadow-[0_8px_18px_-8px_var(--primary)] ring-2 ring-[var(--surface)]">
                 {initial}
               </div>
               <div className="hidden text-right leading-none sm:block">
@@ -86,7 +89,7 @@ export default function Header() {
                 onClick={logout}
                 title="خروج"
                 aria-label="خروج"
-                className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border-soft)] bg-[var(--surface)] text-[var(--text-muted)] transition-all duration-200 hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-500"
+                className="ui-btn flex h-10 w-10 items-center justify-center"
               >
                 <LogOut size={18} strokeWidth={2} />
               </button>
@@ -96,7 +99,7 @@ export default function Header() {
                 onClick={login}
                 title="ورود"
                 aria-label="ورود"
-                className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--primary-border)] bg-[var(--primary-soft)] text-[var(--primary)] transition-all duration-200 hover:bg-[var(--primary-soft-hover)]"
+                className="ui-btn ui-btn-soft flex h-10 w-10 items-center justify-center"
               >
                 <LogIn size={18} strokeWidth={2} />
               </button>
@@ -106,7 +109,7 @@ export default function Header() {
 
       {/* جستجوی موبایل */}
       {isLoggedIn && role !== "COACH" && (
-        <div className="border-t border-[var(--border-soft)] bg-[var(--surface-muted)]/70 px-4 py-3 md:hidden">
+        <div className="border-t border-[var(--glass-border)] px-4 py-3 md:hidden">
           <SearchFormHeader />
         </div>
       )}

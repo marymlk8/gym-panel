@@ -72,7 +72,7 @@ console.log("type:", schedule.type);
       {/* بخش راست: ساعت + عنوان کلاس + نشان نوع کلاس */}
       <div className="flex items-center gap-3 shrink-0 min-w-[200px]">
         {/* باکس ساعت با متغیرهای تم */}
-        <div className="flex flex-col items-center justify-center rounded-xl bg-[var(--surface-muted)] px-2.5 py-1.5 min-w-[68px] border border-[var(--border-soft)] group-hover:border-[var(--primary-border)] transition-colors">
+        <div className="ui-card-muted flex flex-col items-center justify-center px-2.5 py-1.5 min-w-[68px]">
           <span className="text-[12px] font-black text-[var(--foreground)] tracking-tight">
             {formatFaTime(schedule.startTime)}
           </span>

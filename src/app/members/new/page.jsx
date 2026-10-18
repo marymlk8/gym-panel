@@ -58,7 +58,7 @@ function Input({ className = "", ...props }) {
   return (
     <input
       {...props}
-      className={`h-11 w-full rounded-xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/50 px-3 text-sm text-[var(--foreground)] outline-none transition placeholder:text-[var(--text-muted)]/50 focus:border-[var(--primary)] focus:bg-[var(--surface)] focus:ring-2 focus:ring-[var(--primary)]/20 ${className}`}
+      className={`ui-field h-11 w-full px-3 text-sm ${className}`}
     />
   );
 }
@@ -67,14 +67,14 @@ function Textarea({ className = "", ...props }) {
   return (
     <textarea
       {...props}
-      className={`min-h-24 w-full resize-y rounded-xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/50 px-3 py-3 text-sm leading-7 text-[var(--foreground)] outline-none transition placeholder:text-[var(--text-muted)]/50 focus:border-[var(--primary)] focus:bg-[var(--surface)] focus:ring-2 focus:ring-[var(--primary)]/20 ${className}`}
+      className={`ui-field min-h-24 w-full resize-y px-3 py-3 text-sm leading-7 ${className}`}
     />
   );
 }
 
 function Section({ title, children }) {
   return (
-    <section className="rounded-2xl border border-[var(--border-soft)] bg-[var(--surface)]">
+    <section className="ui-card">
       <div className="border-b border-[var(--border-soft)] px-4 py-3">
         <h2 className="text-sm font-black text-[var(--foreground)]">{title}</h2>
       </div>
@@ -285,7 +285,7 @@ export default function NewMemberPage() {
             <select
               value={form.gender}
               onChange={(e) => setField("gender", e.target.value)}
-              className="h-11 w-full rounded-xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/50 px-3 text-sm text-[var(--foreground)] outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20"
+              className="ui-field h-11 w-full px-3 text-sm"
             >
               <option value="">انتخاب کنید</option>
               <option value="FEMALE">زن</option>
@@ -299,7 +299,7 @@ export default function NewMemberPage() {
             <select
               value={form.educationLevel}
               onChange={(e) => setField("educationLevel", e.target.value)}
-              className="h-11 w-full rounded-xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/50 px-3 text-sm text-[var(--foreground)] outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20"
+              className="ui-field h-11 w-full px-3 text-sm"
             >
               {EDUCATION_LEVELS.map(([value, label]) => (
                 <option key={value} value={value}>{label}</option>
@@ -315,7 +315,7 @@ export default function NewMemberPage() {
             <select
               value={form.level}
               onChange={(e) => setField("level", e.target.value)}
-              className="h-11 w-full rounded-xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/50 px-3 text-sm text-[var(--foreground)] outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20"
+              className="ui-field h-11 w-full px-3 text-sm"
             >
               {LEVELS.map(([value, label]) => (
                 <option key={value} value={value}>{label}</option>
@@ -327,7 +327,7 @@ export default function NewMemberPage() {
             <select
               value={form.fitnessGoal}
               onChange={(e) => setField("fitnessGoal", e.target.value)}
-              className="h-11 w-full rounded-xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/50 px-3 text-sm text-[var(--foreground)] outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20"
+              className="ui-field h-11 w-full px-3 text-sm"
             >
               <option value="">انتخاب هدف</option>
               {FITNESS_GOALS.map(([value, label]) => (
@@ -416,7 +416,7 @@ export default function NewMemberPage() {
             type="button"
             onClick={() => router.back()}
             disabled={loading}
-            className="inline-flex h-11 items-center justify-center rounded-xl border border-[var(--border-soft)] bg-[var(--surface)] px-5 text-xs font-bold text-[var(--foreground)] transition hover:bg-[var(--surface-muted)] disabled:opacity-50"
+            className="ui-btn inline-flex h-11 items-center justify-center px-5 text-xs"
           >
             انصراف
           </button>
@@ -424,7 +424,7 @@ export default function NewMemberPage() {
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex h-11 items-center justify-center rounded-xl bg-[var(--primary)] px-6 text-xs font-black text-white shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+            className="ui-btn ui-btn-primary inline-flex h-11 items-center justify-center px-6 text-xs"
           >
             {loading ? "در حال ثبت..." : "ثبت عضو"}
           </button>

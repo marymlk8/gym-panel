@@ -208,7 +208,7 @@ export default function ClassesPage() {
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
                 placeholder="جست‌وجوی کلاس یا نام مربی..."
-                className="h-11 w-full rounded-xl border border-border bg-surface px-10 text-sm outline-none transition focus:border-primary-500"
+                className="ui-field h-11 w-full px-10 text-sm"
               />
               {searchInput && (
                 <button
@@ -222,7 +222,7 @@ export default function ClassesPage() {
             </div>
 
             {/* سوییچ فیلتر فعال / آرشیو */}
-            <div className="flex items-center gap-1 rounded-xl bg-surface-muted/60 p-1 border border-border/60">
+            <div className="ui-card-muted flex items-center gap-1 p-1">
               <button
                 type="button"
                 onClick={() => {
@@ -233,7 +233,7 @@ export default function ClassesPage() {
                 }}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all ${
                   !showArchived
-                    ? "bg-white text-primary-900 shadow-xs border border-border/40"
+                    ? "bg-[var(--surface)] text-primary-900 shadow-xs border border-border/40"
                     : "text-text-muted hover:text-foreground"
                 }`}
               >
@@ -251,7 +251,7 @@ export default function ClassesPage() {
                 }}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all ${
                   showArchived
-                    ? "bg-white text-primary-900 shadow-xs border border-border/40"
+                    ? "bg-[var(--surface)] text-primary-900 shadow-xs border border-border/40"
                     : "text-text-muted hover:text-foreground"
                 }`}
               >
@@ -310,7 +310,7 @@ export default function ClassesPage() {
         ) : (
           <Card className="overflow-hidden p-0 border border-border">
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-right text-sm">
+              <table className="ui-table w-full border-collapse text-right text-sm">
                 <thead>
                   <tr className="border-b border-border bg-surface-muted/40 text-xs font-bold text-text-muted">
                     <th className="py-3.5 pr-4 pl-2">ردیف</th>
@@ -375,7 +375,7 @@ export default function ClassesPage() {
                           <div className="flex items-center justify-center gap-2">
                             <Link
                               href={`/classes/${item.id}`}
-                              className="inline-flex items-center gap-1 rounded-lg border border-border bg-white px-2.5 py-1.5 text-xs font-semibold text-foreground transition hover:border-primary-300 hover:text-primary-900"
+                              className="inline-flex items-center gap-1 rounded-lg border border-border bg-[var(--surface)] px-2.5 py-1.5 text-xs font-semibold text-foreground transition hover:border-primary-300 hover:text-primary-900"
                             >
                               <Eye size={13} />
                               <span>مشاهده</span>
@@ -421,7 +421,7 @@ export default function ClassesPage() {
                   type="button"
                   onClick={() => setPage((value) => Math.max(1, value - 1))}
                   disabled={page <= 1}
-                  className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-xs font-bold text-foreground transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40"
+                  className="ui-btn inline-flex items-center gap-1 px-3 py-1.5 text-xs"
                 >
                   <ChevronRight size={14} />
                   <span>قبلی</span>
@@ -444,7 +444,7 @@ export default function ClassesPage() {
                     setPage((value) => Math.min(totalPages, value + 1))
                   }
                   disabled={page >= totalPages}
-                  className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-xs font-bold text-foreground transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40"
+                  className="ui-btn inline-flex items-center gap-1 px-3 py-1.5 text-xs"
                 >
                   <span>بعدی</span>
                   <ChevronLeft size={14} />

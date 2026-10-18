@@ -416,7 +416,7 @@ export default function MemberOverview({
           <CardTitle icon={Wallet}>وضعیت مالی و شهریه</CardTitle>
 
           {finance.last ? (
-            <div className="rounded-2xl border border-neutral-100 bg-neutral-50/60 p-4">
+            <div className="ui-card-muted p-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <div className="text-[11px] font-medium text-neutral-400">
@@ -510,7 +510,7 @@ export default function MemberOverview({
 
           <Link
             href={`${base}/attendances`}
-            className="mt-4 inline-flex h-10 w-full items-center justify-center rounded-2xl border border-neutral-200 bg-white text-xs font-bold text-neutral-700 transition hover:bg-neutral-50"
+            className="mt-4 inline-flex h-10 w-full items-center justify-center rounded-2xl border border-neutral-200 bg-[var(--surface)] text-xs font-bold text-neutral-700 transition hover:bg-neutral-50"
           >
             مشاهده همه
           </Link>

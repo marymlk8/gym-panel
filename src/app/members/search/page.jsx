@@ -6,7 +6,7 @@ export default function SearchPage() {
       className="flex min-h-screen items-center justify-center bg-[var(--surface-muted)] p-6"
       dir="rtl"
     >
-      <div className="w-full max-w-md rounded-3xl border border-[var(--border-soft)] bg-[var(--surface)] p-7 shadow-sm sm:p-8">
+      <div className="ui-card w-full max-w-md p-7 sm:p-8">
         <div className="mb-7 text-center">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)] shadow-sm">
             <span className="text-xl">⌕</span>

@@ -8,7 +8,7 @@ const ATTENDANCE_STATUS_CONFIG = {
   ABSENT: { label: "غایب", className: "bg-rose-50 text-rose-700 border-rose-200/60 ring-rose-500/10" },
   LATE: { label: "تأخیر", className: "bg-amber-50 text-amber-700 border-amber-200/60 ring-amber-500/10" },
   EXCUSED: { label: "موجه", className: "bg-sky-50 text-sky-700 border-sky-200/60 ring-sky-500/10" },
-  CANCELLED: { label: "لغو شده", className: "bg-slate-100 text-slate-600 border-slate-200 ring-slate-400/10" },
+  CANCELLED: { label: "لغو شده", className: "bg-neutral-100 text-neutral-600 border-neutral-200 ring-neutral-400/10" },
 };
 
 const GRADE_LABELS = {
@@ -64,7 +64,7 @@ function getTuitionPeriodStatus(period) {
       }
     : {
         label: "پایان‌یافته",
-        className: "bg-slate-50 text-slate-500 border-slate-200/70",
+        className: "bg-neutral-50 text-neutral-500 border-neutral-200/70",
       };
 }
 
@@ -85,7 +85,7 @@ function TuitionPeriodBadge({ period }) {
 function StatusBadge({ status }) {
   const conf = ATTENDANCE_STATUS_CONFIG[status] || {
     label: status || "—",
-    className: "bg-slate-50 text-slate-600 border-slate-200",
+    className: "bg-neutral-50 text-neutral-600 border-neutral-200",
   };
 
   return (
@@ -99,18 +99,18 @@ function StatusBadge({ status }) {
 
 function SectionShell({ title, count, description, children }) {
   return (
-    <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] sm:p-6">
-      <div className="flex flex-col gap-1 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+    <section className="ui-card p-5 sm:p-6">
+      <div className="flex flex-col gap-1 border-b border-neutral-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <h2 className="text-base font-bold text-slate-900 sm:text-lg">
+            <h2 className="text-base font-bold text-neutral-900 sm:text-lg">
               {title}
             </h2>
-            <span className="flex h-5 items-center rounded-full bg-slate-100 px-2 text-[11px] font-semibold text-slate-600">
+            <span className="flex h-5 items-center rounded-full bg-neutral-100 px-2 text-[11px] font-semibold text-neutral-600">
               {formatNumber(count)}
             </span>
           </div>
-          <p className="mt-1 text-xs text-slate-400">{description}</p>
+          <p className="mt-1 text-xs text-neutral-400">{description}</p>
         </div>
       </div>
 
@@ -124,7 +124,7 @@ function MoreRows({ count, children, label }) {
 
   return (
     <details className="group mt-3">
-      <summary className="flex cursor-pointer list-none items-center justify-center gap-2 rounded-xl border border-slate-200/70 bg-slate-50/70 py-2.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100/70 hover:text-slate-900 [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center justify-center gap-2 rounded-xl border border-neutral-200/70 bg-neutral-50/70 py-2.5 text-xs font-semibold text-neutral-600 transition hover:bg-neutral-100/70 hover:text-neutral-900 [&::-webkit-details-marker]:hidden">
         <span>{label || `مشاهده ${formatNumber(count)} مورد دیگر`}</span>
         <svg
           viewBox="0 0 24 24"
@@ -143,15 +143,15 @@ function MoreRows({ count, children, label }) {
 
 function EmptyState({ title, description }) {
   return (
-    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/40 py-10 text-center">
-      <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+    <div className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50/40 py-10 text-center">
+      <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-neutral-100 text-neutral-400">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" className="h-4 w-4">
           <circle cx="12" cy="12" r="10" />
           <line x1="8" y1="12" x2="16" y2="12" />
         </svg>
       </div>
-      <p className="mt-3 text-xs font-bold text-slate-700">{title}</p>
-      <p className="mt-0.5 text-[11px] text-slate-400">{description}</p>
+      <p className="mt-3 text-xs font-bold text-neutral-700">{title}</p>
+      <p className="mt-0.5 text-[11px] text-neutral-400">{description}</p>
     </div>
   );
 }
@@ -165,14 +165,14 @@ function ClassCard({ enrollment }) {
     ? enrollment.memberSchedules || []
     : enrollment.class?.schedules || [];
   return (
-    <article className="group flex flex-col justify-between rounded-xl border border-slate-150 bg-slate-50/40 p-4 transition hover:border-slate-300 hover:bg-white">
+    <article className="ui-card-muted group flex flex-col justify-between p-4">
       <div>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="truncate text-sm font-bold text-slate-800 group-hover:text-slate-950">
+            <h3 className="truncate text-sm font-bold text-neutral-800 group-hover:text-neutral-900">
               {enrollment.class?.title || `کلاس #${enrollment.classId}`}
             </h3>
-            <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-400">
+            <div className="mt-1 flex items-center gap-2 text-[11px] text-neutral-400">
               <span className="font-medium">
                {enrollment.class?.type === "PRIVATE"
                  ? "خصوصی"
@@ -185,7 +185,7 @@ function ClassCard({ enrollment }) {
             </div>
           </div>
 
-          <span className="shrink-0 rounded-lg border border-slate-200/80 bg-white px-2 py-1 text-[11px] font-medium text-slate-600">
+          <span className="shrink-0 rounded-lg border border-neutral-200/80 bg-[var(--surface)] px-2 py-1 text-[11px] font-medium text-neutral-600">
             {enrollment.class?.coach
               ? `${enrollment.class.coach.firstname} ${enrollment.class.coach.lastname}`
               : "مربی نامشخص"}
@@ -197,10 +197,10 @@ function ClassCard({ enrollment }) {
             {schedules.map((schedule) => (
               <span
                 key={schedule.id}
-                className="inline-flex items-center gap-1.5 rounded-md border border-slate-200/60 bg-white px-2 py-1 text-[11px] text-slate-600"
+                className="inline-flex items-center gap-1.5 rounded-md border border-neutral-200/60 bg-[var(--surface)] px-2 py-1 text-[11px] text-neutral-600"
               >
                 <span className="font-semibold">{DAY_LABELS[schedule.dayOfWeek] || "روز"}</span>
-                <span className="text-slate-300">|</span>
+                <span className="text-neutral-300">|</span>
                 <span dir="ltr">{schedule.startTime} - {schedule.endTime}</span>
               </span>
             ))}
@@ -221,40 +221,40 @@ function TuitionRows({ tuitions, tuitionPeriodMap }) {
         return (
           <article
             key={tuition.id}
-            className="flex flex-col gap-3 rounded-xl border border-slate-150 bg-slate-50/30 p-3.5 text-xs transition hover:border-slate-300 hover:bg-white sm:flex-row sm:items-center sm:justify-between"
+            className="ui-card-muted flex flex-col gap-3 p-3.5 text-xs sm:flex-row sm:items-center sm:justify-between"
           >
             <div className="grid grid-cols-2 gap-3 min-w-0 sm:flex sm:items-center sm:gap-6">
               <div>
-                <span className="block text-[11px] text-slate-400">تاریخ پرداخت</span>
-                <span className="mt-0.5 block font-bold text-slate-700">
+                <span className="block text-[11px] text-neutral-400">تاریخ پرداخت</span>
+                <span className="mt-0.5 block font-bold text-neutral-700">
                   {formatDate(tuition.paidAt)}
                 </span>
               </div>
 
               <div>
-                <span className="block text-[11px] text-slate-400">کلاس / مربی</span>
-                <span className="mt-0.5 block max-w-[140px] truncate font-semibold text-slate-800">
+                <span className="block text-[11px] text-neutral-400">کلاس / مربی</span>
+                <span className="mt-0.5 block max-w-[140px] truncate font-semibold text-neutral-800">
                   {tuition.class?.title || "—"}
                 </span>
-                <span className="text-[11px] text-slate-400">
+                <span className="text-[11px] text-neutral-400">
                   {coach ? `${coach.firstname || ""} ${coach.lastname || ""}`.trim() : "—"}
                 </span>
               </div>
 
               <div>
-                <span className="block text-[11px] text-slate-400">مبلغ دریافتی</span>
-                <span className="mt-0.5 block font-extrabold text-slate-900">
-                  {formatNumber(tuition.amount)} <span className="text-[11px] font-normal text-slate-400">تومان</span>
+                <span className="block text-[11px] text-neutral-400">مبلغ دریافتی</span>
+                <span className="mt-0.5 block font-extrabold text-neutral-900">
+                  {formatNumber(tuition.amount)} <span className="text-[11px] font-normal text-neutral-400">تومان</span>
                 </span>
               </div>
 
               <div>
-                <span className="block text-[11px] text-slate-400">جلسات مصرفی</span>
-                <span className="mt-0.5 block font-medium text-slate-700">
+                <span className="block text-[11px] text-neutral-400">جلسات مصرفی</span>
+                <span className="mt-0.5 block font-medium text-neutral-700">
                   {period ? (
                     <>
-                      <span className="font-bold text-slate-900">{formatNumber(period.usedSessions)}</span>
-                      <span className="mx-0.5 text-slate-400">از</span>
+                      <span className="font-bold text-neutral-900">{formatNumber(period.usedSessions)}</span>
+                      <span className="mx-0.5 text-neutral-400">از</span>
                       <span>{formatNumber(period.totalSessions)}</span>
                     </>
                   ) : (
@@ -264,7 +264,7 @@ function TuitionRows({ tuitions, tuitionPeriodMap }) {
               </div>
             </div>
 
-            <div className="flex items-center justify-between border-t border-slate-100 pt-2 sm:border-0 sm:pt-0">
+            <div className="flex items-center justify-between border-t border-neutral-100 pt-2 sm:border-0 sm:pt-0">
               <TuitionPeriodBadge period={period} />
             </div>
           </article>
@@ -280,20 +280,20 @@ function AttendanceRows({ attendances }) {
       {attendances.map((attendance) => (
         <article
           key={attendance.id}
-          className="flex flex-col gap-2 rounded-xl border border-slate-150 bg-slate-50/30 px-3.5 py-3 text-xs transition hover:border-slate-300 hover:bg-white sm:flex-row sm:items-center sm:justify-between"
+          className="ui-card-muted flex flex-col gap-2 px-3.5 py-3 text-xs sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex min-w-0 flex-wrap items-center gap-4 sm:gap-6">
             <div className="w-24 shrink-0">
-              <span className="block text-[11px] text-slate-400">تاریخ</span>
-              <span className="font-bold text-slate-800">{formatDate(attendance.date)}</span>
+              <span className="block text-[11px] text-neutral-400">تاریخ</span>
+              <span className="font-bold text-neutral-800">{formatDate(attendance.date)}</span>
             </div>
 
             <div className="min-w-0">
-              <span className="block text-[11px] text-slate-400">کلاس و مدرس</span>
+              <span className="block text-[11px] text-neutral-400">کلاس و مدرس</span>
               <div className="flex items-center gap-1.5">
-                <span className="truncate font-semibold text-slate-800">{attendance.class?.title || "—"}</span>
-                <span className="text-slate-300">/</span>
-                <span className="text-[11px] text-slate-500">
+                <span className="truncate font-semibold text-neutral-800">{attendance.class?.title || "—"}</span>
+                <span className="text-neutral-300">/</span>
+                <span className="text-[11px] text-neutral-500">
                   {attendance.class?.coach
                     ? `${attendance.class.coach.firstname} ${attendance.class.coach.lastname}`
                     : "—"}
@@ -302,7 +302,7 @@ function AttendanceRows({ attendances }) {
             </div>
 
             {attendance.note && (
-              <div className="max-w-xs truncate text-[11px] text-slate-400">
+              <div className="max-w-xs truncate text-[11px] text-neutral-400">
                 توضیح: {attendance.note}
               </div>
             )}
@@ -352,14 +352,14 @@ function EvaluationSummary({ items }) {
   return (
     <div className="mb-4 grid gap-3 sm:grid-cols-2">
       {items.map((item) => (
-        <div key={item.classId} className="rounded-xl border border-slate-100 bg-slate-50/60 p-4">
+        <div key={item.classId} className="ui-card-muted p-4">
           <div className="flex items-center justify-between gap-3">
-            <h3 className="truncate text-sm font-bold text-slate-800">{item.title}</h3>
-            <span className="inline-flex min-w-[2.5rem] items-center justify-center rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-extrabold text-white">
+            <h3 className="truncate text-sm font-bold text-neutral-800">{item.title}</h3>
+            <span className="inline-flex min-w-[2.5rem] items-center justify-center rounded-lg bg-neutral-900 px-2.5 py-1 text-xs font-extrabold text-white">
               {item.average ? getGradeLabel(item.average) : "—"}
             </span>
           </div>
-          <p className="mt-2 text-[11px] font-medium text-slate-500">
+          <p className="mt-2 text-[11px] font-medium text-neutral-500">
             {formatNumber(item.count)} ارزیابی ثبت‌شده · میانگین نمره
           </p>
           {item.pending > 0 && (
@@ -379,29 +379,29 @@ function EvaluationRows({ evaluations }) {
       {evaluations.map((evaluation) => (
         <article
           key={evaluation.id}
-          className="flex flex-col gap-3 rounded-xl border border-slate-150 bg-slate-50/30 p-3.5 text-xs transition hover:border-slate-300 hover:bg-white sm:flex-row sm:items-center sm:justify-between"
+          className="ui-card-muted flex flex-col gap-3 p-3.5 text-xs sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="grid grid-cols-2 gap-3 sm:flex sm:items-center sm:gap-6">
             <div>
-              <span className="block text-[11px] text-slate-400">تاریخ جلسه</span>
-              <span className="font-bold text-slate-700">{formatDate(evaluation.attendance?.date)}</span>
+              <span className="block text-[11px] text-neutral-400">تاریخ جلسه</span>
+              <span className="font-bold text-neutral-700">{formatDate(evaluation.attendance?.date)}</span>
             </div>
 
             <div>
-              <span className="block text-[11px] text-slate-400">کلاس</span>
-              <span className="font-semibold text-slate-800">{evaluation.period?.class?.title || "—"}</span>
+              <span className="block text-[11px] text-neutral-400">کلاس</span>
+              <span className="font-semibold text-neutral-800">{evaluation.period?.class?.title || "—"}</span>
             </div>
 
             {evaluation.note && (
               <div className="col-span-2 sm:col-span-1">
-                <span className="block text-[11px] text-slate-400">نظر مدرس</span>
-                <p className="line-clamp-1 text-[11px] text-slate-600">{evaluation.note}</p>
+                <span className="block text-[11px] text-neutral-400">نظر مدرس</span>
+                <p className="line-clamp-1 text-[11px] text-neutral-600">{evaluation.note}</p>
               </div>
             )}
           </div>
 
           <div className="flex items-center justify-end">
-            <span className="inline-flex min-w-[2.5rem] items-center justify-center rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-extrabold text-white">
+            <span className="inline-flex min-w-[2.5rem] items-center justify-center rounded-lg bg-neutral-900 px-2.5 py-1 text-xs font-extrabold text-white">
               {getGradeLabel(evaluation.grade)}
             </span>
           </div>
@@ -499,32 +499,32 @@ export default async function MemberHistoryPage({ params }) {
     <MemberShell memberId={member.id} activeTab="history">
       <div className="space-y-6">
 
-        <header className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+        <header className="ui-card p-5">
           {/* شاخص‌های کلیدی (KPIs) */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-3.5">
-              <span className="text-[11px] font-medium text-slate-400">کلاس‌های ثبت‌شده</span>
-              <div className="mt-1 text-lg font-extrabold text-slate-900">
+            <div className="ui-card-muted p-3.5">
+              <span className="text-[11px] font-medium text-neutral-400">کلاس‌های ثبت‌شده</span>
+              <div className="mt-1 text-lg font-extrabold text-neutral-900">
                 {formatNumber(member.enrollments.length)}
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-3.5">
-              <span className="text-[11px] font-medium text-slate-400">مجموع پرداختی</span>
-              <div className="mt-1 text-lg font-extrabold text-slate-900">
-                {formatNumber(totalPaid)} <span className="text-[11px] font-normal text-slate-400">تومان</span>
+            <div className="ui-card-muted p-3.5">
+              <span className="text-[11px] font-medium text-neutral-400">مجموع پرداختی</span>
+              <div className="mt-1 text-lg font-extrabold text-neutral-900">
+                {formatNumber(totalPaid)} <span className="text-[11px] font-normal text-neutral-400">تومان</span>
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-3.5">
-              <span className="text-[11px] font-medium text-slate-400">تعداد حضور</span>
+            <div className="ui-card-muted p-3.5">
+              <span className="text-[11px] font-medium text-neutral-400">تعداد حضور</span>
               <div className="mt-1 text-lg font-extrabold text-emerald-600">
                 {formatNumber(attendanceCounts["PRESENT"] || 0)}
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-3.5">
-              <span className="text-[11px] font-medium text-slate-400">تعداد غیبت</span>
+            <div className="ui-card-muted p-3.5">
+              <span className="text-[11px] font-medium text-neutral-400">تعداد غیبت</span>
               <div className="mt-1 text-lg font-extrabold text-rose-500">
                 {formatNumber(attendanceCounts["ABSENT"] || 0)}
               </div>

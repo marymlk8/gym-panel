@@ -15,7 +15,7 @@ export default function PlanPurchaseSection({ memberId }) {
   const [refreshKey, setRefreshKey] = useState(0);
 
   return (
-    <section className="mt-6 rounded-2xl border border-border bg-surface shadow-sm" dir="rtl">
+    <section className="ui-card mt-6" dir="rtl">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}

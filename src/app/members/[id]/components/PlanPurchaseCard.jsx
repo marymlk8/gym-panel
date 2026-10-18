@@ -138,7 +138,7 @@ export default function PlanPurchaseCard({ memberId }) {
   }
 
   return (
-    <section className="mt-6 rounded-2xl border border-border bg-surface shadow-sm" dir="rtl">
+    <section className="ui-card mt-6" dir="rtl">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -262,7 +262,7 @@ export default function PlanPurchaseCard({ memberId }) {
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary-700 px-5 text-sm font-extrabold text-white transition hover:bg-primary-800 disabled:opacity-60"
+            className="ui-btn ui-btn-primary inline-flex h-11 items-center gap-2 px-5 text-sm"
           >
             <Check size={17} />
             {loading ? "در حال ثبت..." : `ثبت خرید${total > 0 ? ` — ${formatPersianNumber(total)} تومان` : ""}`}

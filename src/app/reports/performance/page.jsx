@@ -109,7 +109,7 @@ export default function PerformanceReportPage() {
   const toggleSort = (key) =>
     setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: "desc" }));
 
-   const input = "rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700";
+   const input = "ui-field px-3 py-1.5 text-sm";
 
   return (
     <main dir="rtl" className="mx-auto max-w-6xl space-y-6 p-4 sm:p-8">
@@ -118,7 +118,7 @@ export default function PerformanceReportPage() {
         <p className="mt-1 text-sm text-slate-500">حضور، ارزیابی و درآمد مربیان و کلاس‌ها در بازه‌ی انتخابی</p>
       </header>
 
-      <section className="flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
+      <section className="ui-card-muted flex flex-wrap items-end gap-3 p-4">
         <label className="text-sm">
           <span className="mb-1 block text-slate-600">از تاریخ</span>
           <input type="date" value={start} max={end} onChange={(e) => setStart(e.target.value)} className={input} />
@@ -184,7 +184,7 @@ export default function PerformanceReportPage() {
         </div>
 
         <div className={`overflow-x-auto rounded-lg border border-slate-200 ${loading ? "opacity-50" : ""}`}>
-          <table className="w-full text-sm">
+          <table className="ui-table w-full text-sm">
             <thead className="bg-slate-50 text-slate-600">
               <tr>
                 <th className="px-3 py-2 text-start font-medium">{view === "coach" ? "مربی" : "کلاس"}</th>

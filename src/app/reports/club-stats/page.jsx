@@ -134,7 +134,7 @@ function MemberListPanel({ segKey, rangeQuery, onClose }) {
   }, [segKey, rangeQuery]);
 
   return (
-    <div className="mt-5 rounded-2xl border border-[var(--border-soft)] bg-[var(--surface-muted)] p-4">
+    <div className="ui-card-muted mt-5 p-4">
       <div className="mb-3 flex items-center justify-between gap-3">
         <div className="text-sm font-extrabold text-[var(--foreground)]">
           {data ? `${data.segment.label} — ${num(data.total)} نفر` : "در حال دریافت لیست..."}

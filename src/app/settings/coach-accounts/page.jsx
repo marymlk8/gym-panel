@@ -276,7 +276,7 @@ export default function CoachAccountsPage() {
                       </div>
 
                       {open && (
-                        <div className="mt-3 space-y-3 rounded-2xl border border-border bg-surface-muted/60 p-4">
+                        <div className="ui-card-muted mt-3 space-y-3 p-4">
                           <div className="text-sm font-extrabold">{MODE_TITLES[panel.mode]}</div>
                           {panelError && <Alert variant="danger">{panelError}</Alert>}
 

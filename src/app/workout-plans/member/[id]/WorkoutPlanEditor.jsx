@@ -348,16 +348,16 @@ export default function WorkoutPlanEditor({ planId }) {
                 <div className="flex flex-wrap items-center gap-2">
                   {linkModeDay === dayIndex ? (
                     <div className="flex items-center gap-1.5">
-                      <button type="button" disabled={linkSelection.length < 2} onClick={() => applyLink("SUPERSET")} className="rounded-lg bg-primary-600 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-primary-700 disabled:opacity-40">
+                      <button type="button" disabled={linkSelection.length < 2} onClick={() => applyLink("SUPERSET")} className="ui-btn ui-btn-primary px-2.5 py-1 text-[11px]">
                         سوپرست/تری‌ست
                       </button>
-                      <button type="button" disabled={linkSelection.length < 2} onClick={() => applyLink("DROPSET")} className="rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-amber-600 disabled:opacity-40">
+                      <button type="button" disabled={linkSelection.length < 2} onClick={() => applyLink("DROPSET")} className="ui-btn ui-btn-premium px-2.5 py-1 text-[11px]">
                         دراپ‌ست
                       </button>
-                      <button type="button" onClick={cancelLinkMode} className="rounded-lg border border-border px-2.5 py-1 text-[11px] font-bold text-text-muted">انصراف</button>
+                      <button type="button" onClick={cancelLinkMode} className="ui-btn px-2.5 py-1 text-[11px]">انصراف</button>
                     </div>
                   ) : (
-                    <button type="button" onClick={() => startLinkMode(dayIndex)} className="flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-[11px] font-bold text-text-muted transition hover:border-primary-300 hover:text-primary-700">
+                    <button type="button" onClick={() => startLinkMode(dayIndex)} className="ui-btn flex items-center gap-1 px-2.5 py-1 text-[11px]">
                       <Link2 size={13} /> لینک سوپرست/دراپ‌ست/تری‌ست
                     </button>
                   )}
@@ -399,7 +399,7 @@ export default function WorkoutPlanEditor({ planId }) {
                         <select
                           value={exercise.muscleGroup}
                           onChange={(e) => changeExercise(dayIndex, exerciseIndex, "muscleGroup", e.target.value)}
-                          className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-bold outline-none transition focus:border-primary-500"
+                          className="ui-field w-full px-3 py-2.5 text-sm"
                         >
                           <option value="">انتخاب نشده</option>
                           {MUSCLE_GROUPS.map((mg) => (

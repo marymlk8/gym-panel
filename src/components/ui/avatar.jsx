@@ -23,13 +23,13 @@ export default function Avatar({ src, name = "", size = "md" }) {
       width={80}
       height={80}
       unoptimized
-      className={[sizes[size], "rounded-full object-cover ring-2 ring-white"].join(" ")}
+      className={[sizes[size], "rounded-full object-cover ring-2 ring-[var(--surface)] shadow-sm"].join(" ")}
     />
   ) : (
     <div
       className={[
         sizes[size],
-        "flex items-center justify-center rounded-full bg-brand-100 font-extrabold text-brand-700 ring-2 ring-white",
+        "flex items-center justify-center rounded-full bg-[image:var(--grad-brand)] font-extrabold text-white ring-2 ring-[var(--surface)] shadow-sm",
       ].join(" ")}
     >
       {initials || "?"}

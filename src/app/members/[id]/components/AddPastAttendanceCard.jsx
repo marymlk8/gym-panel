@@ -10,7 +10,7 @@ export default function AddPastAttendanceCard({ memberId }) {
   return (
     <div
       dir="rtl"
-      className="bg-white rounded-2xl border border-neutral-100/80 shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md"
+      className="ui-card overflow-hidden"
     >
       {/* دکمه اکاردئون / هدر کارت */}
       <button
@@ -55,7 +55,7 @@ export default function AddPastAttendanceCard({ memberId }) {
         }`}
       >
         {open && (
-          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-neutral-200/60 shadow-xs">
+          <div className="ui-card p-4 sm:p-5">
             <AddPastAttendanceForm memberId={memberId} />
           </div>
         )}

@@ -34,7 +34,7 @@ export default function WorkoutPlanPrintPage({ params }) {
   if (!plan) return <main dir="rtl" className="min-h-screen p-8 text-center font-bold text-neutral-500">در حال آماده‌سازی برنامه...</main>;
 
   return (
-    <main dir="rtl" className="min-h-screen bg-neutral-100 px-3 py-5 text-neutral-900 md:px-8 print:bg-white print:p-0">
+    <main dir="rtl" data-theme="emerald" className="min-h-screen bg-neutral-100 px-3 py-5 text-neutral-900 md:px-8 print:bg-white print:p-0">
       <div className="mx-auto max-w-6xl print:max-w-none">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
           <Link href={`/workout-plans/${id}`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 text-xs font-extrabold"><ArrowRight size={15}/> بازگشت</Link>

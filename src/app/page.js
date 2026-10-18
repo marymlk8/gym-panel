@@ -7,6 +7,7 @@ import TodayScheduleCard from "@/components/dashboard/TodayScheduleCard";
 import Status from "@/components/status";
 import AttendanceAlertsWidget from "@/components/dashboard/AttendanceAlertsWidget";
 import TuitionAlertsWidget from "@/components/tuitions/TuitionAlertsWidget";
+import ImageSlot from "@/components/ui/ImageSlot";
 import {
   UserPlus,
   Zap,
@@ -240,50 +241,71 @@ export default function Dashboard() {
       {/* ========================================================
           سربرگ خوش‌آمدگویی هماهنگ با تم
       ======================================================== */}
-      <header className="ui-card relative overflow-hidden p-6 sm:p-7 border border-[var(--border-soft)] bg-[var(--surface)]">
-        {/* افکت‌های ملایم پس‌زمینه */}
-        <div className="pointer-events-none absolute -left-12 -top-12 h-44 w-44 rounded-full bg-[var(--primary)]/10 blur-3xl" />
+      <header className="hero-surface anim-in p-6 sm:p-8">
+        <div className="pointer-events-none absolute -left-16 -top-16 h-56 w-56 rounded-full bg-[var(--primary)]/15 blur-3xl anim-drift" />
+        <div className="pointer-events-none absolute -bottom-16 right-24 h-44 w-44 rounded-full bg-[var(--premium)]/20 blur-3xl anim-drift" style={{ animationDelay: "-6s" }} />
 
-        <div className="pointer-events-none absolute -bottom-10 right-20 h-32 w-32 rounded-full bg-amber-500/10 blur-2xl" />
+        <div className="relative grid items-center gap-6 md:grid-cols-[1.25fr_1fr]">
+          {/* متن */}
+          <div className="space-y-4">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[var(--primary-border)] bg-[var(--primary-soft)] px-3 py-1 text-[11px] font-bold text-[var(--primary)]">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inset-0 rounded-full bg-emerald-500" style={{ animation: "ring-ping 2s ease-out infinite" }} />
+                <span className="relative h-2 w-2 rounded-full bg-emerald-500" />
+              </span>
+              سیستم فعال است
+            </div>
 
-        <div className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          {/* خوش‌آمدگویی و تاریخ */}
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-[var(--foreground)]">
-                {greetingText
-                  ? `${greetingText}، مدیر گرامی`
-                  : "مدیر گرامی"}
+            <div className="space-y-1.5">
+              <h1 className="text-2xl font-black tracking-tight text-[var(--foreground)] sm:text-3xl">
+                {greetingText ? (
+                  <>
+                    {greetingText}، <span className="text-gradient">مدیر گرامی</span>
+                  </>
+                ) : (
+                  <span className="text-gradient">مدیر گرامی</span>
+                )}
               </h1>
 
-              <span
-                className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse"
-                title="سیستم فعال است"
-              />
+              <p className="text-xs text-[var(--text-muted)] sm:text-sm">
+                امروز:{" "}
+                <span className="font-semibold text-[var(--foreground)]">
+                  {currentDateText || "در حال دریافت تاریخ..."}
+                </span>
+              </p>
             </div>
 
-            <p className="text-xs sm:text-sm text-[var(--text-muted)]">
-              امروز:{" "}
-              <span className="font-semibold text-[var(--foreground)]">
-                {currentDateText || "در حال دریافت تاریخ..."}
-              </span>
-            </p>
+            {quote && (
+              <div className="glass inline-flex max-w-md items-start gap-2.5 rounded-2xl px-4 py-3 text-xs font-bold leading-6 text-[var(--primary)] shadow-sm sm:text-sm">
+                <span className="anim-beat select-none text-base">✨</span>
+                <span>{quote}</span>
+              </div>
+            )}
           </div>
 
-          {/* نقل قول انگیزشی */}
-          {quote && (
-            <div className="max-w-md">
-              <div className="inline-flex items-center gap-2 rounded-2xl border border-[var(--primary-border)] bg-[var(--primary-soft)] px-4 py-2.5 text-xs sm:text-sm font-bold text-[var(--primary)] shadow-sm backdrop-blur-sm">
-                <span className="text-base select-none">
-                  ✨
-                </span>
-
-                <span className="leading-relaxed">
-                  {quote}
-                </span>
-              </div>
+          {/* جای عکس: public/images/dashboard-hero.webp را بگذار */}
+          <div className="relative hidden h-56 md:block">
+            <ImageSlot
+              src="/images/dashboard-hero.webp"
+              alt="باشگاه"
+              className="anim-slide-r h-full w-full shadow-[0_24px_50px_-20px_rgb(0_0_0/.45)]"
+              rounded="rounded-[2rem]"
+              overlay
+            />
+            {/* چیپ‌های شناور روی عکس */}
+            <div className="glass anim-float absolute -right-3 top-6 flex items-center gap-2 rounded-2xl px-3 py-2 text-[11px] font-bold text-[var(--foreground)] shadow-lg">
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[var(--primary)] text-[var(--on-primary)]">
+                <CalendarDays size={14} />
+              </span>
+              {formatPersianNumber(sortedSchedules.length)} کلاس امروز
             </div>
-          )}
+            <div className="glass anim-float-b absolute -left-3 bottom-6 flex items-center gap-2 rounded-2xl px-3 py-2 text-[11px] font-bold text-[var(--foreground)] shadow-lg">
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[var(--premium)] text-white">
+                <Zap size={14} />
+              </span>
+              {formatPersianNumber(memberCount)} عضو فعال
+            </div>
+          </div>
         </div>
       </header>
 
@@ -301,7 +323,7 @@ export default function Dashboard() {
       {/* ========================================================
           چیدمان اصلی (۲ ستون + ۱ ستون کناری)
       ======================================================== */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="stagger grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* ستون اصلی */}
         <div className="space-y-6 lg:col-span-2">
           {/* دسترسی سریع */}
@@ -318,60 +340,25 @@ export default function Dashboard() {
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
-              {/* ثبت شاگرد */}
-              <Link
-                href="/members/new"
-                className="group relative flex flex-col items-center justify-center rounded-xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/50 p-3.5 text-center transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--primary-border)] hover:bg-[var(--surface)] hover:shadow-sm"
-              >
-                <div className="mb-2.5 flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--surface)] text-[var(--primary)] shadow-sm ring-1 ring-[var(--border-soft)] transition-all group-hover:scale-105 group-hover:bg-[var(--primary)] group-hover:text-white">
-                  <UserPlus size={18} />
-                </div>
-
-                <span className="text-xs font-bold text-[var(--foreground)]">
-                  ثبت شاگرد جدید
-                </span>
-
-                <span className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                  ثبت پرونده و مشخصات
-                </span>
-              </Link>
-
-              {/* ایجاد کلاس */}
-              <Link
-                href="/classes/new"
-                className="group relative flex flex-col items-center justify-center rounded-xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/50 p-3.5 text-center transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--primary-border)] hover:bg-[var(--surface)] hover:shadow-sm"
-              >
-                <div className="mb-2.5 flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--surface)] text-[var(--primary)] shadow-sm ring-1 ring-[var(--border-soft)] transition-all group-hover:scale-105 group-hover:bg-[var(--primary)] group-hover:text-white">
-                  <CalendarPlus size={18} />
-                </div>
-
-                <span className="text-xs font-bold text-[var(--foreground)]">
-                  تعریف کلاس
-                </span>
-
-                <span className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                  برنامه‌ریزی و زمان‌بندی
-                </span>
-              </Link>
-
-              {/* حضور و غیاب */}
-              <Link
-                href="/attendances"
-                className="group relative flex flex-col items-center justify-center rounded-xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/50 p-3.5 text-center transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--primary-border)] hover:bg-[var(--surface)] hover:shadow-sm"
-              >
-                <div className="mb-2.5 flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--surface)] text-[var(--primary)] shadow-sm ring-1 ring-[var(--border-soft)] transition-all group-hover:scale-105 group-hover:bg-[var(--primary)] group-hover:text-white">
-                  <CheckSquare size={18} />
-                </div>
-
-                <span className="text-xs font-bold text-[var(--foreground)]">
-                  حضور و غیاب
-                </span>
-
-                <span className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                  ثبت ورود و خروج
-                </span>
-              </Link>
+            <div className="stagger grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {[
+                { href: "/members/new", icon: UserPlus, title: "ثبت شاگرد جدید", sub: "ثبت پرونده و مشخصات" },
+                { href: "/classes/new", icon: CalendarPlus, title: "تعریف کلاس", sub: "برنامه‌ریزی و زمان‌بندی" },
+                { href: "/attendances", icon: CheckSquare, title: "حضور و غیاب", sub: "ثبت ورود و خروج" },
+              ].map(({ href, icon: Icon, title, sub }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  className="group relative flex flex-col items-center justify-center overflow-hidden rounded-2xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/50 p-4 text-center transition-all duration-500 [transition-timing-function:var(--ease-out)] hover:-translate-y-1.5 hover:border-[var(--primary-border)] hover:bg-[var(--surface)] hover:shadow-[var(--shadow-card-hover)]"
+                >
+                  <span className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[var(--primary)]/0 to-[var(--primary)]/10 opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
+                  <div className="relative mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface)] text-[var(--primary)] shadow-sm ring-1 ring-[var(--border-soft)] transition-all duration-500 [transition-timing-function:var(--ease-spring)] group-hover:-rotate-6 group-hover:scale-110 group-hover:bg-[var(--primary)] group-hover:text-[var(--on-primary)]">
+                    <Icon size={20} />
+                  </div>
+                  <span className="relative text-xs font-bold text-[var(--foreground)]">{title}</span>
+                  <span className="relative mt-0.5 text-[11px] text-[var(--text-muted)]">{sub}</span>
+                </Link>
+              ))}
             </div>
           </section>
 
@@ -408,10 +395,7 @@ export default function Dashboard() {
             {/* لودینگ */}
             {schedulesLoading && (
               <div className="flex items-center justify-center gap-2.5 px-5 py-12 text-xs font-semibold text-[var(--text-muted)]">
-                <Loader2
-                  size={18}
-                  className="animate-spin text-[var(--primary)]"
-                />
+                <Loader2 size={18} className="animate-spin text-[var(--primary)]" />
 
                 در حال دریافت برنامه‌ها...
               </div>

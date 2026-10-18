@@ -126,7 +126,7 @@ export default function CoachesPage() {
                 borderColor: "var(--border-soft)",
                 color: "var(--foreground)",
               }}
-              className="h-11 w-full rounded-xl border px-10 text-sm outline-none transition focus:border-primary-500"
+              className="ui-field h-11 w-full px-10 text-sm"
             />
           </div>
         </Card>

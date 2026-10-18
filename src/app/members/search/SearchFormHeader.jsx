@@ -60,15 +60,7 @@ export default function SearchFormHeader() {
     <div className="relative w-full max-w-[320px]" dir="rtl">
       <form onSubmit={handleSearch}>
         <div
-          className="
-            flex min-h-11 items-center rounded-2xl
-            border border-[var(--border-soft)]
-            bg-[var(--surface-muted)] px-3.5
-            transition-all duration-200
-            focus-within:border-[var(--primary)]
-            focus-within:bg-[var(--surface)]
-            focus-within:ring-4 focus-within:ring-[var(--primary)]/15
-          "
+          className="ui-card-muted flex min-h-11 items-center px-3.5"
         >
           <Search size={18} className="shrink-0 text-[var(--text-muted)]" />
 
@@ -93,13 +85,7 @@ export default function SearchFormHeader() {
 
       {message && (
         <div
-          className="
-            absolute right-0 top-13 z-50 w-full
-            rounded-2xl border border-rose-500/20
-            bg-[var(--surface)] p-3.5
-            text-xs font-medium text-rose-500
-            shadow-lg
-          "
+          className="ui-card absolute right-0 top-13 z-50 w-full p-3.5 text-xs font-medium"
         >
           {message}
         </div>
@@ -107,11 +93,7 @@ export default function SearchFormHeader() {
 
       {results.length > 0 && (
         <div
-          className="
-            absolute right-0 top-13 z-50 w-full overflow-hidden
-            rounded-2xl border border-[var(--border-soft)]
-            bg-[var(--surface)] shadow-xl
-          "
+          className="ui-card absolute right-0 top-13 z-50 w-full overflow-hidden"
         >
           <ul className="max-h-64 divide-y divide-[var(--border-soft)] overflow-y-auto">
             {results.map((member) => (

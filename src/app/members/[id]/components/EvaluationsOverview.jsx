@@ -39,7 +39,7 @@ function TrendChart({ items }) {
     : diff < 0 ? { t: "روند نزولی", c: "text-danger-700" }
     : { t: "روند ثابت", c: "text-text-muted" };
   return (
-    <div className="rounded-2xl border border-neutral-100 bg-white p-4">
+    <div className="ui-card p-4">
       <div className="mb-2 flex items-center justify-between">
         <p className="text-xs font-extrabold text-foreground">روند نمره‌ها</p>
         <span className={`text-[11px] font-bold ${trend.c}`}>{trend.t}</span>

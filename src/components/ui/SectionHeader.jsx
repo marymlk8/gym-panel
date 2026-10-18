@@ -7,30 +7,14 @@ export default function SectionHeader({ title, description, action, icon }) {
     <div className="mb-5 flex items-start justify-between gap-4">
       <div className="flex min-w-0 items-start gap-3">
         {icon && (
-          <span
-            style={{
-              backgroundColor: "var(--surface-muted)",
-              color: "var(--primary-800)",
-            }}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-xs"
-          >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]">
             {renderIcon(icon, 19)}
           </span>
         )}
         <div className="min-w-0">
-          <h2
-            style={{ color: "var(--foreground)" }}
-            className="text-base sm:text-lg font-bold tracking-tight"
-          >
-            {title}
-          </h2>
+          <h2 className="text-base font-bold tracking-tight text-[var(--foreground)] sm:text-lg">{title}</h2>
           {description && (
-            <p
-              style={{ color: "var(--text-muted)" }}
-              className="mt-0.5 max-w-2xl text-xs sm:text-sm leading-6"
-            >
-              {description}
-            </p>
+            <p className="mt-0.5 max-w-2xl text-xs leading-6 text-[var(--text-muted)] sm:text-sm">{description}</p>
           )}
         </div>
       </div>

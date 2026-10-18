@@ -14,6 +14,7 @@ import {
 import CalorieCalculator from "./CalorieCalculator";
 import BodyAnalysis from "./BodyAnalysis";
 import EnergyBalanceCard from "./EnergyBalanceCard";
+import MemberFitPanel from "@/components/nutrition/MemberFitPanel";
 import { Card, Metric, SmallLink, Empty } from "./BodyUi";
 import { bmiCategory, calcBmi } from "@/lib/nutrition/bodyCalculator";
 import { getFitnessGoalText } from "@/lib/memberLabels";
@@ -157,6 +158,16 @@ export default function BodyTab({
         currentWeight={currentWeight}
       />
 
+      {/* تناسب برنامه‌ی غذایی با خروجی همین محاسبه‌گر (کالری، ماکروها، فیبر، سطح هدف) */}
+      {energy?.nutrition?.dailyAverage && (
+        <MemberFitPanel
+          key={`${savedEnergy?.calculatedAt ?? "none"}-${nutritionPlan?.targetCalories ?? "none"}`}
+          memberId={memberId}
+          dailyAverage={energy.nutrition.dailyAverage}
+          lockBasis
+        />
+      )}
+
       {/* ۳) محاسبه‌گر */}
       <CalorieCalculator
         birthDay={profile.birthDay}
@@ -189,7 +200,7 @@ export default function BodyTab({
           <Empty>هنوز اندازه‌گیری‌ای ثبت نشده است.</Empty>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-right text-xs">
+            <table className="ui-table w-full text-right text-xs">
               <thead>
                 <tr className="border-b border-neutral-100 text-[11px] font-bold text-neutral-400">
                   <th className="py-2 pl-3 font-bold">تاریخ</th>

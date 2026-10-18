@@ -21,7 +21,7 @@ const fa = (n) => toPersianDigits(n);
 
 function Stat({ icon, label, value, hint }) {
   return (
-    <div className="rounded-2xl border border-border/80 bg-surface p-3">
+    <div className="ui-card p-3">
       <div className="flex items-center gap-2 text-[11px] font-semibold text-text-muted">
         {icon}
         {label}
@@ -138,7 +138,7 @@ export default function ScheduleOverview({
   }
 
   return (
-    <section className="rounded-2xl border border-border/80 bg-surface-muted/40 p-4">
+    <section className="ui-card-muted p-4">
       <div className="flex items-center justify-between gap-3">
         <h3 className="flex items-center gap-2 text-sm font-extrabold text-foreground">
           <Calendar size={16} className="text-text-muted" aria-hidden="true" />
@@ -193,8 +193,8 @@ export default function ScheduleOverview({
           </div>
 
           {/* جدول روزها */}
-          <div className="overflow-x-auto rounded-2xl border border-border/80 bg-surface">
-            <table className="w-full min-w-[420px] text-xs">
+          <div className="ui-card overflow-x-auto">
+            <table className="ui-table w-full min-w-[420px] text-xs">
               <thead>
                 <tr className="border-b border-border/70 text-text-muted">
                   <th className="px-3 py-2 text-right font-semibold">روز</th>
@@ -254,7 +254,7 @@ export default function ScheduleOverview({
 
           {/* جزئیات روز/بازه */}
           {detail && (
-            <div className="space-y-3 rounded-2xl border border-border/80 bg-surface p-3">
+            <div className="ui-card space-y-3 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-xs font-extrabold text-foreground">
                   {DAY_LABELS[selectedDay]}
@@ -268,7 +268,7 @@ export default function ScheduleOverview({
                     value={range?.start || ""}
                     onChange={(e) => setRangePart("start", e.target.value)}
                     aria-label="از ساعت"
-                    className="h-8 rounded-lg border border-border bg-surface px-2 text-xs"
+                    className="ui-field h-8 px-2 text-xs"
                   />
                   <span className="text-xs text-text-muted">تا</span>
                   <input
@@ -276,12 +276,12 @@ export default function ScheduleOverview({
                     value={range?.end || ""}
                     onChange={(e) => setRangePart("end", e.target.value)}
                     aria-label="تا ساعت"
-                    className="h-8 rounded-lg border border-border bg-surface px-2 text-xs"
+                    className="ui-field h-8 px-2 text-xs"
                   />
                   <button
                     type="button"
                     onClick={() => setOverride({ day: selectedDay, whole: true })}
-                    className="h-8 rounded-lg border border-border px-2 text-xs font-semibold text-text-secondary hover:text-foreground"
+                    className="ui-btn h-8 px-2 text-xs"
                   >
                     کل روز
                   </button>
@@ -289,7 +289,7 @@ export default function ScheduleOverview({
                     <button
                       type="button"
                       onClick={() => setOverride(null)}
-                      className="h-8 rounded-lg border border-border px-2 text-xs font-semibold text-text-secondary hover:text-foreground"
+                      className="ui-btn h-8 px-2 text-xs"
                     >
                       بازهٔ فرم
                     </button>
@@ -356,7 +356,7 @@ export default function ScheduleOverview({
                         {detail.rangeSlots.map((s) => (
                           <li
                             key={s.key}
-                            className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-border/70 bg-surface-muted/40 px-3 py-2 text-xs text-text-secondary"
+                            className="ui-card-muted flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 text-xs"
                           >
                             <span dir="ltr" className="font-bold tabular-nums text-foreground">
                               {fa(s.startTime)}–{fa(s.endTime)}

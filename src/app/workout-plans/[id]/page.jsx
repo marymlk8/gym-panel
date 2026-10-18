@@ -226,7 +226,7 @@ export default function WorkoutPlanDetailPage({ params }) {
 
                 {/* Day Summary */}
                 {day.exercises?.length > 0 && (
-                  <div className="border-b border-border bg-white px-5 py-3">
+                  <div className="border-b border-border bg-[var(--surface)] px-5 py-3">
                     <DaySummaryBar exercises={day.exercises} />
                   </div>
                 )}
@@ -259,7 +259,7 @@ export default function WorkoutPlanDetailPage({ params }) {
 
 function Info({ label, value }) {
   return (
-    <div className="rounded-2xl border border-border bg-neutral-50 p-4">
+    <div className="ui-card-muted p-4">
       <div className="text-[11px] font-bold text-text-muted">
         {label}
       </div>

@@ -110,7 +110,7 @@ export default function AddPastAttendanceForm({ memberId, onSuccess }) {
           <select
             value={classId}
             onChange={(e) => setClassId(Number(e.target.value))}
-            className="w-full rounded-2xl border border-neutral-200 bg-white px-3.5 py-2.5 text-xs font-medium text-neutral-700 shadow-xs transition-all focus:border-primary-500 focus:outline-hidden focus:ring-3 focus:ring-primary-500/10"
+            className="ui-field w-full px-3.5 py-2.5 text-xs"
             required
           >
             {classes.map((c) => (
@@ -130,7 +130,7 @@ export default function AddPastAttendanceForm({ memberId, onSuccess }) {
           <select
             value={status}
             onChange={(e) => setStatus(e.target.value)}
-            className="w-full rounded-2xl border border-neutral-200 bg-white px-3.5 py-2.5 text-xs font-medium text-neutral-700 shadow-xs transition-all focus:border-primary-500 focus:outline-hidden focus:ring-3 focus:ring-primary-500/10"
+            className="ui-field w-full px-3.5 py-2.5 text-xs"
           >
             <option value="PRESENT">حاضر</option>
             <option value="ABSENT">غایب</option>
@@ -151,7 +151,7 @@ export default function AddPastAttendanceForm({ memberId, onSuccess }) {
             value={attendDate}
             onChange={(e) => setAttendDate(e.target.value)}
             dir="ltr"
-            className="w-full rounded-2xl border border-neutral-200 bg-white px-3.5 py-2.5 text-left text-xs font-medium text-neutral-700 placeholder:text-neutral-400 shadow-xs transition-all focus:border-primary-500 focus:outline-hidden focus:ring-3 focus:ring-primary-500/10"
+            className="ui-field w-full px-3.5 py-2.5 text-left text-xs"
             required
           />
         </div>
@@ -166,7 +166,7 @@ export default function AddPastAttendanceForm({ memberId, onSuccess }) {
             type="text"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            className="w-full rounded-2xl border border-neutral-200 bg-white px-3.5 py-2.5 text-xs font-medium text-neutral-700 placeholder:text-neutral-400 shadow-xs transition-all focus:border-primary-500 focus:outline-hidden focus:ring-3 focus:ring-primary-500/10"
+            className="ui-field w-full px-3.5 py-2.5 text-xs"
             placeholder="توضیح کوتاه در مورد جلسه (اختیاری)"
           />
         </div>

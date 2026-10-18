@@ -5,6 +5,8 @@ import { coachOwnsPeriod, coachPeriodScope } from "@/lib/auth/coachGuard";
 import { checkPlanPayment } from "@/lib/planPayments";
 import { loadAssignablePurchase } from "@/lib/planPurchases";
 import { coachCanUsePlan } from "@/lib/plans/visibility";
+import { calculatePlanTotals } from "@/lib/nutrition/calculator";
+import { FOOD_SELECT } from "@/lib/nutrition/memberNutritionPlan";
 
 const ROLES = ["ADMIN", "RECEPTION", "COACH"];
 const MEALS = ["BREAKFAST", "SNACK_1", "LUNCH", "SNACK_2", "DINNER", "SUPPLEMENTS"];
@@ -36,6 +38,7 @@ export async function GET(_request, { params }) {
       where: { id },
       select: {
         id: true, title: true, description: true, duration: true, isActive: true, coachId: true, visibility: true,
+        targetCalories: true, targetProtein: true, targetCarbs: true, targetFat: true,
         coach: { select: { id: true, firstname: true, lastname: true } },
         days: { orderBy: { dayNumber: "asc" }, select: { id: true, dayNumber: true, _count: { select: { meals: true } } } },
       },
@@ -86,7 +89,21 @@ export async function GET(_request, { params }) {
       },
     });
 
-    return NextResponse.json({ template, members });
+    // میانگین روزانه‌ی واقعی قالب (از روی مواد غذایی) برای مقایسه با نیاز شاگرد در صفحه‌ی اختصاص
+    const withItems = await prisma.nutritionPlanTemplate.findUnique({
+      where: { id },
+      select: {
+        days: {
+          select: {
+            dayNumber: true,
+            meals: { select: { items: { select: { quantity: true, unit: true, food: { select: FOOD_SELECT } } } } },
+          },
+        },
+      },
+    });
+    const dailyAverage = withItems ? calculatePlanTotals(withItems).dailyAverage : null;
+
+    return NextResponse.json({ template, members, dailyAverage });
   } catch (error) {
     console.error("GET /api/nutrition-plans/[id]/assign", error);
     return errorResponse("خطا در دریافت اطلاعات اختصاص برنامه.", 500);
@@ -194,6 +211,20 @@ export async function POST(request, { params }) {
       }
     }
 
+    const tplRounded = (v) => (v == null ? null : Math.round(v));
+    const changedByUser = [
+      ["targetCalories", tplRounded(template.targetCalories)],
+      ["targetProtein", tplRounded(template.targetProtein)],
+      ["targetCarbs", tplRounded(template.targetCarbs)],
+      ["targetFat", tplRounded(template.targetFat)],
+    ].some(([key, tplValue]) => requestedTargets[key] !== undefined && requestedTargets[key] !== tplValue);
+    const hasAnyTarget =
+      Object.values(requestedTargets).some((v) => v !== undefined) ||
+      [template.targetCalories, template.targetProtein, template.targetCarbs, template.targetFat].some((v) => v != null);
+    const targetMeta = hasAnyTarget
+      ? { targetSource: changedByUser ? "manual" : "template", targetSetAt: new Date() }
+      : {};
+
     const memberPlan = await prisma.$transaction(async (tx) => {
       const createdPlan = await tx.memberNutritionPlan.create({
         data: {
@@ -212,6 +243,8 @@ export async function POST(request, { params }) {
           targetProtein: requestedTargets.targetProtein ?? (template.targetProtein == null ? null : Math.round(template.targetProtein)),
           targetCarbs: requestedTargets.targetCarbs ?? (template.targetCarbs == null ? null : Math.round(template.targetCarbs)),
           targetFat: requestedTargets.targetFat ?? (template.targetFat == null ? null : Math.round(template.targetFat)),
+          // منبع هدف: اگر مربی عددی را دستی عوض کرده «manual»، اگر از قالب آمده «template»
+          ...targetMeta,
         },
       });
 

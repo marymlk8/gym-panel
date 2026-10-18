@@ -83,7 +83,7 @@ export async function GET(_request, { params }) {
 
     return NextResponse.json({
       member: { id: member.id, name: `${member.firstname} ${member.lastname}`, weight, height: member.height, bmi, goal: member.fitnessGoal, bmr: bmr?.value ?? null },
-      nutrition: nutritionPlan ? { id: nutritionPlan.id, title: nutritionPlan.title, targetCalories: nutritionPlan.targetCalories, dailyAverageCalories: nutritionCalories } : null,
+      nutrition: nutritionPlan ? { id: nutritionPlan.id, title: nutritionPlan.title, targetCalories: nutritionPlan.targetCalories, dailyAverageCalories: nutritionCalories, dailyAverage: nutritionTotals?.dailyAverage ?? null } : null,
       workout: workoutPlan ? { id: workoutPlan.id, title: workoutPlan.title, estimate: workoutEstimate } : null,
       balance,
     });

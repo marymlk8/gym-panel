@@ -44,7 +44,7 @@ function EvaluationTrend({ sessions, n }) {
     : { text: "روند ثابت", cls: "text-text-muted" };
 
   return (
-    <div className="rounded-2xl border border-neutral-100 bg-white p-4">
+    <div className="ui-card p-4">
       <div className="mb-2 flex items-center justify-between">
         <p className="text-xs font-extrabold text-foreground">روند ارزیابی در این دوره</p>
         <span className={`text-[11px] font-bold ${trend.cls}`}>{trend.text}</span>
@@ -99,7 +99,7 @@ export default function SessionEvaluations({ memberId, classId, tuitionPeriodId,
           const open = openId === s.attendanceId;
           const ev = s.evaluation;
           return (
-            <li key={s.attendanceId} className="overflow-hidden rounded-2xl border border-neutral-100 bg-white">
+            <li key={s.attendanceId} className="ui-card overflow-hidden">
               <div className="flex items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
                   <p className="text-[11px] font-bold text-text-muted">جلسه {n(index + 1)}</p>
@@ -130,7 +130,7 @@ export default function SessionEvaluations({ memberId, classId, tuitionPeriodId,
                       <button
                         type="button"
                         onClick={() => setOpenId(open ? null : s.attendanceId)}
-                        className="inline-flex items-center gap-1 rounded-xl bg-warning-50 px-3 py-1.5 text-[11px] font-bold text-warning-800 hover:bg-warning-100"
+                        className="ui-btn inline-flex items-center gap-1 px-3 py-1.5 text-[11px]"
                       >
                         {open ? <ChevronDown size={12} /> : <CheckCircle2 size={12} />}
                         {open ? "بستن" : "ثبت ارزیابی"}

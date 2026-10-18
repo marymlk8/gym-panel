@@ -6,6 +6,7 @@ import {
   parseVisibility,
   visibleToCoachWhere,
 } from "@/lib/plans/visibility";
+import { parsePlanPrice } from "@/lib/plans/planPrice";
 import {
   NUTRITION_DURATIONS,
   NUTRITION_MEALS,
@@ -321,6 +322,17 @@ export async function POST(request) {
     }
 
     // -----------------------------
+    // Price (فقط مدیر/منشی؛ مربی همیشه بدون قیمت ثبت می‌شود — مثل برنامه‌ی تمرینی)
+    // -----------------------------
+
+    const isCoachRole = auth.session?.user?.role === "COACH";
+    const parsedPrice = parsePlanPrice(body.isFree, body.price);
+
+    if (parsedPrice.error) {
+      return errorResponse(parsedPrice.error);
+    }
+
+    // -----------------------------
     // Duration / days
     // -----------------------------
 
@@ -344,6 +356,8 @@ export async function POST(request) {
               duration,
               isActive: true,
               visibility,
+              isFree: isCoachRole ? false : parsedPrice.isFree,
+              price: isCoachRole ? null : parsedPrice.price,
 
               targetCalories,
               targetProtein,

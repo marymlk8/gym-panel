@@ -210,7 +210,7 @@ useEffect(() => {
               />
             </div>
           ) : (
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-border bg-surface-muted">
+            <div className="ui-card-muted flex h-16 w-16 items-center justify-center">
               <UserRound className="h-8 w-8 text-text-muted" />
             </div>
           )}
@@ -436,7 +436,7 @@ useEffect(() => {
         ) : (
           <>
             <div className="overflow-x-auto rounded-xl border border-border">
-              <table className="w-full text-right text-sm">
+              <table className="ui-table w-full text-right text-sm">
                 <thead className="bg-surface-muted text-xs font-bold text-text-muted">
                   <tr>
                     <th className="p-3">شاگرد</th>
@@ -585,7 +585,7 @@ useEffect(() => {
           />
         ) : (
           <div className="overflow-x-auto rounded-xl border border-border">
-            <table className="w-full text-right text-sm">
+            <table className="ui-table w-full text-right text-sm">
               <thead className="bg-surface-muted text-xs font-bold text-text-muted">
                 <tr>
                   <th className="p-3">
@@ -763,7 +763,7 @@ function PlanList({
 
 function Info({ label, value, ltr = false }) {
   return (
-    <div className="rounded-xl border border-border/50 bg-surface-muted/30 p-3">
+    <div className="ui-card-muted p-3">
       <div className="mb-1 text-xs font-bold text-text-muted">
         {label}
       </div>

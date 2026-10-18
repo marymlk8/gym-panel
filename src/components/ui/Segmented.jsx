@@ -20,10 +20,10 @@ export default function Segmented({ value, onChange, options, disabled = false, 
             aria-checked={active}
             disabled={disabled}
             onClick={() => onChange(opt.value)}
-            className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2.5 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl border px-2 py-2.5 text-xs font-bold transition-all duration-300 hover:-translate-y-0.5 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 ${
               active
-                ? `border-primary-700 bg-primary-50 text-primary-900 ring-2 ring-primary-100 ${opt.activeClass || ""}`
-                : "border-border bg-white text-neutral-600 hover:border-primary-200 hover:bg-primary-50/50"
+                ? `border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] shadow-sm ring-2 ring-[var(--primary-soft-hover)] ${opt.activeClass || ""}`
+                : "border-border bg-[var(--surface)] text-neutral-600 hover:border-primary-200 hover:bg-primary-50/50"
             }`}
           >
             {Icon && <Icon size={17} />}

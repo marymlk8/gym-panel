@@ -107,7 +107,7 @@ export function PlanPriceFields({
               })
             }
             placeholder="مثلاً 1500000"
-            className="w-full rounded-2xl border border-border bg-surface px-3 py-2.5 text-sm font-bold outline-none transition focus:border-primary-700 focus:ring-2 focus:ring-primary-700/15 disabled:opacity-60"
+            className="ui-field w-full px-3 py-2.5 text-sm"
           />
 
           <span className="mt-1 block text-[11px] font-medium text-muted-foreground">

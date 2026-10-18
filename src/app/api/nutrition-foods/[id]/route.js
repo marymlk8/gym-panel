@@ -32,6 +32,8 @@ const SERVING_UNITS = [
   "TEASPOON",
   "GLASS",
   "CUP",
+  "SLICE",
+  "PALM",
 ];
 
 function toOptionalNumber(value) {

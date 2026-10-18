@@ -54,6 +54,7 @@ export default function RootLayout({ children }) {
         className={`${vazirmatn.className} ${vazirmatn.variable} min-h-full bg-[var(--background)] text-[var(--foreground)] antialiased`}
       >
         <Providers>
+          <div className="bg-orbs" aria-hidden="true" />
           <Sidebar />
 
           <div className="min-h-screen lg:mr-64">

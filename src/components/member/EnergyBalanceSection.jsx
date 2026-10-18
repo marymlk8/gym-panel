@@ -5,7 +5,7 @@ import { Activity, AlertTriangle, CheckCircle2, Flame, Scale } from "lucide-reac
 import { formatPersianNumber } from "@/lib/formatters";
 
 function Metric({ label, value, unit }) {
-  return <div className="rounded-2xl border border-neutral-100 bg-neutral-50/70 px-4 py-3"><div className="text-[10px] font-bold text-neutral-400">{label}</div><div className="mt-1 text-lg font-extrabold text-neutral-900">{value ?? "—"} <span className="text-[10px] font-bold text-neutral-400">{unit || ""}</span></div></div>;
+  return <div className="ui-card-muted px-4 py-3"><div className="text-[10px] font-bold text-neutral-400">{label}</div><div className="mt-1 text-lg font-extrabold text-neutral-900">{value ?? "—"} <span className="text-[10px] font-bold text-neutral-400">{unit || ""}</span></div></div>;
 }
 
 export default function EnergyBalanceSection({ memberId, enabled = true }) {
@@ -50,8 +50,8 @@ export default function EnergyBalanceSection({ memberId, enabled = true }) {
       </div>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <div className="rounded-2xl border border-neutral-100 bg-white p-4"><div className="flex items-center gap-2 text-[11px] font-extrabold text-neutral-700"><UtensilsIcon /> دریافت در برابر هدف</div><p className="mt-2 text-xs font-bold leading-6 text-neutral-500">{balance.intakeGap == null ? "هدف یا کالری برنامه کامل نیست." : balance.intakeGap === 0 ? "دریافت روزانه دقیقاً با هدف ثبت‌شده برابر است." : `${n(Math.abs(balance.intakeGap))} کیلوکالری ${balance.intakeGap < 0 ? "کمتر" : "بیشتر"} از هدف ثبت‌شده در برنامه غذایی است.`}</p></div>
-        <div className="rounded-2xl border border-neutral-100 bg-white p-4"><div className="flex items-center gap-2 text-[11px] font-extrabold text-neutral-700"><Flame size={14} /> بار تمرینی</div><p className="mt-2 text-xs font-bold leading-6 text-neutral-500">{workout.estimate?.sessionsPerWeek ? `${n(workout.estimate.sessionsPerWeek)} جلسه در هفته، حدود ${n(workout.estimate.weeklyKcalLow)} تا ${n(workout.estimate.weeklyKcalHigh)} کیلوکالری در هفته.` : "داده کافی برای برآورد تمرین وجود ندارد."}</p></div>
+        <div className="ui-card p-4"><div className="flex items-center gap-2 text-[11px] font-extrabold text-neutral-700"><UtensilsIcon /> دریافت در برابر هدف</div><p className="mt-2 text-xs font-bold leading-6 text-neutral-500">{balance.intakeGap == null ? "هدف یا کالری برنامه کامل نیست." : balance.intakeGap === 0 ? "دریافت روزانه دقیقاً با هدف ثبت‌شده برابر است." : `${n(Math.abs(balance.intakeGap))} کیلوکالری ${balance.intakeGap < 0 ? "کمتر" : "بیشتر"} از هدف ثبت‌شده در برنامه غذایی است.`}</p></div>
+        <div className="ui-card p-4"><div className="flex items-center gap-2 text-[11px] font-extrabold text-neutral-700"><Flame size={14} /> بار تمرینی</div><p className="mt-2 text-xs font-bold leading-6 text-neutral-500">{workout.estimate?.sessionsPerWeek ? `${n(workout.estimate.sessionsPerWeek)} جلسه در هفته، حدود ${n(workout.estimate.weeklyKcalLow)} تا ${n(workout.estimate.weeklyKcalHigh)} کیلوکالری در هفته.` : "داده کافی برای برآورد تمرین وجود ندارد."}</p></div>
       </div>
 
       {trend && <div className="mt-3 flex items-center gap-2 rounded-2xl bg-neutral-50 px-4 py-3 text-[11px] font-bold text-neutral-600"><Scale size={15} /> روند وزن: {trend.weekly > 0 ? "+" : ""}{n(trend.weekly)} کیلوگرم در هفته بر اساس دو اندازه‌گیری اخیر.</div>}

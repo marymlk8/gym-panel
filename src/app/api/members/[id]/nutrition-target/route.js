@@ -60,7 +60,7 @@ export async function POST(request, { params }) {
 
     const updated = await prisma.memberNutritionPlan.update({
       where: { id: plan.id },
-      data: { targetCalories, targetProtein, targetCarbs, targetFat },
+      data: { targetCalories, targetProtein, targetCarbs, targetFat, targetSource: "calculator", targetSetAt: new Date() },
       select: { id: true, targetCalories: true, targetProtein: true, targetCarbs: true, targetFat: true },
     });
 

@@ -237,7 +237,7 @@ export default function NewClassPage() {
                   placeholder="مثلاً بدنسازی و فیتنس بانوان"
                   disabled={loading}
                   required
-                  className="h-11 w-full rounded-xl border border-border bg-surface px-4 text-sm text-foreground outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-50"
+                  className="ui-field h-11 w-full px-4 text-sm"
                 />
               </div>
 
@@ -250,7 +250,7 @@ export default function NewClassPage() {
                 </label>
 
                 {loadingCoaches ? (
-                  <div className="flex h-11 items-center rounded-xl border border-border bg-surface-muted px-4 text-xs text-text-muted animate-pulse">
+                  <div className="ui-card-muted flex h-11 items-center px-4 text-xs animate-pulse">
                     در حال دریافت فهرست مربیان...
                   </div>
                 ) : coaches.length === 0 ? (
@@ -264,7 +264,7 @@ export default function NewClassPage() {
                     onChange={(e) => setCoachId(e.target.value)}
                     disabled={loading}
                     required
-                    className="h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-50"
+                    className="ui-field h-11 w-full px-3 text-sm"
                   >
                     <option value="">انتخاب مربی مسئول</option>
                     {coaches.map((coach) => (
@@ -294,7 +294,7 @@ export default function NewClassPage() {
                     placeholder="مثلاً ۲,۰۰۰,۰۰۰"
                     disabled={loading}
                     required
-                    className="h-11 w-full rounded-xl border border-border bg-surface px-4 text-sm text-foreground outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-50"
+                    className="ui-field h-11 w-full px-4 text-sm"
                   />
                   <Coins
                     size={16}
@@ -316,7 +316,7 @@ export default function NewClassPage() {
                   onChange={(e) => setTotalSessions(e.target.value)}
                   disabled={loading}
                   required
-                  className="h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-50"
+                  className="ui-field h-11 w-full px-3 text-sm"
                 >
                   <option value="4">۴ جلسه (یک ماهه - هفته‌ای ۱ جلسه)</option>
                   <option value="8">۸ جلسه (یک ماهه - هفته‌ای ۲ جلسه)</option>

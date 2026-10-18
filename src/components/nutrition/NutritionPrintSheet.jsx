@@ -49,6 +49,7 @@ export default function NutritionPrintSheet({ plan, backHref }) {
   return (
     <main
       dir="rtl"
+      data-theme="emerald"
       className="min-h-screen bg-neutral-100 px-3 py-5 text-neutral-900 md:px-8 print:bg-white print:p-0"
     >
       <div className="mx-auto max-w-5xl print:max-w-none">
@@ -62,7 +63,7 @@ export default function NutritionPrintSheet({ plan, backHref }) {
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-neutral-900 px-5 text-xs font-extrabold text-white"
+            className="ui-btn ui-btn-primary inline-flex h-10 items-center gap-2 px-5 text-xs"
           >
             <Printer size={15} /> چاپ / ذخیره PDF
           </button>
@@ -120,7 +121,7 @@ export default function NutritionPrintSheet({ plan, backHref }) {
                     </span>
                   </div>
                   <div className="overflow-hidden rounded-xl border border-neutral-300">
-                    <table className="w-full border-collapse text-right text-sm">
+                    <table className="ui-table w-full border-collapse text-right text-sm">
                       <thead className="bg-neutral-100 print:bg-neutral-100">
                         <tr className="border-b border-neutral-300">
                           <th className="w-[18%] px-3 py-2.5 font-extrabold">وعده</th>

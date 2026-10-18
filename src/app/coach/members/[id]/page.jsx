@@ -22,7 +22,7 @@ const STATUS_LABELS = {
 
 function Stat({ label, value, unit }) {
   return (
-    <div className="rounded-2xl border border-border bg-surface-muted/60 px-4 py-3">
+    <div className="ui-card-muted px-4 py-3">
       <div className="text-[10px] font-bold text-text-muted">{label}</div>
       <div className="mt-1 text-lg font-extrabold text-foreground">
         {value ?? "—"} {value != null && unit && <span className="text-[10px] font-bold text-text-muted">{unit}</span>}

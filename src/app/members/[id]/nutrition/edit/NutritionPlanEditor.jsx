@@ -22,8 +22,31 @@ import { formatPersianDate } from "@/lib/formatters";
 const MAX_DAYS = 31;
 const DEFAULT_MEALS = ["BREAKFAST", "LUNCH", "DINNER"];
 
-const inputClass =
-  "h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm font-medium text-foreground outline-none transition focus:border-primary-500 disabled:opacity-60";
+/* نرمال‌سازی نام برای جستجو: ی/ک عربی، نیم‌فاصله، فاصله‌های اضافه و اعراب */
+function normalizeName(value) {
+  return String(value ?? "")
+    .replace(/[\u064A\u0649]/g, "\u06CC")
+    .replace(/\u0643/g, "\u06A9")
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[\u200C\u200D]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+/* اول تطبیق دقیق؛ اگر نبود، تنها ماده‌ای که نامش با متن شروع می‌شود یا شامل آن است */
+function findFoodByName(foods, value) {
+  const q = normalizeName(value);
+  if (!q) return null;
+  const exact = foods.find((f) => normalizeName(f.name) === q);
+  if (exact) return exact;
+  const starts = foods.filter((f) => normalizeName(f.name).startsWith(q));
+  if (starts.length === 1) return starts[0];
+  const contains = foods.filter((f) => normalizeName(f.name).includes(q));
+  return contains.length === 1 ? contains[0] : null;
+}
+
+const inputClass = "ui-field h-10 w-full px-3 text-sm";
 
 function normalizeDigits(value) {
   return String(value ?? "")
@@ -52,16 +75,31 @@ function fieldNumber(value) {
    ردیف افزودن ماده‌ی غذایی به یک وعده
 ============================================================ */
 
+function searchFoods(foods, value, limit = 8) {
+  const q = normalizeName(value);
+  if (!q) return [];
+  const starts = [];
+  const contains = [];
+  for (const f of foods) {
+    const name = normalizeName(f.name);
+    if (name.startsWith(q)) starts.push(f);
+    else if (name.includes(q)) contains.push(f);
+  }
+  return [...starts, ...contains].slice(0, limit);
+}
+
 function AddItemRow({ foods, onAdd }) {
   const [name, setName] = useState("");
+  const [picked, setPicked] = useState(null);
+  const [open, setOpen] = useState(false);
+  const [highlight, setHighlight] = useState(0);
   const [quantity, setQuantity] = useState("");
   const [unit, setUnit] = useState("");
   const [error, setError] = useState("");
+  const qtyRef = useRef(null);
 
-  const food = useMemo(
-    () => foods.find((f) => f.name === name.trim()) || null,
-    [foods, name]
-  );
+  const food = useMemo(() => picked ?? findFoodByName(foods, name), [picked, foods, name]);
+  const results = useMemo(() => (picked ? [] : searchFoods(foods, name)), [picked, foods, name]);
   const units = validUnitsForFood(food);
   const qty = Number(normalizeDigits(quantity));
   const preview =
@@ -69,39 +107,104 @@ function AddItemRow({ foods, onAdd }) {
       ? calculateItemNutrition(food, qty, unit || food.baseUnit)
       : null;
 
+  function chooseFood(match) {
+    setPicked(match);
+    setName(match.name);
+    setOpen(false);
+    setError("");
+    setUnit(validUnitsForFood(match).includes(match.servingUnit) ? match.servingUnit : match.baseUnit);
+    setTimeout(() => qtyRef.current?.focus(), 0);
+  }
+
   function handleName(value) {
     setName(value);
+    setPicked(null);
     setError("");
-    const match = foods.find((f) => f.name === value.trim());
-    if (match) {
-      // واحد پیش‌فرض: واحد سرو همان غذا (مثلاً «عدد» برای موز)
-      setUnit(validUnitsForFood(match).includes(match.servingUnit) ? match.servingUnit : match.baseUnit);
-    } else {
-      setUnit("");
+    setOpen(true);
+    setHighlight(0);
+    const match = findFoodByName(foods, value);
+    setUnit(match ? (validUnitsForFood(match).includes(match.servingUnit) ? match.servingUnit : match.baseUnit) : "");
+  }
+
+  function handleNameKey(e) {
+    if (!open || results.length === 0) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setHighlight((h) => Math.min(h + 1, results.length - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setHighlight((h) => Math.max(h - 1, 0));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      chooseFood(results[highlight] || results[0]);
+    } else if (e.key === "Escape") {
+      setOpen(false);
     }
   }
 
   function submit() {
-    if (!food) return setError("ماده‌ی غذایی را از فهرست پیشنهادی انتخاب کنید.");
+    if (!food) return setError("این ماده در فهرست پیدا نشد. از فهرست پیشنهادها انتخاب کنید یا اول آن را در «بانک مواد غذایی» اضافه کنید.");
     if (!Number.isFinite(qty) || qty <= 0) return setError("مقدار را درست وارد کنید.");
     onAdd({ food, quantity: String(qty), unit: unit || food.baseUnit });
     setName("");
+    setPicked(null);
     setQuantity("");
     setUnit("");
     setError("");
   }
 
+  const per100 = (f) => {
+    const base = f.baseUnit === "ML" ? "میلی‌لیتر" : "گرم";
+    return `${fa(f.calories)} kcal · پروتئین ${fa(f.protein, 1)} در ۱۰۰ ${base}`;
+  };
+
   return (
     <div className="rounded-xl border border-dashed border-border bg-surface-muted/40 p-3">
       <div className="grid gap-2 md:grid-cols-[minmax(0,1.6fr)_96px_132px_auto] md:items-center">
+        <div className="relative">
+          <input
+            className={inputClass}
+            placeholder="جستجو و انتخاب ماده غذایی..."
+            value={name}
+            role="combobox"
+            aria-expanded={open && results.length > 0}
+            aria-autocomplete="list"
+            onChange={(e) => handleName(e.target.value)}
+            onFocus={() => setOpen(true)}
+            onBlur={() => setTimeout(() => setOpen(false), 150)}
+            onKeyDown={handleNameKey}
+          />
+          {open && results.length > 0 && (
+            <ul
+              role="listbox"
+              className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-xl border border-border bg-surface p-1 shadow-lg"
+            >
+              {results.map((f, i) => (
+                <li
+                  key={f.id}
+                  role="option"
+                  aria-selected={i === highlight}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    chooseFood(f);
+                  }}
+                  onMouseEnter={() => setHighlight(i)}
+                  className={`cursor-pointer rounded-lg px-3 py-2 ${i === highlight ? "bg-primary-50" : ""}`}
+                >
+                  <div className="text-xs font-extrabold text-foreground">{f.name}</div>
+                  <div className="mt-0.5 text-[10px] font-medium text-text-muted">{per100(f)}</div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {open && name.trim() && results.length === 0 && !picked && (
+            <div className="absolute inset-x-0 top-full z-20 mt-1 rounded-xl border border-border bg-surface px-3 py-2 text-[11px] font-medium text-text-muted shadow-lg">
+              ماده‌ای با این نام پیدا نشد.
+            </div>
+          )}
+        </div>
         <input
-          list="member-nutrition-foods"
-          className={inputClass}
-          placeholder="جستجو و انتخاب ماده غذایی..."
-          value={name}
-          onChange={(e) => handleName(e.target.value)}
-        />
-        <input
+          ref={qtyRef}
           inputMode="decimal"
           className={inputClass}
           placeholder="مقدار"
@@ -133,7 +236,8 @@ function AddItemRow({ foods, onAdd }) {
       </div>
       {preview?.calories != null && (
         <p className="mt-2 text-[11px] font-medium text-text-muted">
-          این مقدار حدود {fa(preview.calories)} کیلوکالری است.
+          این مقدار حدود {fa(preview.calories)} کیلوکالری
+          {preview.protein != null ? ` و ${fa(preview.protein, 1)} گرم پروتئین` : ""} است.
         </p>
       )}
       {error && <p className="mt-2 text-[11px] font-bold text-danger-700">{error}</p>}
@@ -244,6 +348,23 @@ export default function NutritionPlanEditor({ planId, memberId }) {
     };
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
+  }, [dirty]);
+
+  // هشدار هنگام کلیک روی لینک‌های داخلی (تب‌ها، بازگشت) وقتی تغییر ذخیره‌نشده هست؛ beforeunload ناوبری داخلی Next را نمی‌گیرد
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const onClick = (e) => {
+      const a = e.target instanceof Element ? e.target.closest("a[href]") : null;
+      if (!a || a.target === "_blank" || e.metaKey || e.ctrlKey) return;
+      const href = a.getAttribute("href") || "";
+      if (!href.startsWith("/")) return;
+      if (!window.confirm("تغییرات ذخیره‌نشده از بین می‌رود. ادامه می‌دهید؟")) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
   }, [dirty]);
 
   /* ---------- محاسبات زنده ---------- */
@@ -369,6 +490,66 @@ export default function NutritionPlanEditor({ planId, memberId }) {
     }));
   }
 
+  /* ---------- مقیاس‌دهی مقدارها به کالری هدف ---------- */
+
+  function roundQuantity(unit, value) {
+    if (unit === "GRAM" || unit === "ML") return Math.max(5, Math.round(value / 5) * 5);
+    return Math.max(0.5, Math.round(value * 2) / 2);
+  }
+
+  // scope: "day" فقط روز فعال، "all" همه‌ی روزها؛ هر کدام به سمت «کالری هدف» می‌روند.
+  function scaleToTarget(scope) {
+    setError("");
+    const target = fieldNumber(form.targetCalories);
+    if (target == null || !Number.isFinite(target) || target <= 0) {
+      return setError("اول کالری هدف را وارد کنید.");
+    }
+    const indices = scope === "day" ? [activeIndex] : days.map((_, i) => i);
+    const label = scope === "day" ? `روز ${fa(days[activeIndex]?.dayNumber)}` : "همه‌ی روزها";
+
+    // ضریب هر روز جدا حساب می‌شود (روزهای خالی دست نمی‌خورند)
+    const factors = new Map();
+    for (const i of indices) {
+      const cal = calculateDayTotals(calcPlan.days[i]).calories;
+      if (cal > 0) factors.set(i, target / cal);
+    }
+    if (factors.size === 0) return setError("برای مقیاس‌دهی، حداقل یک روز با مواد غذایی لازم است.");
+    const extreme = [...factors.values()].some((f) => f < 0.5 || f > 2);
+    if (extreme) {
+      return setError("فاصله‌ی کالری با هدف بیش از دو برابر است؛ مقیاس‌دهی خودکار مناسب نیست. وعده‌ها را دستی تنظیم کنید.");
+    }
+
+    const avgFactor = [...factors.values()].reduce((a, b) => a + b, 0) / factors.size;
+    const pct = Math.round(Math.abs(avgFactor - 1) * 100);
+    if (
+      !window.confirm(
+        `مقدار همه‌ی مواد در ${label} حدود ${fa(pct)}٪ ${avgFactor >= 1 ? "بیشتر" : "کمتر"} می‌شود تا به ${fa(target)} kcal نزدیک شود. ` +
+          "مقدارها گرد می‌شوند و تا «ذخیره» نزنید چیزی ثبت نمی‌شود. ادامه می‌دهید؟"
+      )
+    ) {
+      return;
+    }
+
+    mutateDays((current) =>
+      current.map((d, i) => {
+        const f = factors.get(i);
+        if (!f) return d;
+        return {
+          ...d,
+          meals: d.meals.map((m) => ({
+            ...m,
+            items: m.items.map((it) => {
+              const q = Number(normalizeDigits(it.quantity));
+              if (!Number.isFinite(q) || q <= 0) return it;
+              return { ...it, quantity: String(roundQuantity(it.unit, q * f)) };
+            }),
+          })),
+        };
+      })
+    );
+    setMessage(`مقدارها در ${label} به سمت هدف تنظیم شد؛ نتیجه را بررسی و ذخیره کنید.`);
+  }
+
   function discard() {
     if (!window.confirm("همه‌ی تغییرات ذخیره‌نشده کنار گذاشته شود؟")) return;
     applyServerPlan(plan);
@@ -470,11 +651,6 @@ export default function NutritionPlanEditor({ planId, memberId }) {
 
   return (
     <div className="space-y-5">
-      <datalist id="member-nutrition-foods">
-        {foods.map((f) => (
-          <option key={f.id} value={f.name} />
-        ))}
-      </datalist>
 
       {/* نوار بالا */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -543,7 +719,7 @@ export default function NutritionPlanEditor({ planId, memberId }) {
           <span className="text-xs font-extrabold text-foreground">توضیحات</span>
           <textarea
             rows={2}
-            className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm font-medium text-foreground outline-none transition focus:border-primary-500"
+            className="ui-field w-full px-3 py-2 text-sm"
             value={form.description}
             onChange={(e) => setField("description", e.target.value)}
           />
@@ -554,8 +730,8 @@ export default function NutritionPlanEditor({ planId, memberId }) {
       <section className="ui-card space-y-3 p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-sm font-extrabold text-foreground">هدف روزانه‌ی شاگرد</h2>
-          <Link href={`/members/${memberId}`} className="text-[11px] font-bold text-primary-800 hover:underline">
-            محاسبه‌ی هدف از روی مشخصات شاگرد (صفحه‌ی خلاصه)
+          <Link href={`/members/${memberId}?tab=body`} className="text-[11px] font-bold text-primary-800 hover:underline">
+            محاسبه‌ی هدف از روی مشخصات شاگرد (تب بدن و تغذیه)
           </Link>
         </div>
 
@@ -576,6 +752,18 @@ export default function NutritionPlanEditor({ planId, memberId }) {
             </label>
           ))}
         </div>
+
+        {targetCalories != null && Number.isFinite(targetCalories) && days.some((_, i) => calculateDayTotals(calcPlan.days[i]).calories > 0) && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-bold text-text-muted">تنظیم خودکار مقدارها به کالری هدف:</span>
+            <Button size="sm" variant="secondary" onClick={() => scaleToTarget("day")}>
+              فقط این روز
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => scaleToTarget("all")}>
+              همه‌ی روزها
+            </Button>
+          </div>
+        )}
 
         {targetCalories == null ? (
           <p className="text-[11px] font-medium text-text-muted">
@@ -776,7 +964,7 @@ export default function NutritionPlanEditor({ planId, memberId }) {
       )}
 
       {/* نوار ذخیره‌ی چسبان */}
-      <div className="sticky bottom-3 z-10 flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface/95 px-4 py-3 shadow-lg backdrop-blur">
+      <div className="ui-card sticky bottom-3 z-10 flex items-center justify-between gap-3 px-4 py-3">
         <span className={`text-xs font-bold ${dirty ? "text-warning-800" : "text-text-muted"}`}>
           {dirty ? "تغییرات ذخیره‌نشده" : "همه‌ی تغییرات ذخیره شده است"}
         </span>

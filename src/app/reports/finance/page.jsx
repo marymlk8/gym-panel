@@ -297,7 +297,7 @@ export default function FinanceReportPage() {
                   ["شهریه‌ی کلاس‌ها", report.sections.class],
                   ["فروش برنامه‌ها", report.sections.plan],
                 ].map(([label, sec]) => (
-                  <div key={label} className="rounded-2xl border border-[var(--border-soft)] bg-[var(--surface-muted)] p-4">
+                  <div key={label} className="ui-card-muted p-4">
                     <div className="text-xs font-bold text-[var(--text-muted)]">{label}</div>
                     <div className="t-num mt-2 text-lg font-extrabold text-[var(--foreground)]">{money(sec.amount)}</div>
                     <div className="mt-1 text-[11px] font-medium text-[var(--text-muted)]">

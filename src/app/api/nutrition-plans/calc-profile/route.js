@@ -93,7 +93,7 @@ export async function GET(request) {
       ? { tuitionPeriod: coachPeriodScope(ownCoachId) }
       : {};
 
-    const [latestWeight, latestFat, enrollments, memberSchedules] = await Promise.all([
+    const [latestWeight, latestFat, latestCalc, enrollments, memberSchedules] = await Promise.all([
       prisma.memberBodyMeasurement.findFirst({
         where: { memberId, weight: { not: null }, ...measurementScope },
         orderBy: { createdAt: "desc" },
@@ -103,6 +103,12 @@ export async function GET(request) {
         where: { memberId, bodyFat: { not: null }, ...measurementScope },
         orderBy: { createdAt: "desc" },
         select: { bodyFat: true },
+      }),
+      // آخرین «ثبت محاسبه‌گر» (سطح فعالیت و هدفی که مربی خودش انتخاب و ذخیره کرده)
+      prisma.memberBodyMeasurement.findFirst({
+        where: { memberId, calculatedAt: { not: null }, ...measurementScope },
+        orderBy: { calculatedAt: "desc" },
+        select: { activityLevel: true, goalType: true, targetCalories: true, calculatedAt: true, calcSex: true, calcAge: true },
       }),
       prisma.enrollment.findMany({
         where: {
@@ -134,8 +140,11 @@ export async function GET(request) {
     return NextResponse.json({
       member: { id: member.id, name: `${member.firstname} ${member.lastname}` },
       profile: {
-        sex: normalizeSex(member.gender),
-        age: calcAge(member.birthDay),
+        // اول پروفایل شاگرد؛ اگر نبود، آخرین مقداری که در محاسبه‌گر «ثبت» شده
+        sex: normalizeSex(member.gender) ?? normalizeSex(latestCalc?.calcSex),
+        sexSource: normalizeSex(member.gender) ? "profile" : latestCalc?.calcSex ? "calculator" : null,
+        age: calcAge(member.birthDay) ?? latestCalc?.calcAge ?? null,
+        ageSource: calcAge(member.birthDay) != null ? "profile" : latestCalc?.calcAge != null ? "calculator" : null,
         heightCm: member.height ?? null,
         weightKg,
         weightSource: latestWeight?.weight != null ? "measurement" : member.initialWeight != null ? "initial" : null,
@@ -145,6 +154,15 @@ export async function GET(request) {
         suggestedActivity: activityFromDays(weeklySessions),
         hasMedicalFlags: Boolean(member.medicalConditions?.trim() || member.medications?.trim()),
       },
+      saved: latestCalc
+        ? {
+            activityLevel: latestCalc.activityLevel ?? null,
+            // در پایگاه‌داده فقط loss | gain | maintain ذخیره می‌شود
+            goalType: latestCalc.goalType ?? null,
+            targetCalories: latestCalc.targetCalories ?? null,
+            calculatedAt: latestCalc.calculatedAt,
+          }
+        : null,
     });
   } catch (error) {
     console.error("GET /api/nutrition-plans/calc-profile error:", error);

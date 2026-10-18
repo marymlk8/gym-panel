@@ -13,10 +13,12 @@ import {
 } from "lucide-react";
 
 import { NUTRITION_DURATIONS, mealLabel } from "@/lib/nutrition/nutritionPlan";
+import { UNIT_LABELS, validUnitsForFood } from "@/lib/nutrition/calculator";
 import { VisibilityPicker } from "@/components/plans/PlanVisibility";
+import { PlanPriceFields, planPricePayload } from "@/components/plans/PlanPriceFields";
+import { useSession } from "next-auth/react";
 
-const inputClass =
-  "h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm font-medium outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100";
+const inputClass = "ui-field h-11 w-full px-3 text-sm";
 
 const buttonClass =
   "inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-black transition disabled:cursor-not-allowed disabled:opacity-50";
@@ -26,6 +28,7 @@ function emptyForm() {
     mealId: "",
     foodId: "",
     quantity: "",
+    unit: "",
     note: "",
   };
 }
@@ -47,6 +50,10 @@ export default function NewNutritionPlanPage() {
   const [selectedDayId, setSelectedDayId] = useState(null);
 
   const [foodForm, setFoodForm] = useState(emptyForm());
+
+  const { data: session } = useSession();
+  const isCoachUser = session?.user?.role === "COACH";
+  const [price, setPrice] = useState({ isFree: false, price: "" });
 
   const [loading, setLoading] = useState(true);
   const [loadingFoods, setLoadingFoods] = useState(false);
@@ -288,6 +295,7 @@ export default function NewNutritionPlanPage() {
           coachId: Number(coachId),
           duration,
           visibility,
+          ...(isCoachUser ? {} : planPricePayload(price)),
         }),
       });
 
@@ -331,6 +339,14 @@ export default function NewNutritionPlanPage() {
   /*
    * افزودن ماده غذایی به وعده
    */
+  const selectedFoodObj = foods.find((f) => String(f.id) === String(foodForm.foodId)) || null;
+  const unitOptions = validUnitsForFood(selectedFoodObj);
+  const unitValue = unitOptions.includes(foodForm.unit)
+    ? foodForm.unit
+    : unitOptions.includes(selectedFoodObj?.servingUnit)
+      ? selectedFoodObj.servingUnit
+      : unitOptions[0] || "";
+
   async function addItem(event) {
     event.preventDefault();
     setError("");
@@ -342,7 +358,11 @@ export default function NewNutritionPlanPage() {
     }
 
     const foodId = Number(foodForm.foodId);
-    const quantity = foodForm.quantity.trim();
+    const quantity = foodForm.quantity
+      .replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+      .replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+      .replace(/[٫،,]/g, ".")
+      .trim();
     const note = foodForm.note.trim();
 
     if (!Number.isInteger(foodId) || foodId <= 0) {
@@ -350,8 +370,13 @@ export default function NewNutritionPlanPage() {
       return;
     }
 
-    if (!quantity) {
-      setError("مقدار ماده غذایی را وارد کنید.");
+    if (!quantity || !(Number(quantity) > 0)) {
+      setError("مقدار ماده غذایی را به‌صورت عدد بیشتر از صفر وارد کنید.");
+      return;
+    }
+
+    if (!unitValue) {
+      setError("واحد ماده غذایی را انتخاب کنید.");
       return;
     }
 
@@ -366,6 +391,7 @@ export default function NewNutritionPlanPage() {
           body: JSON.stringify({
             foodId,
             quantity,
+            unit: unitValue,
             note: note || null,
           }),
         }
@@ -568,13 +594,13 @@ export default function NewNutritionPlanPage() {
         </div>
 
         {error && (
-          <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700">
+          <div className="rounded-2xl border border-danger-200 bg-danger-50 px-4 py-3 text-sm font-bold text-danger-700">
             {error}
           </div>
         )}
 
         {message && (
-          <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-700">
+          <div className="flex items-center gap-2 rounded-2xl border border-success-200 bg-success-50 px-4 py-3 text-sm font-bold text-success-700">
             <Check size={16} />
             {message}
           </div>
@@ -583,7 +609,7 @@ export default function NewNutritionPlanPage() {
         {!plan ? (
           <form
             onSubmit={createPlan}
-            className="rounded-3xl border border-neutral-200 bg-white p-6 shadow-sm md:p-8"
+            className="ui-card p-6 md:p-8"
           >
             {/* سطح دسترسی: خصوصی یا عمومی */}
             <VisibilityPicker
@@ -592,6 +618,15 @@ export default function NewNutritionPlanPage() {
               onChange={setVisibility}
               disabled={saving}
             />
+
+            {!isCoachUser && (
+              <PlanPriceFields
+                className="mb-6"
+                value={price}
+                onChange={setPrice}
+                disabled={saving}
+              />
+            )}
 
             <div className="grid gap-5 md:grid-cols-2">
               <label className="space-y-2">
@@ -626,7 +661,7 @@ export default function NewNutritionPlanPage() {
               <label className="space-y-2 md:col-span-2">
                 <span className="text-xs font-black text-neutral-700">توضیحات و توصیه‌ها</span>
                 <textarea
-                  className="min-h-24 w-full rounded-xl border border-neutral-200 p-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                  className="ui-field min-h-24 w-full p-3 text-sm"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="توضیحات یا نکات عمومی برای شاگرد..."
@@ -643,8 +678,8 @@ export default function NewNutritionPlanPage() {
                       onClick={() => setDuration(item.value)}
                       className={`rounded-2xl border p-4 text-right transition ${
                         duration === item.value
-                          ? "border-emerald-500 bg-emerald-50 text-emerald-900"
-                          : "border-neutral-200 bg-white hover:border-neutral-300"
+                          ? "border-success-600 bg-success-50 text-success-800"
+                          : "border-neutral-200 bg-[var(--surface)] hover:border-neutral-300"
                       }`}
                     >
                       <div className="font-black">{item.label}</div>
@@ -657,7 +692,7 @@ export default function NewNutritionPlanPage() {
 
             <button
               type="submit"
-              className={`${buttonClass} mt-6 bg-emerald-600 text-white hover:bg-emerald-700`}
+              className={`ui-btn ui-btn-primary ${buttonClass} mt-6`}
               disabled={saving || loadingCoaches}
             >
               <Plus size={17} />
@@ -684,7 +719,7 @@ export default function NewNutritionPlanPage() {
             </section>
 
             {/* فرم افزودن غذا به وعده */}
-            <section className="rounded-3xl border border-neutral-200 bg-white p-5 shadow-sm md:p-6">
+            <section className="ui-card p-5 md:p-6">
               <div className="mb-4">
                 <h2 className="text-base font-black text-neutral-900">افزودن اقلام غذایی به وعده</h2>
                 <p className="mt-1 text-xs text-neutral-500">
@@ -730,7 +765,7 @@ export default function NewNutritionPlanPage() {
 
                 <div className="flex flex-col gap-1.5">
   <div className="flex items-center justify-between">
-    <label className="text-sm font-medium text-slate-700">ماده غذایی</label>
+    <label className="text-sm font-medium text-neutral-700">ماده غذایی</label>
     <button
       type="button"
       onClick={() => setShowAddCustomFood(!showAddCustomFood)}
@@ -744,7 +779,7 @@ export default function NewNutritionPlanPage() {
     <select
       value={foodForm.foodId}
       onChange={(e) => setField("foodId", e.target.value)}
-      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-primary-500"
+      className="ui-field w-full px-3 py-2 text-sm"
     >
       <option value="">انتخاب ماده غذایی...</option>
       {foods.map((food) => (
@@ -766,13 +801,13 @@ export default function NewNutritionPlanPage() {
             handleCreateCustomFood();
           }
         }}
-        className="flex-1 rounded-xl border border-primary-300 bg-primary-50/20 px-3 py-2 text-sm text-slate-800 outline-none focus:border-primary-500"
+        className="ui-field flex-1 px-3 py-2 text-sm"
       />
       <button
         type="button"
         disabled={creatingFood || !customFoodName.trim()}
         onClick={handleCreateCustomFood}
-        className="rounded-xl bg-primary-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-primary-700 disabled:opacity-50"
+        className="ui-btn ui-btn-primary px-4 py-2 text-xs"
       >
         {creatingFood ? "در حال ثبت..." : "ذخیره و انتخاب"}
       </button>
@@ -788,17 +823,31 @@ export default function NewNutritionPlanPage() {
 
                 <label className="space-y-1.5">
                   <span className="text-xs font-black text-neutral-700">مقدار</span>
-                  <input
-                    className={inputClass}
-                    value={foodForm.quantity}
-                    onChange={(e) => setField("quantity", e.target.value)}
-                    placeholder="مثلاً: ۱۵۰ گرم"
-                  />
+                  <div className="flex gap-2">
+                    <input
+                      className={inputClass}
+                      inputMode="decimal"
+                      value={foodForm.quantity}
+                      onChange={(e) => setField("quantity", e.target.value)}
+                      placeholder="مثلاً: ۱۵۰"
+                    />
+                    <select
+                      className="ui-field h-11 w-32 shrink-0 px-2 text-sm"
+                      value={unitValue}
+                      disabled={!selectedFoodObj}
+                      onChange={(e) => setField("unit", e.target.value)}
+                    >
+                      {!selectedFoodObj && <option value="">واحد</option>}
+                      {unitOptions.map((u) => (
+                        <option key={u} value={u}>{UNIT_LABELS[u] || u}</option>
+                      ))}
+                    </select>
+                  </div>
                 </label>
 
                 <button
                   type="submit"
-                  className={`${buttonClass} bg-emerald-600 text-white hover:bg-emerald-700`}
+                  className={`ui-btn ui-btn-primary ${buttonClass}`}
                   disabled={itemSaving || !selectedMeal || !foodForm.foodId}
                 >
                   <Plus size={17} />
@@ -824,7 +873,7 @@ export default function NewNutritionPlanPage() {
                 return (
                   <div
                     key={day.id}
-                    className="overflow-hidden rounded-3xl border border-neutral-200 bg-white shadow-sm"
+                    className="ui-card overflow-hidden"
                   >
                     <button
                       type="button"
@@ -847,7 +896,7 @@ export default function NewNutritionPlanPage() {
                           return (
                             <div
                               key={meal.id}
-                              className="overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-50/50"
+                              className="ui-card-muted overflow-hidden"
                             >
                               <button
                                 type="button"
@@ -871,10 +920,10 @@ export default function NewNutritionPlanPage() {
                               </button>
 
                               {isMealOpen && (
-                                <div className="border-t border-neutral-200 bg-white p-4">
+                                <div className="border-t border-neutral-200 bg-[var(--surface)] p-4">
                                   <div className="mb-3">
                                     <input
-                                      className="h-10 w-full rounded-xl border border-neutral-200 px-3 text-xs outline-none focus:border-emerald-500"
+                                      className="ui-field h-10 w-full px-3 text-xs"
                                       defaultValue={meal.note || ""}
                                       placeholder="توضیحات این وعده..."
                                       onBlur={(e) => updateMealNote(meal.id, e.target.value)}
@@ -892,8 +941,8 @@ export default function NewNutritionPlanPage() {
                                             <div className="text-sm font-black text-neutral-900">
                                               {item.food?.name || item.name || "ماده غذایی"}
                                             </div>
-                                            <div className="mt-1 text-xs font-bold text-emerald-700">
-                                              {item.quantity}
+                                            <div className="mt-1 text-xs font-bold text-success-700">
+                                              {item.quantity} {UNIT_LABELS[item.unit] || ""}
                                             </div>
                                             {item.note && (
                                               <div className="mt-1 text-xs text-neutral-500">
@@ -906,7 +955,7 @@ export default function NewNutritionPlanPage() {
                                             <button
                                               type="button"
                                               onClick={() => editItem(meal.id, item)}
-                                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 text-xs font-bold text-neutral-700 hover:bg-neutral-100"
+                                              className="ui-btn inline-flex h-8 items-center gap-1 px-2.5 text-xs"
                                             >
                                               <Pencil size={13} />
                                               ویرایش
@@ -915,7 +964,7 @@ export default function NewNutritionPlanPage() {
                                             <button
                                               type="button"
                                               onClick={() => deleteItem(meal.id, item.id)}
-                                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 text-xs font-bold text-red-600 hover:bg-red-50"
+                                              className="ui-btn ui-btn-danger inline-flex h-8 items-center gap-1 px-2.5 text-xs"
                                             >
                                               <Trash2 size={13} />
                                               حذف
@@ -951,7 +1000,7 @@ export default function NewNutritionPlanPage() {
 
               <Link
                 href="/nutrition-plans"
-                className={`${buttonClass} border border-neutral-200 bg-white text-neutral-800 hover:bg-neutral-50`}
+                className={`${buttonClass} border border-neutral-200 bg-[var(--surface)] text-neutral-800 hover:bg-neutral-50`}
               >
                 بازگشت به لیست
               </Link>

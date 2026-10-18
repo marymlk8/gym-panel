@@ -2,8 +2,10 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, UserPlus } from "lucide-react";
+import MemberFitPanel from "@/components/nutrition/MemberFitPanel";
 
 function getInitialMemberId() {
   if (typeof window === "undefined") {
@@ -26,7 +28,9 @@ function normalizeTargetValue(value) {
 }
 
 export default function AssignNutritionPlanPage({ params }) {
+  const router = useRouter();
   const [id, setId] = useState(null);
+  const [done, setDone] = useState(false);
   const [data, setData] = useState(null);
 
   const [memberId, setMemberId] = useState(getInitialMemberId);
@@ -181,41 +185,26 @@ export default function AssignNutritionPlanPage({ params }) {
     }
 
     const template = data.template;
+    const avg = data.dailyAverage || {};
+    // اگر قالب هدف ثبت‌شده ندارد، میانگین واقعی قالب پیشنهاد اولیه است (قابل ویرایش)
+    const pick = (stored, average) =>
+      stored != null ? stored : average > 0 ? Math.round(average) : "";
 
     queueMicrotask(() => {
-      setTargetCalories((current) =>
-        current === ""
-          ? normalizeTargetValue(
-              template.targetCalories
-            )
-          : current
-      );
-
-      setTargetProtein((current) =>
-        current === ""
-          ? normalizeTargetValue(
-              template.targetProtein
-            )
-          : current
-      );
-
-      setTargetCarbs((current) =>
-        current === ""
-          ? normalizeTargetValue(
-              template.targetCarbs
-            )
-          : current
-      );
-
-      setTargetFat((current) =>
-        current === ""
-          ? normalizeTargetValue(
-              template.targetFat
-            )
-          : current
-      );
+      setTargetCalories((c) => (c === "" ? pick(template.targetCalories, avg.calories) : c));
+      setTargetProtein((c) => (c === "" ? pick(template.targetProtein, avg.protein) : c));
+      setTargetCarbs((c) => (c === "" ? pick(template.targetCarbs, avg.carbs) : c));
+      setTargetFat((c) => (c === "" ? pick(template.targetFat, avg.fat) : c));
     });
   }, [data]);
+
+  // دکمه‌ی «استفاده از این اعداد» در پنل تناسب: فقط فیلدها را پر می‌کند؛ ثبت با «اختصاص برنامه» است.
+  function useSuggestedTargets(values) {
+    setTargetCalories(String(values.targetCalories ?? ""));
+    setTargetProtein(String(values.targetProtein ?? ""));
+    setTargetCarbs(String(values.targetCarbs ?? ""));
+    setTargetFat(String(values.targetFat ?? ""));
+  }
 
   function selectMember(value) {
     setMemberId(value);
@@ -244,7 +233,7 @@ export default function AssignNutritionPlanPage({ params }) {
   async function assign(event, confirmUnpaid = false) {
     event?.preventDefault?.();
 
-    if (saving) {
+    if (saving || done) {
       return;
     }
 
@@ -292,6 +281,12 @@ export default function AssignNutritionPlanPage({ params }) {
 
       const json = await res.json().catch(() => null);
 
+      // هزینه‌ی برنامه پرداخت نشده: به‌جای خطا، کادر تأیید نشان داده می‌شود
+      if (res.status === 409 && json?.code === "PLAN_NOT_PAID") {
+        setUnpaidWarning({ message: json.error, price: json.price });
+        return;
+      }
+
       if (!res.ok) {
         throw new Error(
           json?.error ||
@@ -299,8 +294,14 @@ export default function AssignNutritionPlanPage({ params }) {
         );
       }
 
+      setUnpaidWarning(null);
+      setDone(true);
       setMessage(
-        "برنامه با موفقیت به شاگرد اختصاص داده شد."
+        "برنامه با موفقیت اختصاص داده شد؛ در حال رفتن به برنامه‌ی شاگرد..."
+      );
+      const createdId = json?.memberPlan?.id;
+      router.push(
+        `/members/${memberId}/nutrition${createdId ? `?plan=${createdId}` : ""}`
       );
     } catch (err) {
       setError(
@@ -357,14 +358,14 @@ export default function AssignNutritionPlanPage({ params }) {
 
         {/* خطا */}
         {error && (
-          <div className="rounded-2xl bg-red-50 p-4 text-sm font-bold text-red-700">
+          <div className="rounded-2xl bg-danger-50 p-4 text-sm font-bold text-danger-700">
             {error}
           </div>
         )}
 
         {/* پیام موفقیت */}
         {message && (
-          <div className="rounded-2xl bg-emerald-50 p-4 text-sm font-bold text-emerald-700">
+          <div className="rounded-2xl bg-success-50 p-4 text-sm font-bold text-success-700">
             {message}
           </div>
         )}
@@ -375,15 +376,15 @@ export default function AssignNutritionPlanPage({ params }) {
           <p className="text-sm font-extrabold text-warning-800">هزینه‌ی این برنامه پرداخت نشده است.</p>
           <p className="mt-1 text-xs leading-6 text-warning-700">{unpaidWarning.message}</p>
           <div className="mt-3 flex gap-2">
-            <button type="button" disabled={saving} onClick={() => assign(null, true)} className="rounded-xl bg-warning-600 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-50">ادامه بدون دریافت هزینه</button>
-            <button type="button" onClick={() => setUnpaidWarning(null)} className="rounded-xl border border-warning-200 px-4 py-2 text-xs font-extrabold text-warning-800">انصراف</button>
+            <button type="button" disabled={saving} onClick={() => assign(null, true)} className="ui-btn ui-btn-primary px-4 py-2 text-xs">ادامه بدون دریافت هزینه</button>
+            <button type="button" onClick={() => setUnpaidWarning(null)} className="ui-btn px-4 py-2 text-xs">انصراف</button>
           </div>
         </div>
       )}
 
       <form
           onSubmit={assign}
-          className="space-y-5 rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm"
+          className="ui-card space-y-5 p-6"
         >
           {/* شاگرد */}
           <label className="block space-y-2">
@@ -392,7 +393,7 @@ export default function AssignNutritionPlanPage({ params }) {
             </span>
 
             {locked && selectedMember ? (
-              <div className="flex h-12 items-center justify-between rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-sm font-bold">
+              <div className="ui-card-muted flex h-12 items-center justify-between px-3 text-sm font-bold">
                 <span>
                   {selectedMember.firstname}{" "}
                   {selectedMember.lastname}
@@ -411,7 +412,7 @@ export default function AssignNutritionPlanPage({ params }) {
               </div>
             ) : (
               <select
-                className="h-12 w-full rounded-xl border border-neutral-200 px-3 text-sm outline-none"
+                className="ui-field h-12 w-full px-3 text-sm"
                 value={memberId}
                 onChange={(e) =>
                   selectMember(e.target.value)
@@ -445,7 +446,7 @@ export default function AssignNutritionPlanPage({ params }) {
             </span>
 
             <select
-              className="h-12 w-full rounded-xl border border-neutral-200 px-3 text-sm outline-none"
+              className="ui-field h-12 w-full px-3 text-sm"
               value={effectivePeriodId}
               onChange={(e) =>
                 setPeriodId(e.target.value)
@@ -476,8 +477,18 @@ export default function AssignNutritionPlanPage({ params }) {
             </select>
           </label>
 
+          {/* نیاز محاسبه‌شده‌ی این شاگرد در مقابل میانگین قالب (فقط پیشنهاد) */}
+          {selectedMember && (
+            <MemberFitPanel
+              memberId={selectedMember.id}
+              dailyAverage={data?.dailyAverage}
+              lockBasis
+              onUseTargets={useSuggestedTargets}
+            />
+          )}
+
           {/* اهداف تغذیه‌ای */}
-          <div className="space-y-3 rounded-2xl border border-neutral-200 bg-neutral-50 p-4">
+          <div className="ui-card-muted space-y-3 p-4">
             <div>
               <div className="text-xs font-extrabold">
                 هدف تغذیه‌ای برنامه
@@ -509,7 +520,7 @@ export default function AssignNutritionPlanPage({ params }) {
                       e.target.value
                     )
                   }
-                  className="h-10 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm font-bold"
+                  className="ui-field h-10 w-full px-3 text-sm"
                   placeholder="اختیاری"
                 />
               </label>
@@ -530,7 +541,7 @@ export default function AssignNutritionPlanPage({ params }) {
                       e.target.value
                     )
                   }
-                  className="h-10 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm font-bold"
+                  className="ui-field h-10 w-full px-3 text-sm"
                   placeholder="اختیاری"
                 />
               </label>
@@ -551,7 +562,7 @@ export default function AssignNutritionPlanPage({ params }) {
                       e.target.value
                     )
                   }
-                  className="h-10 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm font-bold"
+                  className="ui-field h-10 w-full px-3 text-sm"
                   placeholder="اختیاری"
                 />
               </label>
@@ -572,7 +583,7 @@ export default function AssignNutritionPlanPage({ params }) {
                       e.target.value
                     )
                   }
-                  className="h-10 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm font-bold"
+                  className="ui-field h-10 w-full px-3 text-sm"
                   placeholder="اختیاری"
                 />
               </label>
@@ -583,7 +594,7 @@ export default function AssignNutritionPlanPage({ params }) {
           {selectedMember &&
             !selectedMember.tuitionPeriods
               ?.length && (
-              <div className="rounded-xl bg-amber-50 p-4 text-xs font-bold text-amber-700">
+              <div className="rounded-xl bg-warning-50 p-4 text-xs font-bold text-warning-700">
                 این شاگرد دوره شهریه فعال ندارد.
               </div>
             )}
@@ -592,9 +603,9 @@ export default function AssignNutritionPlanPage({ params }) {
           <button
             type="submit"
             disabled={
-              saving || !canSubmit
+              saving || done || !canSubmit
             }
-            className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary-600 px-5 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50"
+            className="ui-btn ui-btn-primary inline-flex h-11 items-center gap-2 px-5 text-sm"
           >
             <UserPlus size={16} />
 

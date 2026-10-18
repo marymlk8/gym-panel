@@ -135,7 +135,7 @@ function Input({
   return (
     <input
       {...props}
-      className={`h-11 w-full rounded-xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/50 px-3 text-sm text-[var(--foreground)] outline-none transition placeholder:text-[var(--text-muted)]/50 focus:border-[var(--primary)] focus:bg-[var(--surface)] focus:ring-2 focus:ring-[var(--primary)]/20 ${className}`}
+      className={`ui-field h-11 w-full px-3 text-sm ${className}`}
     />
   );
 }
@@ -147,7 +147,7 @@ function Textarea({
   return (
     <textarea
       {...props}
-      className={`min-h-24 w-full resize-y rounded-xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/50 px-3 py-3 text-sm leading-7 text-[var(--foreground)] outline-none transition placeholder:text-[var(--text-muted)]/50 focus:border-[var(--primary)] focus:bg-[var(--surface)] focus:ring-2 focus:ring-[var(--primary)]/20 ${className}`}
+      className={`ui-field min-h-24 w-full resize-y px-3 py-3 text-sm leading-7 ${className}`}
     />
   );
 }
@@ -163,7 +163,7 @@ function SelectField({
       <select
         value={value}
         onChange={onChange}
-        className="h-11 w-full rounded-xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/50 px-3 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--primary)] focus:bg-[var(--surface)] focus:ring-2 focus:ring-[var(--primary)]/20"
+        className="ui-field h-11 w-full px-3 text-sm"
       >
         {children}
       </select>
@@ -652,7 +652,7 @@ export default function MemberActions({ member }) {
       <button
         type="button"
         onClick={openEdit}
-        className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 text-xs font-bold text-white shadow-sm transition hover:opacity-90 active:scale-95"
+        className="ui-btn ui-btn-primary inline-flex h-10 items-center justify-center gap-2 px-4 text-xs"
       >
         <Pencil size={15} />
         ویرایش اطلاعات
@@ -685,7 +685,7 @@ export default function MemberActions({ member }) {
                   onClick={() =>
                     !loading && setIsEditing(false)
                   }
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border-soft)] bg-[var(--surface-muted)] text-[var(--text-muted)] transition hover:text-[var(--foreground)] hover:bg-[var(--border-soft)]/50"
+                  className="ui-btn flex h-10 w-10 items-center justify-center"
                 >
                   <X size={18} />
                 </button>
@@ -699,7 +699,7 @@ export default function MemberActions({ member }) {
                     تصویر
                 ================================================= */}
 
-                <section className="rounded-2xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/40 p-4">
+                <section className="ui-card-muted p-4">
                   <div className="mb-4">
                     <h3 className="text-sm font-black text-[var(--foreground)]">
                       تصویر پروفایل
@@ -711,7 +711,7 @@ export default function MemberActions({ member }) {
                   </div>
 
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                    <div className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[var(--border-soft)] bg-[var(--surface)] shadow-xs">
+                    <div className="ui-card relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden">
                       {profileImage ? (
                         <Image
                           src={getProfileImageUrl(
@@ -752,7 +752,7 @@ export default function MemberActions({ member }) {
                           type="button"
                           onClick={handleRemoveImage}
                           disabled={imageUploading}
-                          className="inline-flex h-10 items-center gap-2 rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 text-xs font-bold text-rose-500 transition hover:bg-rose-500/20 active:scale-95"
+                          className="ui-btn ui-btn-danger inline-flex h-10 items-center gap-2 px-4 text-xs"
                         >
                           <Trash2 size={15} />
                           حذف تصویر
@@ -766,7 +766,7 @@ export default function MemberActions({ member }) {
                     اطلاعات هویتی
                 ================================================= */}
 
-                <section className="rounded-2xl border border-[var(--border-soft)] bg-[var(--surface)]">
+                <section className="ui-card">
                   <div className="border-b border-[var(--border-soft)] px-4 py-3">
                     <h3 className="text-sm font-black text-[var(--foreground)]">
                       اطلاعات هویتی
@@ -855,7 +855,7 @@ export default function MemberActions({ member }) {
                     تماس و آدرس
                 ================================================= */}
 
-                <section className="rounded-2xl border border-[var(--border-soft)] bg-[var(--surface)]">
+                <section className="ui-card">
                   <div className="border-b border-[var(--border-soft)] px-4 py-3">
                     <h3 className="text-sm font-black text-[var(--foreground)]">
                       اطلاعات تماس
@@ -911,7 +911,7 @@ export default function MemberActions({ member }) {
                     تحصیلات و سطح
                 ================================================= */}
 
-                <section className="rounded-2xl border border-[var(--border-soft)] bg-[var(--surface)]">
+                <section className="ui-card">
                   <div className="border-b border-[var(--border-soft)] px-4 py-3">
                     <h3 className="text-sm font-black text-[var(--foreground)]">
                       تحصیلات و سطح شاگرد
@@ -977,7 +977,7 @@ export default function MemberActions({ member }) {
                     اطلاعات جسمانی
                 ================================================= */}
 
-                <section className="rounded-2xl border border-[var(--border-soft)] bg-[var(--surface)]">
+                <section className="ui-card">
                   <div className="border-b border-[var(--border-soft)] px-4 py-3">
                     <h3 className="text-sm font-black text-[var(--foreground)]">
                       اطلاعات جسمانی
@@ -1048,7 +1048,7 @@ export default function MemberActions({ member }) {
                     هدف ورزشی
                 ================================================= */}
 
-                <section className="rounded-2xl border border-[var(--border-soft)] bg-[var(--surface)]">
+                <section className="ui-card">
                   <div className="border-b border-[var(--border-soft)] px-4 py-3">
                     <h3 className="text-sm font-black text-[var(--foreground)]">
                       هدف ورزشی
@@ -1120,7 +1120,7 @@ export default function MemberActions({ member }) {
                     بیمه
                 ================================================= */}
 
-                <section className="rounded-2xl border border-[var(--border-soft)] bg-[var(--surface)]">
+                <section className="ui-card">
                   <div className="border-b border-[var(--border-soft)] px-4 py-3">
                     <h3 className="text-sm font-black text-[var(--foreground)]">
                       اطلاعات بیمه
@@ -1165,7 +1165,7 @@ export default function MemberActions({ member }) {
                     پزشکی و ورزشی
                 ================================================= */}
 
-                <section className="rounded-2xl border border-[var(--border-soft)] bg-[var(--surface)]">
+                <section className="ui-card">
                   <div className="border-b border-[var(--border-soft)] px-4 py-3">
                     <h3 className="text-sm font-black text-[var(--foreground)]">
                       اطلاعات پزشکی و ورزشی
@@ -1223,7 +1223,7 @@ export default function MemberActions({ member }) {
                     یادداشت‌ها
                 ================================================= */}
 
-                <section className="rounded-2xl border border-[var(--border-soft)] bg-[var(--surface)]">
+                <section className="ui-card">
                   <div className="border-b border-[var(--border-soft)] px-4 py-3">
                     <h3 className="text-sm font-black text-[var(--foreground)]">
                       یادداشت‌ها
@@ -1278,7 +1278,7 @@ export default function MemberActions({ member }) {
                       setIsEditing(false)
                     }
                     disabled={loading}
-                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border-soft)] bg-[var(--surface)] px-5 text-xs font-bold text-[var(--foreground)] transition hover:bg-[var(--surface-muted)] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="ui-btn inline-flex h-11 items-center justify-center gap-2 px-5 text-xs"
                   >
                     <X size={16} />
                     انصراف
@@ -1290,7 +1290,7 @@ export default function MemberActions({ member }) {
                       loading ||
                       imageUploading
                     }
-                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-6 text-xs font-black text-white shadow-sm transition hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="ui-btn ui-btn-primary inline-flex h-11 items-center justify-center gap-2 px-6 text-xs"
                   >
                     <Check size={16} />
 

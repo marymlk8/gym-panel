@@ -129,7 +129,7 @@ function RecompositionCard({ r }) {
     >
       <div className="grid grid-cols-3 gap-3">
         {rows.map((row) => (
-          <div key={row.label} className="rounded-2xl border border-neutral-100 bg-neutral-50/60 px-3 py-3 text-center">
+          <div key={row.label} className="ui-card-muted px-3 py-3 text-center">
             <div className="text-[11px] font-semibold text-neutral-400">{row.label}</div>
             <div
               className={`t-num mt-1 text-lg font-extrabold ${
@@ -158,7 +158,7 @@ function RecompositionCard({ r }) {
 
 function RatioRow({ label, value, hint, chip }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-2xl border border-neutral-100 bg-neutral-50/60 px-4 py-3">
+    <div className="ui-card-muted flex items-center justify-between gap-3 px-4 py-3">
       <div>
         <div className="text-xs font-extrabold text-neutral-800">{label}</div>
         {hint && <div className="mt-0.5 text-[10px] font-medium text-neutral-400">{hint}</div>}
@@ -196,7 +196,7 @@ function RatiosCard({ ratios }) {
         )}
 
         {vTaper && (
-          <div className="rounded-2xl border border-neutral-100 bg-neutral-50/60 px-4 py-3">
+          <div className="ui-card-muted px-4 py-3">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <div className="text-xs font-extrabold text-neutral-800">نسبت V (سرشانه به کمر)</div>

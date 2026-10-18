@@ -168,7 +168,7 @@ export default function AssignWorkoutPlanPage() {
   if (loading) {
     return (
       <main dir="rtl" className="mx-auto max-w-5xl p-6">
-        <div className="rounded-2xl border border-border bg-background p-8 text-center">
+        <div className="ui-card-muted p-8 text-center">
           <p className="text-sm font-bold text-text-muted">
             در حال دریافت اطلاعات...
           </p>
@@ -199,7 +199,7 @@ export default function AssignWorkoutPlanPage() {
         بازگشت به قالب برنامه
       </Link>
 
-      <section className="rounded-2xl border border-border bg-background p-6 shadow-sm">
+      <section className="ui-card-muted p-6">
         <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
           <div>
             <p className="text-[11px] font-extrabold  text-primary-500">
@@ -237,8 +237,8 @@ export default function AssignWorkoutPlanPage() {
           <p className="font-extrabold">هزینه‌ی این برنامه پرداخت نشده است.</p>
           <p className="mt-1 text-xs leading-6">{unpaidWarning.message}</p>
           <div className="mt-3 flex gap-2">
-            <button type="button" disabled={saving} onClick={() => submit(null, true)} className="rounded-xl bg-warning-600 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-50">ادامه بدون دریافت هزینه</button>
-            <button type="button" onClick={() => setUnpaidWarning(null)} className="rounded-xl border border-warning-200 px-4 py-2 text-xs font-extrabold text-warning-800">انصراف</button>
+            <button type="button" disabled={saving} onClick={() => submit(null, true)} className="ui-btn ui-btn-primary px-4 py-2 text-xs">ادامه بدون دریافت هزینه</button>
+            <button type="button" onClick={() => setUnpaidWarning(null)} className="ui-btn px-4 py-2 text-xs">انصراف</button>
           </div>
         </div>
       )}
@@ -251,7 +251,7 @@ export default function AssignWorkoutPlanPage() {
 
       <form
         onSubmit={submit}
-        className="space-y-6 rounded-2xl border border-border bg-background p-6 shadow-sm"
+        className="ui-card-muted space-y-6 p-6"
       >
         <div>
           <label className="mb-2 flex items-center gap-2 text-sm font-extrabold text-text">
@@ -290,7 +290,7 @@ export default function AssignWorkoutPlanPage() {
                   : ""
               );
             }}
-            className="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm font-bold outline-none focus:border-primary-500"
+            className="ui-field w-full px-3 py-3 text-sm"
             required
           >
             <option value="">انتخاب شاگرد</option>
@@ -324,7 +324,7 @@ export default function AssignWorkoutPlanPage() {
               onChange={(event) =>
                 setTuitionPeriodId(event.target.value)
               }
-              className="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm font-bold outline-none focus:border-primary-500"
+              className="ui-field w-full px-3 py-3 text-sm"
               required
             >
               <option value="">انتخاب دوره</option>
@@ -384,7 +384,7 @@ export default function AssignWorkoutPlanPage() {
               !tuitionPeriodId ||
               activePeriods.length === 0
             }
-            className="rounded-xl bg-primary-600 px-5 py-3 text-sm font-extrabold text-white transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="ui-btn ui-btn-primary px-5 py-3 text-sm"
           >
             {saving
               ? "در حال اختصاص..."

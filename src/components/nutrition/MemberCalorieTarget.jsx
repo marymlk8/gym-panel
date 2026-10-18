@@ -17,8 +17,7 @@ const fa = (n) =>
         maximumFractionDigits: 0,
       });
 
-const selectClass =
-  "h-10 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm outline-none focus:border-emerald-500";
+const selectClass = "ui-field h-10 w-full px-3 text-sm";
 
 /**
  * هنگام چیدمان برنامه‌ی غذایی، کالری و ماکروی هدفِ یک شاگرد را
@@ -328,7 +327,7 @@ export default function MemberCalorieTarget({
               return (
                 <div
                   key={label}
-                  className="rounded-2xl border border-neutral-200 bg-white p-3 text-center"
+                  className="ui-card p-3 text-center"
                 >
                   <div className="text-[11px] font-bold text-neutral-500">
                     {label} ({unit})

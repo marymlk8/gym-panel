@@ -290,7 +290,7 @@ export default function NutritionPlansPage() {
                 <button
                   type="button"
                   onClick={() => setSearch("")}
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted transition hover:text-red-500"
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted transition hover:text-danger-600"
                   aria-label="پاک کردن متن جستجو"
                 >
                   <X size={15} />
@@ -348,7 +348,7 @@ export default function NutritionPlansPage() {
                   type="button"
                   onClick={resetFilters}
                   title="بازنشانی فیلترها"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-text-muted transition hover:border-red-300 hover:text-red-600"
+                  className="ui-btn flex h-10 w-10 shrink-0 items-center justify-center"
                 >
                   <RotateCcw size={15} />
                 </button>
@@ -370,7 +370,7 @@ export default function NutritionPlansPage() {
             {Array.from({ length: 4 }).map((_, idx) => (
               <div
                 key={idx}
-                className="h-56 animate-pulse rounded-2xl border border-border bg-surface-muted/50"
+                className="ui-card-muted h-56 animate-pulse"
               />
             ))}
           </div>
@@ -473,7 +473,7 @@ export default function NutritionPlansPage() {
 
                     {/* مشخصات آماری دوره */}
                     <div className="mt-4 grid grid-cols-3 gap-2">
-                      <div className="rounded-xl border border-border/50 bg-surface-muted/30 p-2.5 text-center">
+                      <div className="ui-card-muted p-2.5 text-center">
                         <div className="text-xs font-black text-foreground">
                           {durationLabel(plan.duration)}
                         </div>
@@ -483,7 +483,7 @@ export default function NutritionPlansPage() {
                         </div>
                       </div>
 
-                      <div className="rounded-xl border border-border/50 bg-surface-muted/30 p-2.5 text-center">
+                      <div className="ui-card-muted p-2.5 text-center">
                         <div className="text-xs font-black text-foreground">
                           {formatPersianNumber(days)} روز
                         </div>
@@ -493,7 +493,7 @@ export default function NutritionPlansPage() {
                         </div>
                       </div>
 
-                      <div className="rounded-xl border border-border/50 bg-surface-muted/30 p-2.5 text-center">
+                      <div className="ui-card-muted p-2.5 text-center">
                         <div className="text-xs font-black text-foreground">
                           {formatPersianNumber(items)} قلم
                         </div>
@@ -519,7 +519,7 @@ export default function NutritionPlansPage() {
                       <span className="flex items-center gap-1.5 font-semibold text-foreground">
                         <UserCheck
                           size={13}
-                          className="text-emerald-600"
+                          className="text-success-600"
                         />
                         {formatPersianNumber(assignedCount)}{" "}
                         شاگرد اختصاص‌داده‌شده
@@ -581,11 +581,11 @@ export default function NutritionPlansPage() {
                             disabled={
                               deletingId === plan.id
                             }
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface text-text-muted transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
+                            className="ui-btn inline-flex h-8 w-8 items-center justify-center"
                             title="حذف برنامه"
                           >
                             {deletingId === plan.id ? (
-                              <span className="h-3 w-3 animate-spin rounded-full border-2 border-red-500 border-t-transparent" />
+                              <span className="h-3 w-3 animate-spin rounded-full border-2 border-danger-600 border-t-transparent" />
                             ) : (
                               <Trash2 size={13} />
                             )}

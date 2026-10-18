@@ -147,7 +147,7 @@ export default function AttendanceForm({
   ];
 
   return (
-    <form onSubmit={handleSubmit} className="rounded-xl border border-border bg-white p-4 text-right sm:p-5" dir="rtl">
+    <form onSubmit={handleSubmit} className="ui-card p-4 text-right sm:p-5" dir="rtl">
       <div className="mb-4 flex items-center gap-3">
         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-50 text-primary-700">
           <CalendarCheck2 size={19} />
@@ -209,7 +209,7 @@ export default function AttendanceForm({
       <button
         type="submit"
         disabled={loading || !classId}
-        className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary-800 px-5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-primary-900 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-500 disabled:shadow-none"
+        className="ui-btn ui-btn-primary mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 px-5 text-sm"
       >
         {loading ? "در حال ثبت..." : (<><CheckCircle2 size={17} /> ثبت حضور و غیاب</>)}
       </button>

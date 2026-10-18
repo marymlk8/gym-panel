@@ -18,7 +18,7 @@ export default function ClassFilter({ classes, value, onChange }) {
             className={`shrink-0 rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors ${
               active
                 ? "border-primary-700 bg-primary-800 text-white"
-                : "border-border bg-white text-text-secondary hover:bg-neutral-50"
+                : "border-border bg-[var(--surface)] text-text-secondary hover:bg-neutral-50"
             }`}
           >
             {item.title}

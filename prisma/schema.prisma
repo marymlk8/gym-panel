@@ -377,6 +377,9 @@ model MemberBodyMeasurement {
   goalType       String? // maintain | loss | gain
   activityLevel  String? // SEDENTARY | LIGHT | MODERATE | HIGH | VERY_HIGH
   calculatedAt   DateTime?
+  // ورودی‌های محاسبه‌گر در لحظه‌ی «ثبت» (وقتی در پروفایل شاگرد جنسیت/تاریخ تولد نیست، از اینجا خوانده می‌شود)
+  calcSex        String?
+  calcAge        Int?
 
   member        Member        @relation(fields: [memberId], references: [id], onDelete: Cascade)
   tuitionPeriod TuitionPeriod @relation(fields: [tuitionPeriodId], references: [id], onDelete: Cascade)
@@ -669,6 +672,8 @@ model NutritionPlanTemplate {
   duration    NutritionPlanDuration @default(WEEKLY)
   isActive    Boolean               @default(true)
   visibility  PlanVisibility        @default(PRIVATE)
+  isFree      Boolean               @default(false)
+  price       Decimal?
   createdAt   DateTime              @default(now())
   updatedAt   DateTime              @updatedAt
 
@@ -736,7 +741,7 @@ model NutritionMealItem {
 
 model MemberNutritionPlan {
   id              Int      @id @default(autoincrement())
-  templateId      Int
+  templateId      Int?
   memberId        Int
   coachId         Int
   // منبع برنامه: «دوره‌ی شهریه‌ی کلاس» یا «خرید مستقل برنامه» (TuitionItem)؛ دقیقاً یکی از این دو.
@@ -750,10 +755,13 @@ model MemberNutritionPlan {
   targetProtein   Int?
   targetCarbs     Int?
   targetFat       Int?
+  // منبع هدف: "template" | "manual" | "calculator"  و زمان آخرین ثبت هدف
+  targetSource    String?
+  targetSetAt     DateTime?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  template      NutritionPlanTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  template      NutritionPlanTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
   member        Member                @relation(fields: [memberId], references: [id], onDelete: Cascade)
   coach         Coach                 @relation(fields: [coachId], references: [id])
   tuitionPeriod TuitionPeriod?        @relation(fields: [tuitionPeriodId], references: [id], onDelete: Cascade)

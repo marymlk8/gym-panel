@@ -239,7 +239,7 @@ export default function QuickAssignModal({
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm"
     >
       <div
-        className="relative w-full max-w-md rounded-2xl shadow-xl bg-white dark:bg-[hsl(220,13%,12%)] border border-[hsl(220,13%,88%)] dark:border-[hsl(220,13%,22%)] flex flex-col max-h-[90dvh]"
+        className="ui-card relative w-full max-w-md flex flex-col max-h-[90dvh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* header */}
@@ -277,7 +277,7 @@ export default function QuickAssignModal({
               placeholder="جستجو در برنامه‌ها..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-lg border border-[hsl(220,13%,88%)] dark:border-[hsl(220,13%,25%)] bg-[hsl(220,13%,97%)] dark:bg-[hsl(220,13%,16%)] pr-9 pl-3 py-2 text-sm text-[hsl(220,13%,15%)] dark:text-[hsl(220,13%,90%)] placeholder:text-[hsl(220,13%,65%)] focus:outline-none focus:ring-2 focus:ring-indigo-400 transition-shadow"
+              className="ui-field w-full pr-9 pl-3 py-2 text-sm text-[hsl(220,13%,15%)]"
               dir="rtl"
             />
           </div>

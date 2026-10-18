@@ -232,6 +232,12 @@ export async function PATCH(request, { params }) {
       data[key] = value;
     }
 
+    // اگر کاربر هر عدد هدف را واقعاً عوض کرده باشد، منبع «دستی» ثبت می‌شود
+    if (Object.keys(targetRanges).some((key) => key in data && data[key] !== plan[key])) {
+      data.targetSource = "manual";
+      data.targetSetAt = new Date();
+    }
+
     let days = null;
     if (body.days !== undefined) {
       const existingFoodIds = new Set(

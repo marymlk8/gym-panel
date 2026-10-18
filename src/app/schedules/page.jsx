@@ -221,7 +221,7 @@ useEffect(() => {
               <button
                 type="button"
                 onClick={resetFilters}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-semibold text-text-muted transition hover:border-red-300 hover:text-red-600"
+                className="ui-btn inline-flex items-center gap-1.5 px-2.5 py-1 text-xs"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>پاک کردن همه فیلترها</span>
@@ -238,7 +238,7 @@ useEffect(() => {
               <select
                 value={coachId}
                 onChange={(e) => setCoachId(e.target.value)}
-                className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs text-foreground outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-50"
+                className="ui-field h-10 w-full px-3 text-xs"
               >
                 <option value="">همه مربیان</option>
                 {coaches.map((coach) => (
@@ -257,7 +257,7 @@ useEffect(() => {
               <select
                 value={classId}
                 onChange={(e) => setClassId(e.target.value)}
-                className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs text-foreground outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-50"
+                className="ui-field h-10 w-full px-3 text-xs"
               >
                 <option value="">همه کلاس‌ها</option>
                 {classes.map((item) => (
@@ -276,7 +276,7 @@ useEffect(() => {
               <select
                 value={type}
                 onChange={(e) => setType(e.target.value)}
-                className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs text-foreground outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-50"
+                className="ui-field h-10 w-full px-3 text-xs"
               >
                 <option value="">همه انواع کلاس</option>
                 <option value="GROUP">گروهی</option>
@@ -293,7 +293,7 @@ useEffect(() => {
               <select
                 value={dayOfWeek}
                 onChange={(e) => setDayOfWeek(e.target.value)}
-                className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-xs text-foreground outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-50"
+                className="ui-field h-10 w-full px-3 text-xs"
               >
                 <option value="">همه روزهای هفته</option>
                 {DAYS.map((day) => (
@@ -319,7 +319,7 @@ useEffect(() => {
             {Array.from({ length: 6 }).map((_, index) => (
               <div
                 key={index}
-                className="h-56 animate-pulse rounded-2xl border border-border bg-surface-muted/60"
+                className="ui-card-muted h-56 animate-pulse"
               />
             ))}
           </div>

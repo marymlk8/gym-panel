@@ -24,7 +24,7 @@ export default function Alert({ children, variant = "info", className = "" }) {
   return (
     <div
       role={variant === "danger" ? "alert" : "status"}
-      className={`flex items-start gap-3 rounded-2xl border px-4 py-3.5 text-xs font-semibold leading-6 backdrop-blur-xs transition-colors ${
+      className={`flex items-start gap-3 anim-in rounded-2xl border px-4 py-3.5 text-xs font-semibold leading-6 backdrop-blur-xs transition-colors ${
         styles[variant] || styles.info
       } ${className}`}
     >

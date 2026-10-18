@@ -40,6 +40,9 @@ export async function POST(request, { params }) {
     const targetCalories = Number(body.targetCalories);
     const goalType = GOAL_TO_STORED[body.goalType];
     const activityLevel = ACTIVITY_LEVELS.includes(body.activityLevel) ? body.activityLevel : null;
+    const calcSex = ["MALE", "FEMALE"].includes(body.sex) ? body.sex : null;
+    const ageNum = Math.round(Number(body.age));
+    const calcAge = Number.isFinite(ageNum) && ageNum >= 5 && ageNum <= 100 ? ageNum : null;
 
     // اعتبارسنجی مقادیر
     if (
@@ -77,6 +80,8 @@ export async function POST(request, { params }) {
         goalType,
         activityLevel,
         calculatedAt: new Date(),
+        ...(calcSex ? { calcSex } : {}),
+        ...(calcAge != null ? { calcAge } : {}),
       },
     });
 

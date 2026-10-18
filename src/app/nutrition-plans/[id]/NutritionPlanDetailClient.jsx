@@ -5,16 +5,15 @@ import { VisibilityBadge } from "@/components/plans/PlanVisibility";
 import { useEffect, useState } from "react";
 import { ArrowRight, Pencil, Plus, Printer, Share2, Save, Trash2, X } from "lucide-react";
 import { mealLabel } from "@/lib/nutrition/nutritionPlan";
-import { calculateDayTotals } from "@/lib/nutrition/calculator";
-import MemberCalorieTarget from "@/components/nutrition/MemberCalorieTarget";
+import { calculateDayTotals, validUnitsForFood } from "@/lib/nutrition/calculator";
+import MemberFitPanel from "@/components/nutrition/MemberFitPanel";
 
 function formatNum(n) {
   if (n == null || Number.isNaN(n)) return "—";
   return new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 }).format(n);
 }
 
-const inputClass =
-  "h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100";
+const inputClass = "ui-field h-11 w-full px-3 text-sm";
 const SERVING_UNITS = [
   { value: "GRAM", label: "گرم" },
   { value: "ML", label: "میلی‌لیتر" },
@@ -22,7 +21,9 @@ const SERVING_UNITS = [
   { value: "TABLESPOON", label: "قاشق غذاخوری" },
   { value: "TEASPOON", label: "قاشق چای‌خوری" },
   { value: "GLASS", label: "لیوان" },
-  { value: "CUP", label: "پیمانه" },
+  { value: "CUP", label: "فنجان" },
+  { value: "SLICE", label: "برش" },
+  { value: "PALM", label: "کف دست" },
 ];
 
 function getUnitLabel(unit) {
@@ -263,18 +264,23 @@ export default function NutritionPlanDetailClient({ planId, initialMemberId = nu
     return;
   }
 
-  if (numericQuantity > 100) {
+  if (numericQuantity > 100000) {
     setModal((prev) => ({
       ...prev,
-      error: "مقدار نمی‌تواند بیشتر از ۱۰۰ باشد.",
+      error: "مقدار واردشده بیش از حد بزرگ است.",
     }));
     return;
   }
 
-  if (!SERVING_UNITS.some((item) => item.value === unit)) {
+  const submitFood = foods.find((f) => Number(f.id) === foodId);
+  const allowedUnits = validUnitsForFood(submitFood);
+
+  if (!unit || !allowedUnits.includes(unit)) {
     setModal((prev) => ({
       ...prev,
-      error: "واحد ماده غذایی را انتخاب کنید.",
+      error: allowedUnits.length
+        ? `برای این ماده فقط این واحدها مجاز است: ${allowedUnits.map(getUnitLabel).join(" یا ")}.`
+        : "واحد ماده غذایی را انتخاب کنید.",
     }));
     return;
   }
@@ -421,7 +427,7 @@ export default function NutritionPlanDetailClient({ planId, initialMemberId = nu
   }
 
   if (loading) return <div dir="rtl" className="p-10 text-center text-sm font-bold">در حال دریافت برنامه غذایی...</div>;
-  if (error && !plan) return <div dir="rtl" className="p-10 text-center text-sm font-bold text-red-600">{error}</div>;
+  if (error && !plan) return <div dir="rtl" className="p-10 text-center text-sm font-bold text-danger-600">{error}</div>;
   if (!plan) return null;
 
   // فقط سازنده‌ی برنامه (یا ادمین) می‌تواند ویرایش کند؛ برنامه‌ی عمومیِ مربی دیگر فقط‌خواندنی است.
@@ -439,81 +445,110 @@ export default function NutritionPlanDetailClient({ planId, initialMemberId = nu
             <p className="mt-1 text-sm text-neutral-500">{plan.description || "بدون توضیحات"}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link href={`/nutrition-plans/${plan.id}/print`} target="_blank" className="inline-flex h-10 items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 text-xs font-extrabold">
+            <Link href={`/nutrition-plans/${plan.id}/print`} target="_blank" className="inline-flex h-10 items-center gap-2 rounded-xl border border-neutral-200 bg-[var(--surface)] px-4 text-xs font-extrabold">
               <Printer size={15} /> چاپ برنامه
             </Link>
-            <button type="button" onClick={() => { const url = `${window.location.origin}/nutrition-plans/${plan.id}/print`; if (navigator.share) navigator.share({ title: plan.title, text: `برنامه غذایی: ${plan.title}`, url }).catch(() => {}); else navigator.clipboard?.writeText(url).then(() => setMessage("لینک صفحه چاپ کپی شد.")); }} className="inline-flex h-10 items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 text-xs font-extrabold">
+            <button type="button" onClick={() => { const url = `${window.location.origin}/nutrition-plans/${plan.id}/print`; if (navigator.share) navigator.share({ title: plan.title, text: `برنامه غذایی: ${plan.title}`, url }).catch(() => {}); else navigator.clipboard?.writeText(url).then(() => setMessage("لینک صفحه چاپ کپی شد.")); }} className="ui-btn inline-flex h-10 items-center gap-2 px-4 text-xs">
               <Share2 size={15} /> اشتراک‌گذاری
             </button>
             {canEdit && (
-            <Link href={`/nutrition-plans/${plan.id}/edit`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 text-xs font-extrabold">
+            <Link href={`/nutrition-plans/${plan.id}/edit`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-neutral-200 bg-[var(--surface)] px-4 text-xs font-extrabold">
               <Pencil size={15} /> ویرایش مشخصات
             </Link>
             )}
-            <Link href={`/nutrition-plans/${plan.id}/assign${initialMemberId ? `?memberId=${initialMemberId}` : ""}`} className="inline-flex h-10 items-center rounded-xl bg-emerald-600 px-4 text-xs font-extrabold text-white">
+            <Link href={`/nutrition-plans/${plan.id}/assign${initialMemberId ? `?memberId=${initialMemberId}` : ""}`} className="inline-flex h-10 items-center rounded-xl bg-primary-800 hover:bg-primary-900 px-4 text-xs font-extrabold text-white">
               اختصاص به شاگرد
             </Link>
           </div>
         </div>
 
         {!canEdit && (
-          <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm font-bold leading-7 text-sky-800">
+          <div className="rounded-2xl border border-info-200 bg-info-50 p-4 text-sm font-bold leading-7 text-info-800">
             این برنامه عمومی است و توسط {plan.coach ? `${plan.coach.firstname} ${plan.coach.lastname}` : "مربی دیگری"} ساخته شده.
             می‌توانید آن را برای شاگردان خودتان استفاده کنید، اما امکان ویرایش یا حذف آن را ندارید.
           </div>
         )}
 
-        {error && <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-bold text-red-700">{error}</div>}
-        {message && <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-bold text-emerald-700">{message}</div>}
+        {error && <div className="rounded-2xl border border-danger-200 bg-danger-50 p-4 text-sm font-bold text-danger-700">{error}</div>}
+        {message && <div className="rounded-2xl border border-success-200 bg-success-50 p-4 text-sm font-bold text-success-700">{message}</div>}
 
-        <MemberCalorieTarget dailyAverage={plan.totals?.dailyAverage} initialMemberId={initialMemberId} />
-
-        {plan.totals && (
-          <section className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm md:p-5">
-            <h2 className="mb-3 text-sm font-extrabold text-neutral-900">خلاصه‌ی تغذیه‌ای برنامه (میانگین روزانه)</h2>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-              {[
-                ["کالری", plan.totals.dailyAverage.calories, "kcal", plan.targetCalories],
-                ["پروتئین", plan.totals.dailyAverage.protein, "g", plan.targetProtein],
-                ["کربوهیدرات", plan.totals.dailyAverage.carbs, "g", plan.targetCarbs],
-                ["چربی", plan.totals.dailyAverage.fat, "g", plan.targetFat],
-                ["فیبر", plan.totals.dailyAverage.fiber, "g", plan.targetFiber],
-              ].map(([label, value, unit, target]) => (
-                <div key={label} className="rounded-2xl bg-neutral-50 p-3 text-center">
-                  <div className="text-lg font-extrabold text-neutral-900">{formatNum(value)}</div>
-                  <div className="text-[11px] text-neutral-500">{label} ({unit})</div>
-                  {target != null && (
-                    <div className={`mt-1 text-[11px] font-bold ${value > target * 1.1 || value < target * 0.9 ? "text-amber-600" : "text-emerald-600"}`}>
-                      هدف: {formatNum(target)}
-                    </div>
-                  )}
-                </div>
-              ))}
+        {/* فقط وقتی از پرونده‌ی یک شاگرد آمده‌ایم؛ خود قالب مستقل از شاگرد است */}
+        {initialMemberId ? (
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-info-50 px-4 py-2.5 text-[11px] font-bold text-info-800">
+              <span>این بخش مقایسه‌ی قالب با نیاز یک شاگرد است (از پرونده‌ی او آمده‌اید) و جزو خود قالب نیست.</span>
+              <Link href={`/nutrition-plans/${plan.id}`} className="underline underline-offset-2">
+                بستن مقایسه
+              </Link>
             </div>
-          </section>
-        )}
+            <MemberFitPanel memberId={initialMemberId} dailyAverage={plan.totals?.dailyAverage} collapsible />
+          </div>
+        ) : null}
+
+        {plan.totals && (() => {
+          const rows = [
+            ["کالری", plan.totals.dailyAverage.calories, "kcal", plan.targetCalories],
+            ["پروتئین", plan.totals.dailyAverage.protein, "g", plan.targetProtein],
+            ["کربوهیدرات", plan.totals.dailyAverage.carbs, "g", plan.targetCarbs],
+            ["چربی", plan.totals.dailyAverage.fat, "g", plan.targetFat],
+            ["فیبر", plan.totals.dailyAverage.fiber, "g", null],
+          ];
+          const cal = plan.totals.dailyAverage.calories;
+          const tc = plan.targetCalories;
+          const drift = tc != null && cal > 0 && Math.abs(cal - tc) > tc * 0.1;
+          return (
+            <section className="ui-card p-4 md:p-5">
+              <h2 className="text-sm font-extrabold text-neutral-900">کالری و ماکروی این قالب (میانگین روزانه)</h2>
+              <p className="mb-3 mt-1 text-[11px] leading-5 text-neutral-500">
+                این اعداد از روی مواد غذایی قالب حساب می‌شوند. هر قالب فقط همین یک مقدار را دارد؛
+                هدف هر شاگرد جدا و موقع اختصاص تعیین می‌شود.
+              </p>
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+                {rows.map(([label, value, unit]) => (
+                  <div key={label} className="rounded-2xl bg-neutral-50 p-3 text-center">
+                    <div className="text-lg font-extrabold text-neutral-900">{value > 0 ? formatNum(value) : "—"}</div>
+                    <div className="text-[11px] text-neutral-500">{label} ({unit})</div>
+                  </div>
+                ))}
+              </div>
+              {drift && (
+                <p className="mt-3 rounded-xl bg-warning-50 px-3 py-2 text-[11px] font-bold leading-6 text-warning-800">
+                  کالری قالب با عددی که قبلاً برای آن ثبت شده ({formatNum(tc)} kcal) بیش از ۱۰٪ فاصله دارد؛ موقع اختصاص، مقدار پیش‌فرض هدف همان عدد ثبت‌شده است.
+                  {canEdit && (
+                    <>
+                      {" "}
+                      <Link href={`/nutrition-plans/${plan.id}/edit`} className="underline underline-offset-2">
+                        اصلاح در ویرایش مشخصات
+                      </Link>
+                    </>
+                  )}
+                </p>
+              )}
+            </section>
+          );
+        })()}
 
         <section className="space-y-4">
           {plan.days?.map((day) => {
             const dayTotals = calculateDayTotals(day);
             return (
-            <div key={day.id} className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm md:p-5">
+            <div key={day.id} className="ui-card p-4 md:p-5">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-extrabold">روز {day.dayNumber}</h2>
-                <span className="rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-extrabold text-emerald-700">
+                <span className="rounded-full bg-success-50 px-3 py-1 text-[11px] font-extrabold text-success-700">
                   مجموع روز: {formatNum(dayTotals.calories)} kcal · پ {formatNum(dayTotals.protein)} · ک {formatNum(dayTotals.carbs)} · چ {formatNum(dayTotals.fat)}
                 </span>
               </div>
               <div className="grid gap-4 md:grid-cols-2">
                 {(day.meals || []).map((meal) => (
-                  <div key={meal.id} className="rounded-2xl border border-neutral-200 bg-neutral-50 p-4">
+                  <div key={meal.id} className="ui-card-muted p-4">
                     <div className="flex items-center justify-between gap-3">
                       <div>
                         <h3 className="font-extrabold">{mealLabel(meal.type)}</h3>
                         <span className="text-[11px] text-neutral-400">{meal.items?.length || 0} ماده غذایی</span>
                       </div>
                       {canEdit && (
-                      <button type="button" onClick={() => openAdd(meal.id)} className="inline-flex h-9 items-center gap-1 rounded-lg bg-emerald-600 px-3 text-xs font-extrabold text-white">
+                      <button type="button" onClick={() => openAdd(meal.id)} className="ui-btn ui-btn-primary inline-flex h-9 items-center gap-1 px-3 text-xs">
                         <Plus size={14} /> افزودن
                       </button>
                       )}
@@ -521,13 +556,13 @@ export default function NutritionPlanDetailClient({ planId, initialMemberId = nu
 
                     <div className="mt-3 space-y-2">
                       {(meal.items || []).map((item) => (
-                        <div key={item.id} className="flex items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white p-3">
+                        <div key={item.id} className="ui-card flex items-center justify-between gap-3 p-3">
                           <div className="min-w-0">
                             <div className="truncate text-sm font-extrabold">
   {item.food?.name || item.name || "ماده غذایی"}
 </div>
 
-<div className="mt-1 text-xs font-bold text-emerald-700">
+<div className="mt-1 text-xs font-bold text-success-700">
   {item.quantity} {getUnitLabel(item.unit)}
 </div>
 
@@ -540,10 +575,10 @@ export default function NutritionPlanDetailClient({ planId, initialMemberId = nu
                           </div>
                           {canEdit && (
                           <div className="flex shrink-0 gap-1">
-                            <button type="button" onClick={() => openEdit(meal.id, item)} className="inline-flex h-8 items-center gap-1 rounded-lg border border-neutral-200 px-2 text-xs font-bold">
+                            <button type="button" onClick={() => openEdit(meal.id, item)} className="ui-btn inline-flex h-8 items-center gap-1 px-2 text-xs">
                               <Pencil size={12} /> ویرایش
                             </button>
-                            <button type="button" onClick={() => deleteItem(meal.id, item.id)} className="inline-flex h-8 items-center gap-1 rounded-lg border border-red-200 px-2 text-xs font-bold text-red-600">
+                            <button type="button" onClick={() => deleteItem(meal.id, item.id)} className="ui-btn ui-btn-danger inline-flex h-8 items-center gap-1 px-2 text-xs">
                               <Trash2 size={12} /> حذف
                             </button>
                           </div>
@@ -559,7 +594,7 @@ export default function NutritionPlanDetailClient({ planId, initialMemberId = nu
                         defaultValue={meal.note || ""}
                         onBlur={(event) => saveMealNote(meal.id, event.target.value)}
                         placeholder="توضیحات این وعده یا نحوه مصرف..."
-                        className="min-h-20 w-full rounded-xl border border-neutral-200 bg-white p-3 text-xs outline-none focus:border-emerald-500"
+                        className="ui-field min-h-20 w-full p-3 text-xs"
                       />
                       {savingNote === meal.id && <div className="mt-1 text-[11px] font-bold text-neutral-400">در حال ذخیره...</div>}
                     </div>
@@ -571,7 +606,7 @@ export default function NutritionPlanDetailClient({ planId, initialMemberId = nu
         </section>
 
         {plan.shoppingList?.length > 0 && (
-          <section className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm md:p-5">
+          <section className="ui-card p-4 md:p-5">
             <h2 className="mb-3 text-sm font-extrabold text-neutral-900">لیست خرید هفتگی</h2>
             <div className="space-y-4">
               {plan.shoppingList.map((week) => (
@@ -579,7 +614,7 @@ export default function NutritionPlanDetailClient({ planId, initialMemberId = nu
                   <h3 className="mb-2 text-xs font-extrabold text-neutral-600">هفته {week.weekNumber}</h3>
                   <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3">
                     {week.items.map((item) => (
-                      <div key={item.foodId} className="flex items-center justify-between rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs">
+                      <div key={item.foodId} className="ui-card-muted flex items-center justify-between px-3 py-2 text-xs">
                         <span className="font-bold">{item.name}</span>
                         <span className="text-neutral-500">
                           {formatNum(item.amount)} {item.baseUnit === "GRAM" ? "گرم" : "میلی‌لیتر"}
@@ -596,13 +631,13 @@ export default function NutritionPlanDetailClient({ planId, initialMemberId = nu
 
       {modal.isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onMouseDown={closeModal}>
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl" onMouseDown={(event) => event.stopPropagation()}>
+          <div className="w-full max-w-md rounded-2xl bg-[var(--surface)] p-5 shadow-xl" onMouseDown={(event) => event.stopPropagation()}>
             <div className="mb-5 flex items-center justify-between">
               <h2 className="text-lg font-extrabold">{modal.mode === "create" ? "افزودن ماده غذایی" : "ویرایش ماده غذایی"}</h2>
               <button type="button" onClick={closeModal} className="rounded-lg p-2 text-neutral-400 hover:bg-neutral-100"><X size={18} /></button>
             </div>
 
-            {modal.error && <div className="mb-4 rounded-xl bg-red-50 p-3 text-xs font-bold text-red-700">{modal.error}</div>}
+            {modal.error && <div className="mb-4 rounded-xl bg-danger-50 p-3 text-xs font-bold text-danger-700">{modal.error}</div>}
 
             <form onSubmit={submitItem} className="space-y-4">
               <div className="space-y-2">
@@ -645,14 +680,14 @@ export default function NutritionPlanDetailClient({ planId, initialMemberId = nu
                       value={customFood.name}
                       onChange={(e) => setCustomFoodField("name", e.target.value)}
                       placeholder="نام ماده غذایی جدید (مثلاً: پودر جو دوسر)"
-                      className="w-full h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:border-primary-500"
+                      className="ui-field w-full h-11 px-3 text-sm"
                     />
 
                     <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
                       <select
                         value={customFood.category}
                         onChange={(e) => setCustomFoodField("category", e.target.value)}
-                        className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs outline-none focus:border-primary-500"
+                        className="ui-field px-2 py-2 text-xs"
                       >
                         {CATEGORIES.map((c) => (
                           <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>
@@ -665,7 +700,7 @@ export default function NutritionPlanDetailClient({ planId, initialMemberId = nu
                           const baseUnit = e.target.value;
                           setCustomFood((c) => ({ ...c, baseUnit, servingUnit: baseUnit, servingBaseAmount: "1" }));
                         }}
-                        className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs outline-none focus:border-primary-500"
+                        className="ui-field px-2 py-2 text-xs"
                       >
                         {BASE_UNITS.map((u) => (
                           <option key={u} value={u}>واحد پایه: {BASE_UNIT_LABELS[u]}</option>
@@ -682,7 +717,7 @@ export default function NutritionPlanDetailClient({ planId, initialMemberId = nu
                             servingBaseAmount: servingUnit === c.baseUnit ? "1" : c.servingBaseAmount,
                           }));
                         }}
-                        className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs outline-none focus:border-primary-500"
+                        className="ui-field px-2 py-2 text-xs"
                       >
                         {SERVING_UNITS.map((u) => (
                           <option key={u.value} value={u.value}>واحد سرو: {u.label}</option>
@@ -695,23 +730,23 @@ export default function NutritionPlanDetailClient({ planId, initialMemberId = nu
                         value={customFood.servingBaseAmount}
                         disabled={customFood.servingUnit === customFood.baseUnit}
                         onChange={(e) => setCustomFoodField("servingBaseAmount", e.target.value)}
-                        className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs outline-none focus:border-primary-500 disabled:bg-slate-100"
+                        className="ui-field px-2 py-2 text-xs"
                       />
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
-                      <input type="text" placeholder={`کالری/۱۰۰${BASE_UNIT_LABELS[customFood.baseUnit]}`} value={customFood.calories} onChange={(e) => setCustomFoodField("calories", e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs outline-none focus:border-primary-500" />
-                      <input type="text" placeholder="پروتئین (g)" value={customFood.protein} onChange={(e) => setCustomFoodField("protein", e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs outline-none focus:border-primary-500" />
-                      <input type="text" placeholder="کربوهیدرات (g)" value={customFood.carbs} onChange={(e) => setCustomFoodField("carbs", e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs outline-none focus:border-primary-500" />
-                      <input type="text" placeholder="چربی (g)" value={customFood.fat} onChange={(e) => setCustomFoodField("fat", e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs outline-none focus:border-primary-500" />
-                      <input type="text" placeholder="فیبر (g)" value={customFood.fiber} onChange={(e) => setCustomFoodField("fiber", e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs outline-none focus:border-primary-500" />
+                      <input type="text" placeholder={`کالری/۱۰۰${BASE_UNIT_LABELS[customFood.baseUnit]}`} value={customFood.calories} onChange={(e) => setCustomFoodField("calories", e.target.value)} className="ui-field px-2 py-2 text-xs" />
+                      <input type="text" placeholder="پروتئین (g)" value={customFood.protein} onChange={(e) => setCustomFoodField("protein", e.target.value)} className="ui-field px-2 py-2 text-xs" />
+                      <input type="text" placeholder="کربوهیدرات (g)" value={customFood.carbs} onChange={(e) => setCustomFoodField("carbs", e.target.value)} className="ui-field px-2 py-2 text-xs" />
+                      <input type="text" placeholder="چربی (g)" value={customFood.fat} onChange={(e) => setCustomFoodField("fat", e.target.value)} className="ui-field px-2 py-2 text-xs" />
+                      <input type="text" placeholder="فیبر (g)" value={customFood.fiber} onChange={(e) => setCustomFoodField("fiber", e.target.value)} className="ui-field px-2 py-2 text-xs" />
                     </div>
 
                     <button
                       type="button"
                       disabled={creatingFood || !customFood.name.trim()}
                       onClick={handleCreateCustomFood}
-                      className="w-full h-11 rounded-lg bg-primary-600 px-4 text-xs font-semibold text-white transition hover:bg-primary-700 disabled:opacity-50"
+                      className="ui-btn ui-btn-primary w-full h-11 px-4 text-xs"
                     >
                       {creatingFood ? "در حال ثبت..." : "ذخیره و انتخاب"}
                     </button>
@@ -748,6 +783,7 @@ export default function NutritionPlanDetailClient({ planId, initialMemberId = nu
     <select
       className={inputClass}
       value={modal.unit}
+      disabled={!modal.foodId}
       onChange={(e) =>
         setModal((prev) => ({
           ...prev,
@@ -755,23 +791,27 @@ export default function NutritionPlanDetailClient({ planId, initialMemberId = nu
         }))
       }
     >
-      <option value="">انتخاب واحد</option>
+      {!modal.foodId && <option value="">اول ماده غذایی را انتخاب کنید</option>}
 
-      {SERVING_UNITS.map((unit) => (
-        <option key={unit.value} value={unit.value}>
-          {unit.label}
+      {validUnitsForFood(
+        foods.find((f) => String(f.id) === String(modal.foodId))
+      ).map((u) => (
+        <option key={u} value={u}>
+          {getUnitLabel(u)}
         </option>
       ))}
     </select>
   </label>
+
+
 </div>
               <label className="block space-y-2">
                 <span className="text-xs font-extrabold">توضیحات (اختیاری)</span>
-                <textarea className="min-h-24 w-full rounded-xl border border-neutral-200 p-3 text-sm outline-none focus:border-emerald-500" value={modal.note} onChange={(e) => setModal((p) => ({ ...p, note: e.target.value }))} placeholder="مثلاً بدون روغن" />
+                <textarea className="ui-field min-h-24 w-full p-3 text-sm" value={modal.note} onChange={(e) => setModal((p) => ({ ...p, note: e.target.value }))} placeholder="مثلاً بدون روغن" />
               </label>
               <div className="flex justify-end gap-2">
-                <button type="button" onClick={closeModal} disabled={modal.submitting} className="inline-flex h-10 items-center rounded-xl border border-neutral-200 px-4 text-xs font-extrabold">انصراف</button>
-                <button type="submit" disabled={modal.submitting} className="inline-flex h-10 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-extrabold text-white disabled:opacity-50">
+                <button type="button" onClick={closeModal} disabled={modal.submitting} className="ui-btn inline-flex h-10 items-center px-4 text-xs">انصراف</button>
+                <button type="submit" disabled={modal.submitting} className="ui-btn ui-btn-primary inline-flex h-10 items-center gap-2 px-4 text-xs">
                   <Save size={14} /> {modal.submitting ? "در حال ذخیره..." : "ذخیره"}
                 </button>
               </div>

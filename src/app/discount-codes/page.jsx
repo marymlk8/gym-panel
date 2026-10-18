@@ -25,8 +25,7 @@ function bearerText(item) {
   return BEARER_LABELS[item.bearer] || "آموزشگاه";
 }
 
-const inputClass =
-  "w-full rounded-2xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/60 px-3 py-2.5 text-sm font-bold text-[var(--foreground)] outline-none transition focus:border-[var(--primary)] focus:bg-[var(--surface)] focus:ring-2 focus:ring-[var(--primary)]/15 placeholder:text-[var(--text-muted)]/60";
+const inputClass = "ui-field w-full px-3 py-2.5 text-sm";
 
 function coachName(coach) {
   return coach ? `${coach.firstname} ${coach.lastname}`.trim() : "";
@@ -171,7 +170,7 @@ export default function DiscountCodesPage() {
               <button
                 type="button"
                 onClick={() => setForm((f) => ({ ...f, code: randomCode() }))}
-                className="shrink-0 rounded-2xl border border-[var(--border-soft)] bg-[var(--surface)] px-3 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--surface-muted)] transition-colors"
+                className="ui-btn shrink-0 px-3 text-xs"
               >
                 تصادفی
               </button>
@@ -370,7 +369,7 @@ export default function DiscountCodesPage() {
                         <button
                           type="button"
                           onClick={() => toggleActive(item)}
-                          className="rounded-xl border border-[var(--border-soft)] px-3 py-1.5 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--surface-muted)] transition-colors"
+                          className="ui-btn px-3 py-1.5 text-xs"
                         >
                           {item.isActive ? "غیرفعال‌سازی" : "فعال‌سازی"}
                         </button>

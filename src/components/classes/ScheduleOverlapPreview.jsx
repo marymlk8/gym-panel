@@ -75,7 +75,7 @@ export default function ScheduleOverlapPreview({
   const hasSameCoach = items.some((item) => item.sameCoach);
 
   return (
-    <div className="rounded-2xl border border-border/80 bg-surface p-3 text-xs">
+    <div className="ui-card p-3 text-xs">
       <div className="mb-2 flex items-center gap-2 font-bold text-foreground">
         <CalendarClock size={15} className="text-text-muted" aria-hidden="true" />
         برنامه‌های موجود در این بازه

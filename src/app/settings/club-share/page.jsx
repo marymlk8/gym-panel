@@ -7,8 +7,7 @@ import BackToSettings from "@/components/settings/BackToSettings";
 import { Table, TableBody, TableCell, TableHead, TableRow } from "@/components/ui";
 import { toEnglishDigits, formatPersianNumber } from "@/lib/formatters";
 
-const inputClass =
-  "w-full rounded-2xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/60 px-3 py-2.5 text-sm font-bold text-[var(--foreground)] outline-none transition focus:border-[var(--primary)] focus:bg-[var(--surface)] focus:ring-2 focus:ring-[var(--primary)]/15 placeholder:text-[var(--text-muted)]/60";
+const inputClass = "ui-field w-full px-3 py-2.5 text-sm";
 
 const EMPTY = { classShareType: "PERCENT", classShareValue: "", planShareType: "PERCENT", planShareValue: "" };
 
@@ -103,7 +102,7 @@ function CoachShareCell({ type, value, onType, onValue, placeholder }) {
       <select
         value={type}
         onChange={(e) => onType(e.target.value)}
-        className="rounded-xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/60 px-2 py-2 text-xs font-extrabold text-[var(--foreground)] outline-none"
+        className="ui-field px-2 py-2 text-xs"
       >
         <option value="PERCENT">درصد</option>
         <option value="FIXED">تومان</option>
@@ -114,7 +113,7 @@ function CoachShareCell({ type, value, onType, onValue, placeholder }) {
         value={value}
         onChange={(e) => onValue(e.target.value)}
         placeholder={placeholder}
-        className="w-28 rounded-xl border border-[var(--border-soft)] bg-[var(--surface-muted)]/60 px-2 py-2 text-sm font-bold text-[var(--foreground)] outline-none focus:border-[var(--primary)]"
+        className="ui-field w-28 px-2 py-2 text-sm"
       />
     </div>
   );

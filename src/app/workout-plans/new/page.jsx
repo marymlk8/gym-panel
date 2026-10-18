@@ -428,7 +428,7 @@ export default function NewWorkoutPlanPage() {
                 onChange={(e) => change("coachId", e.target.value)}
                 required
                 disabled={loadingCoaches}
-                className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-bold outline-none transition focus:border-primary-500"
+                className="ui-field w-full px-3 py-2.5 text-sm"
               >
                 <option value="">
                   {loadingCoaches
@@ -449,7 +449,7 @@ export default function NewWorkoutPlanPage() {
                 value={form.daysPerWeek}
                 onChange={(e) => change("daysPerWeek", e.target.value)}
                 required
-                className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-bold outline-none transition focus:border-primary-500"
+                className="ui-field w-full px-3 py-2.5 text-sm"
               >
                 {WEEK_DAYS.map((count) => (
                   <option key={count} value={count}>
@@ -492,7 +492,7 @@ export default function NewWorkoutPlanPage() {
               {days.map((day, dayIndex) => (
                 <div
                   key={day.dayNumber}
-                  className="rounded-2xl border border-border bg-surface/40 p-5"
+                  className="ui-card p-5"
                 >
                   {/* عنوان روز */}
                   <div className="mb-5 flex items-center justify-between gap-3">
@@ -517,7 +517,7 @@ export default function NewWorkoutPlanPage() {
                             type="button"
                             disabled={linkSelection.length < 2}
                             onClick={() => applyLink("SUPERSET")}
-                            className="rounded-lg bg-primary-600 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-primary-700 disabled:opacity-40"
+                            className="ui-btn ui-btn-primary px-2.5 py-1 text-[11px]"
                           >
                             سوپرست
                           </button>
@@ -525,14 +525,14 @@ export default function NewWorkoutPlanPage() {
                             type="button"
                             disabled={linkSelection.length < 2}
                             onClick={() => applyLink("DROPSET")}
-                            className="rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-amber-600 disabled:opacity-40"
+                            className="ui-btn ui-btn-premium px-2.5 py-1 text-[11px]"
                           >
                             دراپ‌ست
                           </button>
                           <button
                             type="button"
                             onClick={cancelLinkMode}
-                            className="rounded-lg border border-border px-2.5 py-1 text-[11px] font-bold text-text-muted"
+                            className="ui-btn px-2.5 py-1 text-[11px]"
                           >
                             انصراف
                           </button>
@@ -541,7 +541,7 @@ export default function NewWorkoutPlanPage() {
                         <button
                           type="button"
                           onClick={() => startLinkMode(dayIndex)}
-                          className="flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-[11px] font-bold text-text-muted transition hover:border-primary-300 hover:text-primary-700"
+                          className="ui-btn flex items-center gap-1 px-2.5 py-1 text-[11px]"
                         >
                           <Link2 size={13} />
                           لینک سوپرست/دراپ‌ست
@@ -611,7 +611,7 @@ export default function NewWorkoutPlanPage() {
                               onClick={() =>
                                 removeExercise(dayIndex, exerciseIndex)
                               }
-                              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border text-text-muted transition hover:border-danger/30 hover:text-danger"
+                              className="ui-btn flex h-9 w-9 shrink-0 items-center justify-center"
                               aria-label="حذف تمرین"
                             >
                               <Trash2 size={16} />
@@ -645,7 +645,7 @@ export default function NewWorkoutPlanPage() {
                                     e.target.value
                                   )
                                 }
-                                className="w-36 shrink-0 rounded-xl border border-border bg-background px-2 text-xs font-bold outline-none transition focus:border-primary-500"
+                                className="ui-field w-36 shrink-0 px-2 text-xs"
                                 title="انتخاب از بانک حرکات"
                               >
                                 <option value="">انتخاب از بانک</option>
@@ -669,7 +669,7 @@ export default function NewWorkoutPlanPage() {
                                   e.target.value
                                 )
                               }
-                              className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-bold outline-none transition focus:border-primary-500"
+                              className="ui-field w-full px-3 py-2.5 text-sm"
                             >
                               <option value="">انتخاب نشده</option>
                               {MUSCLE_GROUPS.map((mg) => (

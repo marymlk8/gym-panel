@@ -232,7 +232,7 @@ export default function ExercisesPage() {
               onChange={(e) =>
                 setForm((c) => ({ ...c, muscleGroup: e.target.value }))
               }
-              className="w-full rounded-xl border border-[var(--border-soft)] bg-[var(--surface)] px-3 py-2.5 text-sm font-bold text-[var(--foreground)] outline-none transition focus:border-[var(--primary)]"
+              className="ui-field w-full px-3 py-2.5 text-sm"
             >
               {MUSCLE_GROUPS.map((mg) => (
                 <option key={mg} value={mg} className="bg-[var(--surface)] text-[var(--foreground)]">
@@ -277,7 +277,7 @@ export default function ExercisesPage() {
           <select
             value={muscleFilter}
             onChange={(e) => setMuscleFilter(e.target.value)}
-            className="w-full rounded-2xl border border-[var(--border-soft)] bg-[var(--surface)] px-4 py-3.5 text-sm font-bold text-[var(--foreground)] outline-none transition focus:border-[var(--primary)]"
+            className="ui-field w-full px-4 py-3.5 text-sm"
           >
             <option value="" className="bg-[var(--surface)] text-[var(--foreground)]">همه گروه‌های عضلانی</option>
             {MUSCLE_GROUPS.map((mg) => (
@@ -340,7 +340,7 @@ export default function ExercisesPage() {
                               muscleGroup: e.target.value,
                             }))
                           }
-                          className="w-full rounded-xl border border-[var(--border-soft)] bg-[var(--surface)] px-3 py-2.5 text-sm font-bold text-[var(--foreground)] outline-none transition focus:border-[var(--primary)]"
+                          className="ui-field w-full px-3 py-2.5 text-sm"
                         >
                           {MUSCLE_GROUPS.map((mg) => (
                             <option key={mg} value={mg} className="bg-[var(--surface)] text-[var(--foreground)]">
@@ -382,7 +382,7 @@ export default function ExercisesPage() {
                           <button
                             type="button"
                             onClick={() => startEdit(exercise)}
-                            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-soft)] text-[var(--text-muted)] transition hover:border-[var(--primary-border)] hover:text-[var(--primary)] hover:bg-[var(--surface-muted)]"
+                            className="ui-btn flex h-9 w-9 items-center justify-center"
                             aria-label="ویرایش حرکت"
                           >
                             <Pencil size={15} />
@@ -392,7 +392,7 @@ export default function ExercisesPage() {
                             type="button"
                             onClick={() => handleDelete(exercise)}
                             disabled={deletingId === exercise.id}
-                            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-soft)] text-[var(--text-muted)] transition hover:border-rose-500/30 hover:text-rose-500 hover:bg-rose-500/10 disabled:opacity-40"
+                            className="ui-btn flex h-9 w-9 items-center justify-center"
                             aria-label="حذف حرکت"
                           >
                             <Trash2 size={15} />
