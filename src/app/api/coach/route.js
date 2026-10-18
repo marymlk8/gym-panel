@@ -27,6 +27,8 @@ export async function GET() {
           lastname: true,
           image: true,
           specialization: true,
+          workoutPlanPrice: true,
+          nutritionPlanPrice: true,
         },
       }),
       prisma.class.findMany({

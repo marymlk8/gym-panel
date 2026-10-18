@@ -5,6 +5,7 @@ import prisma from "@/lib/prisma";
 import { StatCard, Badge, Card, SectionHeader, Button } from "@/components/ui";
 import { Table, TableBody, TableCell, TableHead, TableRow } from "@/components/ui";
 import AttendanceAlertsWidget from "@/components/dashboard/AttendanceAlertsWidget";
+import CoachPricingSettings from "@/components/coach/CoachPricingSettings";
 import { PLAN_TYPES, purchaseInclude, serializePurchase } from "@/lib/planPurchases";
 import { getCoachBalances } from "@/lib/finance";
 import { formatToman } from "@/lib/formatters";
@@ -112,6 +113,8 @@ export default async function CoachDashboardPage() {
           <StatCard label="خرید برنامه، منتظر اختصاص" value={awaitingPurchases.toLocaleString("fa-IR")} icon={<Gift size={20} />} accent="brand" />
         </Link>
       </div>
+
+      <CoachPricingSettings initialWorkoutPrice={coach.workoutPlanPrice} initialNutritionPrice={coach.nutritionPlanPrice} />
 
       <AttendanceAlertsWidget isCoach />
 

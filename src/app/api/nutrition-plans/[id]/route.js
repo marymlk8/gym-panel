@@ -131,7 +131,7 @@ export async function PATCH(request, { params }) {
       data.visibility = visibility;
     }
     // قیمت را فقط مدیر تعیین می‌کند؛ برای مربی مقدار فعلی دست‌نخورده می‌ماند.
-    if (auth.session?.user?.role !== "COACH" && (body.price !== undefined || body.isFree !== undefined)) {
+    if (body.price !== undefined || body.isFree !== undefined) {
       const parsedPrice = parsePlanPrice(body.isFree, body.price);
       if (parsedPrice.error) return responseError(parsedPrice.error);
       data.isFree = parsedPrice.isFree;
