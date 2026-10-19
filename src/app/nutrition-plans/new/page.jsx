@@ -620,7 +620,10 @@ export default function NewNutritionPlanPage() {
             />
 
             {!isCoachUser && (
-              <PlanPriceFields
+              {isCoachUser && (!coaches.find((item) => String(item.id) === String(coachId)) || coaches.find((item) => String(item.id) === String(coachId))?.nutritionPlanPrice == null) && (
+              <p className="mb-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">قیمت پیش‌فرض برنامه غذایی برای شما ثبت نشده است. ابتدا در <a href="/coach" className="font-bold underline">تنظیمات مربی</a> قیمت را مشخص کنید.</p>
+            )}
+            <PlanPriceFields
                 className="mb-6"
                 value={price}
                 onChange={setPrice}

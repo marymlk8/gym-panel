@@ -650,8 +650,8 @@ export async function PATCH(req, { params }) {
             description: description || null,
             coachId,
             daysPerWeek,
-            // مربی نمی‌تواند قیمت را تغییر دهد؛ مقدار فعلی دست‌نخورده می‌ماند.
-            ...(__auth.user.role === "COACH" ? {} : { isFree, price }),
+            isFree,
+            price,
             ...(editVisibility ? { visibility: editVisibility } : {}),
           },
         });

@@ -356,8 +356,8 @@ export async function POST(request) {
               duration,
               isActive: true,
               visibility,
-              isFree: isCoachRole ? false : parsedPrice.isFree,
-              price: isCoachRole ? null : parsedPrice.price,
+              isFree: parsedPrice.isFree,
+              price: parsedPrice.price,
 
               targetCalories,
               targetProtein,

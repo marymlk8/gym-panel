@@ -90,7 +90,7 @@ export default function EditNutritionPlanClient({ id }) {
           description: form.description,
           isActive: form.isActive,
           visibility: form.visibility,
-          ...(isCoachUser ? {} : planPricePayload(price)),
+          ...planPricePayload(price),
           targetCalories: form.targetCalories === "" ? null : Number(normalizeDigits(form.targetCalories)),
           targetProtein: form.targetProtein === "" ? null : Number(normalizeDigits(form.targetProtein)),
           targetCarbs: form.targetCarbs === "" ? null : Number(normalizeDigits(form.targetCarbs)),
@@ -135,7 +135,7 @@ export default function EditNutritionPlanClient({ id }) {
         </p>
         <form onSubmit={save} className="ui-card space-y-5 p-6">
           <VisibilityPicker value={form.visibility} onChange={(value) => setField("visibility", value)} disabled={saving} />
-          {!isCoachUser && <PlanPriceFields value={price} onChange={setPrice} disabled={saving} />}
+          <PlanPriceFields value={price} onChange={setPrice} disabled={saving} />
           <label className="block space-y-2"><span className="text-xs font-extrabold">عنوان برنامه</span><input required className={inputClass} value={form.title} onChange={(e) => setField("title", e.target.value)} /></label>
           <label className="block space-y-2"><span className="text-xs font-extrabold">توضیحات</span><textarea className="ui-field min-h-28 w-full p-3 text-sm" value={form.description} onChange={(e) => setField("description", e.target.value)} /></label>
 

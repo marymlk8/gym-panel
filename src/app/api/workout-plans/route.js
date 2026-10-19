@@ -604,9 +604,8 @@ export async function POST(req) {
               daysPerWeek,
               isActive: data.isActive !== false,
               visibility,
-              // قیمت را فقط مدیر/منشی تعیین می‌کند؛ مربی همیشه رایگان/بدون قیمت ثبت می‌شود.
-              isFree: __auth.user.role === "COACH" ? false : isFree,
-              price: __auth.user.role === "COACH" ? null : price,
+              isFree,
+              price,
             },
           });
 
