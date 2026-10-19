@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
 import { resolveCoachScope, coachOwnsMember, coachOwnsPeriod, coachPeriodScope } from "@/lib/auth/coachGuard";
+import { detectStaleCalc } from "@/lib/energy/staleCalc";
 
 function nullableNumber(value) {
   if (value === undefined || value === null || value === "") {
@@ -270,6 +271,15 @@ export async function POST(request) {
           : String(body.note),
     };
 
+    // ثبت دوباره در همان دوره، ردیف قبلی را بازنویسی می‌کند. اگر وزن/چربی عوض شده باشد:
+    //  - عددهای محاسبه‌گر (bmr/tdee/target) که با داده‌ی قدیمی ساخته شده‌اند پاک می‌شوند (مبنا می‌ماند)
+    //  - تاریخ ردیف به امروز می‌رود تا روند وزن فاصله‌ی روزها را درست حساب کند
+    const existingRow = await prisma.memberBodyMeasurement.findUnique({
+      where: { memberId_tuitionPeriodId: { memberId, tuitionPeriodId } },
+      select: { weight: true, bodyFat: true },
+    });
+    const stale = detectStaleCalc(existingRow, data);
+
     const measurement =
       await prisma.memberBodyMeasurement.upsert({
         where: {
@@ -279,7 +289,11 @@ export async function POST(request) {
           },
         },
 
-        update: data,
+        update: {
+          ...data,
+          ...(stale.calcReset ?? {}),
+          ...(stale.weightChanged ? { createdAt: new Date() } : {}),
+        },
 
         create: {
           memberId,

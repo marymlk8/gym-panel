@@ -127,8 +127,8 @@ export default function EditNutritionPlanClient({ id }) {
       <div className="mx-auto max-w-3xl space-y-6">
         <Link href={`/nutrition-plans/${id}`} className="inline-flex items-center gap-2 text-xs font-bold text-neutral-500"><ArrowRight size={16} /> بازگشت به جزئیات برنامه</Link>
         <div><h1 className="mt-3 text-2xl font-extrabold">ویرایش برنامه غذایی</h1><p className="mt-1 text-sm text-neutral-500">عنوان، توضیحات و هدف روزانه‌ی برنامه را ویرایش کنید.</p></div>
-        {error && <div className="rounded-2xl border border-danger-200 bg-danger-50 p-4 text-sm font-bold text-danger-700">{error}</div>}
-        {message && <div className="rounded-2xl border border-success-200 bg-success-50 p-4 text-sm font-bold text-success-700">{message}</div>}
+        {error && <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-bold text-red-700">{error}</div>}
+        {message && <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-bold text-emerald-700">{message}</div>}
         <p className="rounded-2xl border border-border-soft bg-neutral-50 p-4 text-[11px] font-medium leading-6 text-neutral-500">
           این صفحه مربوط به «قالب» است و برای همه‌ی شاگردان مشترک است. کالری و ماکروی هر شاگرد از پرونده‌ی خود او
           (تب «بدن و تغذیه») محاسبه می‌شود و هنگام اختصاص برنامه با میانگین این قالب مقایسه می‌شود.
@@ -142,7 +142,7 @@ export default function EditNutritionPlanClient({ id }) {
           <div className="space-y-2">
             <span className="text-xs font-extrabold">هدف روزانه‌ی مرجع قالب (اختیاری)</span>
             <p className="text-[11px] text-neutral-400">
-              فقط یک مقدار مرجع برای این الگو است (مثلاً «الگوی ۱۸۰۰ کالری»). هنگام اختصاص، هدف واقعی هر شاگرد جدا تعیین می‌شود. اگر خالی بگذارید، میانگین واقعی قالب به‌عنوان پیشنهاد اولیه استفاده می‌شود.
+              فقط یک مقدار مرجع برای این الگو است (مثلاً «الگوی ۱۸۰۰ کالری»). هنگام اختصاص، هدف واقعی هر شاگرد جدا تعیین می‌شود.
             </p>
             <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
               <input className={inputClass} placeholder="کالری (kcal)" value={form.targetCalories} onChange={(e) => setField("targetCalories", e.target.value)} />

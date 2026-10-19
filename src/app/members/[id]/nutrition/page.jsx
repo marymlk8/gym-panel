@@ -45,17 +45,6 @@ export default async function MemberNutritionPage({ params, searchParams }) {
   const avg = dailyAverage ? Math.round(dailyAverage.calories) : 0;
   const target = plan?.targetCalories ?? null;
   const diff = target != null && avg > 0 ? avg - target : null;
-  const calorieOk = diff != null && Math.abs(diff) <= target * 0.1;
-  const macroRows = [
-    { label: "پروتئین", target: plan?.targetProtein ?? null, avg: dailyAverage?.protein ?? 0 },
-    { label: "کربوهیدرات", target: plan?.targetCarbs ?? null, avg: dailyAverage?.carbs ?? 0 },
-    { label: "چربی", target: plan?.targetFat ?? null, avg: dailyAverage?.fat ?? 0 },
-  ];
-  const SOURCE_LABELS = { template: "از قالب برنامه", manual: "ثبت‌شده توسط مربی", calculator: "از محاسبه‌گر بدنی" };
-  const sourceText =
-    target != null && plan?.targetSource
-      ? `${SOURCE_LABELS[plan.targetSource] || ""}${plan.targetSetAt ? ` · ${formatPersianDate(plan.targetSetAt)}` : ""}`
-      : null;
 
   return (
     <MemberShell memberId={memberId} activeTab="nutrition" nutritionPlanId={plan?.id ?? null}>
@@ -117,70 +106,42 @@ export default async function MemberNutritionPage({ params, searchParams }) {
             )}
           </div>
 
-          {/* یک کارت خلاصه: «هدف ثبت‌شده روی برنامه» در برابر «میانگین برنامه» */}
-          <div className="ui-card p-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className="text-xs font-extrabold text-foreground">هدف ثبت‌شده و میانگین برنامه</p>
-              {sourceText && <p className="text-[11px] font-medium text-text-muted">{sourceText}</p>}
-            </div>
-
-            <div className="mt-3 grid grid-cols-3 gap-3">
-              <div className="rounded-2xl bg-primary-50 px-4 py-3">
-                <div className="text-[11px] font-semibold text-primary-800/70">هدف کالری</div>
-                <div className="mt-0.5 text-lg font-extrabold text-primary-800">{target != null ? n(target) : "ثبت نشده"}</div>
-              </div>
-              <div className="rounded-2xl bg-neutral-50 px-4 py-3">
-                <div className="text-[11px] font-semibold text-neutral-400">میانگین برنامه</div>
-                <div className="mt-0.5 text-lg font-extrabold text-neutral-900">{avg > 0 ? n(avg) : "—"}</div>
-              </div>
-              <div className={`rounded-2xl px-4 py-3 ${diff == null ? "bg-neutral-50" : calorieOk ? "bg-success-50" : "bg-warning-50"}`}>
-                <div className="text-[11px] font-semibold text-neutral-400">اختلاف</div>
-                <div className="mt-0.5 text-lg font-extrabold text-neutral-900" dir="ltr">
-                  {diff == null ? "—" : `${diff > 0 ? "+" : diff < 0 ? "−" : ""}${n(Math.abs(diff))}`}
+          {target != null && (
+            <div className="ui-card p-5">
+              <p className="text-xs font-extrabold text-foreground">هدف کالری روزانه</p>
+              <div className="mt-3 grid grid-cols-3 gap-3">
+                <div className="rounded-2xl bg-primary-50 px-4 py-3">
+                  <div className="text-[11px] font-semibold text-primary-800/70">هدف</div>
+                  <div className="mt-0.5 text-lg font-extrabold text-primary-800">{n(target)}</div>
+                </div>
+                <div className="rounded-2xl bg-neutral-50 px-4 py-3">
+                  <div className="text-[11px] font-semibold text-neutral-400">میانگین برنامه</div>
+                  <div className="mt-0.5 text-lg font-extrabold text-neutral-900">{avg > 0 ? n(avg) : "—"}</div>
+                </div>
+                <div className={`rounded-2xl px-4 py-3 ${diff == null ? "bg-neutral-50" : Math.abs(diff) <= target * 0.1 ? "bg-success-50" : "bg-warning-50"}`}>
+                  <div className="text-[11px] font-semibold text-neutral-400">اختلاف</div>
+                  <div className="mt-0.5 text-lg font-extrabold text-neutral-900" dir="ltr">
+                    {diff == null ? "—" : `${diff > 0 ? "+" : diff < 0 ? "−" : ""}${n(Math.abs(diff))}`}
+                  </div>
                 </div>
               </div>
-            </div>
-
-            {macroRows.some((r) => r.target != null) && (
-              <div className="mt-3 grid grid-cols-3 gap-3">
-                {macroRows.map((r) => (
-                  <div key={r.label} className="rounded-2xl bg-neutral-50 px-4 py-2.5">
-                    <div className="text-[11px] font-semibold text-neutral-400">{r.label} (گرم)</div>
-                    <div className="mt-0.5 text-sm font-extrabold text-neutral-900">
-                      {r.avg > 0 ? n(Math.round(r.avg)) : "—"}
-                      {r.target != null && <span className="mr-1 text-[11px] font-medium text-text-muted">از {n(r.target)}</span>}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* فقط یک جمله‌ی وضعیت */}
-            {target == null ? (
-              <p className="mt-3 text-[11px] font-medium text-text-muted">
-                برای این برنامه هدفی ثبت نشده است.
-                {canEdit && (
-                  <>
-                    {" "}
-                    <Link href={`/members/${memberId}/nutrition/edit?plan=${plan.id}`} className="font-bold text-primary-800 underline underline-offset-2">
-                      ثبت هدف
+              {(plan.targetProtein != null || plan.targetCarbs != null || plan.targetFat != null) && (
+                <p className="mt-3 text-[11px] font-medium text-text-secondary">
+                  ماکروی پیشنهادی: پروتئین {n(plan.targetProtein ?? 0)} گرم · کربوهیدرات {n(plan.targetCarbs ?? 0)} گرم · چربی {n(plan.targetFat ?? 0)} گرم
+                </p>
+              )}
+              {diff != null && Math.abs(diff) > target * 0.1 && (
+                <p className="mt-2 flex flex-wrap items-center gap-2 text-[11px] font-bold text-warning-800">
+                  میانگین کالری برنامه بیش از ۱۰٪ با هدف فاصله دارد؛ مقدار یا نوع وعده‌ها را تنظیم کنید.
+                  {canEdit && (
+                    <Link href={`/members/${memberId}/nutrition/edit?plan=${plan.id}`} className="underline underline-offset-2">
+                      رفتن به ویرایش
                     </Link>
-                  </>
-                )}
-              </p>
-            ) : diff == null ? null : calorieOk ? (
-              <p className="mt-3 text-[11px] font-bold text-success-700">میانگین کالری برنامه در محدوده‌ی ±۱۰٪ هدف است.</p>
-            ) : (
-              <p className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-bold text-warning-800">
-                میانگین کالری برنامه {n(Math.abs(diff))} کیلوکالری {diff > 0 ? "بیشتر" : "کمتر"} از هدف است (بیش از ۱۰٪)؛ مقدار یا نوع وعده‌ها را تنظیم کنید.
-                {canEdit && (
-                  <Link href={`/members/${memberId}/nutrition/edit?plan=${plan.id}`} className="underline underline-offset-2">
-                    رفتن به ویرایش
-                  </Link>
-                )}
-              </p>
-            )}
-          </div>
+                  )}
+                </p>
+              )}
+            </div>
+          )}
 
           {/* مقایسه‌ی همه‌ی خروجی‌های محاسبه‌گر بدنی (کالری، ماکروها، فیبر، سطح) با میانگین برنامه */}
           <MemberFitPanel
@@ -189,8 +150,6 @@ export default async function MemberNutritionPage({ params, searchParams }) {
             lockBasis
             applyToPlan
             canApply={canEdit}
-            collapsible
-            planTargetCalories={target}
           />
 
           {plan.days.length === 0 ? (
@@ -203,9 +162,7 @@ export default async function MemberNutritionPage({ params, searchParams }) {
                   <h3 className="flex items-center justify-between gap-3 border-b border-border-soft px-5 py-3 text-sm font-extrabold text-foreground">
                     <span>روز {n(day.dayNumber)}</span>
                     {dayTotals.calories > 0 && (
-                      <span className="text-[11px] font-bold text-text-muted">
-                        {n(Math.round(dayTotals.calories))} kcal · پروتئین {n(Math.round(dayTotals.protein))} · کربو {n(Math.round(dayTotals.carbs))} · چربی {n(Math.round(dayTotals.fat))}
-                      </span>
+                      <span className="text-[11px] font-bold text-text-muted">{n(Math.round(dayTotals.calories))} kcal</span>
                     )}
                   </h3>
                   <div className="divide-y divide-border-soft">
@@ -216,9 +173,7 @@ export default async function MemberNutritionPage({ params, searchParams }) {
                           <p className="flex items-center justify-between gap-3 text-xs font-extrabold text-primary-800">
                             <span>{mealLabel(meal.type)}</span>
                             {mealTotals.calories > 0 && (
-                              <span className="text-[11px] font-bold text-text-muted">
-                                {n(Math.round(mealTotals.calories))} kcal · پروتئین {n(Math.round(mealTotals.protein))}
-                              </span>
+                              <span className="text-[11px] font-bold text-text-muted">{n(Math.round(mealTotals.calories))} kcal</span>
                             )}
                           </p>
                           {meal.items.length === 0 ? (

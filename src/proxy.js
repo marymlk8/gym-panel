@@ -63,7 +63,7 @@ const COACH_API_PREFIXES = [
 // از زیرمسیرهای /api/members/ فقط این‌ها برای مربی باز است
 // (هر کدام داخل خودش مالکیتِ مربی روی شاگرد را چک می‌کند)
 const COACH_MEMBER_API =
-  /^\/api\/members\/\d+\/(attendance|evaluations|energy-balance|nutrition-target|body-measurements\/energy)(\/|$)/;
+  /^\/api\/members\/\d+\/(attendance|evaluations|energy-balance|plan-review|nutrition-target|body-measurements\/energy)(\/|$)/;
 
 function matchesPage(pathname, list) {
   return list.some(

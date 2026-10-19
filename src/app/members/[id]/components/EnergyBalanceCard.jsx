@@ -1,3 +1,5 @@
+import { storedGoalLabel } from "@/lib/nutrition/bodyCalculator";
+import { WEIGHT_RECALC_KG } from "@/lib/energy/thresholds";
 import { AlertTriangle, CheckCircle2, Flame, Info, Plus, Zap } from "lucide-react";
 
 import { Card, Empty, SmallLink } from "./BodyUi";
@@ -7,12 +9,6 @@ import { formatPersianDate, formatPersianNumber } from "@/lib/formatters";
 
 const n = formatPersianNumber;
 const kcal = (v) => (v == null ? "—" : n(Math.round(v)));
-
-const STORED_GOAL_LABELS = {
-  loss: "کاهش وزن",
-  gain: "افزایش وزن / حجم",
-  maintain: "تثبیت وزن",
-};
 
 const VERDICT_STYLE = {
   success: { box: "bg-success-50 text-success-800", icon: CheckCircle2 },
@@ -92,7 +88,7 @@ export default function EnergyBalanceCard({
   const weightChangedSinceSave =
     savedEnergy?.basedOnWeight != null &&
     currentWeight != null &&
-    Math.abs(Number(currentWeight) - Number(savedEnergy.basedOnWeight)) >= 0.5;
+    Math.abs(Number(currentWeight) - Number(savedEnergy.basedOnWeight)) >= WEIGHT_RECALC_KG;
 
   const scaleMax = Math.max(pic.bmr ?? 0, pic.tdee ?? 0, pic.calcTarget ?? 0, pic.planTarget ?? 0, pic.planIntake ?? 0) * 1.08 || 1;
 
@@ -149,7 +145,7 @@ export default function EnergyBalanceCard({
               }
             />
             <BarRow
-              label={`هدف محاسبه‌شده${savedEnergy?.goalType ? ` (${STORED_GOAL_LABELS[savedEnergy.goalType] || ""})` : ""}`}
+              label={`هدف محاسبه‌شده${savedEnergy?.goalType ? ` (${storedGoalLabel(savedEnergy.goalType)})` : ""}`}
               value={pic.calcTarget}
               max={scaleMax}
               barClass="bg-success-600"

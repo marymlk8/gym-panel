@@ -1,3 +1,4 @@
+import { detectStaleCalc } from "@/lib/energy/staleCalc";
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
@@ -187,9 +188,12 @@ export async function PATCH(request, { params }) {
           : String(body.note),
     };
 
+    // ویرایش وزن/چربی → عددهای محاسبه‌گرِ قدیمی پاک می‌شوند (مبنای انتخاب‌شده می‌ماند)
+    const stale = detectStaleCalc(existing, data);
+
     const measurement = await prisma.memberBodyMeasurement.update({
       where: { id },
-      data,
+      data: { ...data, ...(stale.calcReset ?? {}) },
       include: {
         member: {
           select: {

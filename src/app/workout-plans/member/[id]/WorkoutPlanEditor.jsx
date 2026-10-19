@@ -8,6 +8,7 @@ import { MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, LINK_TYPE_LABELS } from "@/lib/work
 import { getLinkGroupLabel } from "@/lib/workout/workoutPlanDisplay.js";
 import { DaySummaryBar } from "@/components/workout-plans/ExerciseDayView";
 import WorkoutEnergyCard from "@/components/workout-plans/WorkoutEnergyCard";
+import WorkoutBodyNutritionLink from "@/components/workout-plans/WorkoutBodyNutritionLink";
 
 function emptyExercise() {
   return {
@@ -336,6 +337,8 @@ export default function WorkoutPlanEditor({ planId }) {
         days={plan.days}
         defaultWeight={plan.member?.bodyMeasurements?.[0]?.weight ?? plan.member?.initialWeight ?? null}
       />
+
+      <WorkoutBodyNutritionLink memberId={plan.memberId ?? plan.member?.id ?? null} days={plan.days} />
 
       <div className="space-y-5">
         {plan.days.map((day, dayIndex) => {

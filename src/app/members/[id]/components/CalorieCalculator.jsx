@@ -194,15 +194,13 @@ export default function CalorieCalculator({
             targetCalories: Math.round(plan.target),
             goalType: goal,
             activityLevel: activity,
-            sex: sex || undefined,
-            age: ageNum ?? undefined,
           });
           lines.push({ ok: true, text: "نتیجه روی آخرین اندازه‌گیری بدن ثبت شد." });
         } catch (e) {
           lines.push({ ok: false, text: `اندازه‌گیری بدن: ${e.message}` });
         }
       } else {
-        lines.push({ ok: false, text: "اندازه‌گیری بدنی نیست؛ برای ثبت روی بدن (و ذخیره‌ی جنسیت و سن) ابتدا یک اندازه‌گیری ثبت کنید یا جنسیت و تاریخ تولد را در پروفایل شاگرد وارد کنید." });
+        lines.push({ ok: false, text: "اندازه‌گیری بدنی نیست؛ برای ثبت روی بدن ابتدا اندازه‌گیری ثبت کنید." });
       }
 
       setSaveReport({ ok: lines.some((l) => l.ok), lines });
@@ -290,7 +288,7 @@ export default function CalorieCalculator({
           hint={
             birthDay
               ? "از تاریخ تولد"
-              : "تاریخ تولد ثبت نشده؛ با «ثبت» همین عدد ذخیره می‌شود"
+              : "تاریخ تولد ثبت نشده"
           }
         >
           <input

@@ -1,3 +1,4 @@
+import PlanReviewBanner from "@/components/nutrition/PlanReviewBanner";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle } from "lucide-react";
@@ -99,7 +100,7 @@ export default async function CoachMemberShell({
       label: "برنامه غذایی",
       href: nutritionId ? `/members/${id}/nutrition?plan=${nutritionId}` : `/members/${id}/nutrition`,
     },
-    { key: "body", label: "اندازه‌گیری بدن", href: `/coach/body-measurements?memberId=${id}` },
+    { key: "body", label: "بدن و تغذیه", href: `/coach/members/${id}/body` },
   ];
 
   return (
@@ -160,6 +161,8 @@ export default async function CoachMemberShell({
           })}
         </ul>
       </nav>
+
+      {activeTab === "overview" && <PlanReviewBanner memberId={id} />}
 
       {children}
     </div>

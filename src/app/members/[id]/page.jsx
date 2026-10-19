@@ -1,3 +1,4 @@
+import PlanReviewBanner from "@/components/nutrition/PlanReviewBanner";
 import prisma from "@/lib/prisma";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
@@ -1146,6 +1147,8 @@ export default async function MemberDetailsPage({
             nutritionPlan?.id ?? null
           }
         />
+
+        {(activeTab === "overview" || activeTab === "body") && <PlanReviewBanner memberId={member.id} />}
 
         {activeTab === "overview" && (
           <>

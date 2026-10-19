@@ -2,7 +2,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
-import { resolveCoachScope, coachOwnsPeriod } from "@/lib/auth/coachGuard";
+import { resolveCoachScope, coachOwnsPeriod, coachPeriodScope } from "@/lib/auth/coachGuard";
 
 const ROLES = ["ADMIN", "RECEPTION", "COACH"];
 const LINK_TYPES = ["SUPERSET", "DROPSET"];
@@ -41,6 +41,11 @@ export async function GET(_request, { params }) {
     const id = idFromParams(resolvedParams);
     if (!id) return NextResponse.json({ error: "شناسه برنامه نامعتبر است." }, { status: 400 });
 
+    // وزنِ نمایش‌داده‌شده فقط از اندازه‌گیری‌های دوره‌های خودِ مربی می‌آید
+    const viewerScope = await resolveCoachScope(auth.user);
+    if (viewerScope.response) return viewerScope.response;
+    const measurementScope = viewerScope.coachId ? { tuitionPeriod: coachPeriodScope(viewerScope.coachId) } : {};
+
     const plan = await prisma.memberWorkoutPlan.findUnique({
       where: { id },
       include: {
@@ -49,7 +54,13 @@ export async function GET(_request, { params }) {
             id: true, firstname: true, lastname: true, phone: true,
             initialWeight: true,
             // آخرین وزن ثبت‌شده (برای برآورد انرژی برنامه)
-            bodyMeasurements: { where: { weight: { not: null } }, orderBy: { createdAt: "desc" }, take: 1, select: { weight: true } },
+            // مربی فقط وزنِ ثبت‌شده در دوره‌های کلاسِ خودش را می‌بیند
+            bodyMeasurements: {
+              where: { weight: { not: null }, ...measurementScope },
+              orderBy: { createdAt: "desc" },
+              take: 1,
+              select: { weight: true },
+            },
           },
         },
         coach: { select: { id: true, firstname: true, lastname: true } },

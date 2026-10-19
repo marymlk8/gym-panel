@@ -3,6 +3,8 @@
  * این ماژول برنامه غذایی/تمرینی را تغییر نمی‌دهد و فقط برای Decision Support است.
  */
 
+import { intakeTolerance } from "@/lib/energy/thresholds";
+
 function num(value) {
   if (value === null || value === undefined || value === "") return null;
   const n = Number(value);
@@ -44,7 +46,7 @@ export function calculateEnergyBalance({
   let status = "UNKNOWN";
   const warnings = [];
   if (target != null && intake != null) {
-    const tolerance = Math.max(100, Math.round(target * 0.05));
+    const tolerance = intakeTolerance(target);
     if (Math.abs(intakeGap) <= tolerance) status = "ALIGNED";
     else if (intakeGap < 0) {
       status = "LOW_INTAKE";

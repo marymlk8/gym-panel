@@ -1,17 +1,11 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
-import { resolveCoachScope, coachCanAccessMember } from "@/lib/auth/coachGuard";
+import { resolveCoachScope, coachCanAccessMember, coachPeriodScope } from "@/lib/auth/coachGuard";
+import { GOAL_OPTIONS } from "@/lib/nutrition/bodyCalculator";
 
-// مقدارهای هدفِ محاسبه‌گر (GOAL_OPTIONS) → سه مقدار ذخیره‌شده در پایگاه‌داده
-const GOAL_TO_STORED = {
-  MAINTAIN: "maintain",
-  LOSE_SLOW: "loss",
-  LOSE: "loss",
-  ATHLETE_FAT_LOSS: "loss",
-  CUT: "loss",
-  GAIN: "gain",
-};
+// هدف محاسبه‌گر کامل ذخیره می‌شود (قبلاً به سه مقدار loss|gain|maintain تبدیل می‌شد و «کات» با «کاهش وزن» یکی می‌شد)
+const VALID_GOALS = new Set(GOAL_OPTIONS.map((g) => g.value));
 
 const ACTIVITY_LEVELS = ["SEDENTARY", "LIGHT", "MODERATE", "HIGH", "VERY_HIGH"];
 
@@ -38,11 +32,8 @@ export async function POST(request, { params }) {
     const bmr = Number(body.bmr);
     const tdee = Number(body.tdee);
     const targetCalories = Number(body.targetCalories);
-    const goalType = GOAL_TO_STORED[body.goalType];
+    const goalType = VALID_GOALS.has(body.goalType) ? body.goalType : null;
     const activityLevel = ACTIVITY_LEVELS.includes(body.activityLevel) ? body.activityLevel : null;
-    const calcSex = ["MALE", "FEMALE"].includes(body.sex) ? body.sex : null;
-    const ageNum = Math.round(Number(body.age));
-    const calcAge = Number.isFinite(ageNum) && ageNum >= 5 && ageNum <= 100 ? ageNum : null;
 
     // اعتبارسنجی مقادیر
     if (
@@ -57,9 +48,13 @@ export async function POST(request, { params }) {
       );
     }
 
-    // پیدا کردن آخرین رکورد اندازه‌گیری این شاگرد
+    // پیدا کردن آخرین رکورد اندازه‌گیری این شاگرد.
+    // مربی فقط روی اندازه‌گیری‌های دوره‌های کلاسِ خودش می‌نویسد؛ رکورد مربی دیگر هرگز دست نمی‌خورد.
     const latestMeasurement = await prisma.memberBodyMeasurement.findFirst({
-      where: { memberId: id },
+      where: {
+        memberId: id,
+        ...(scope.coachId ? { tuitionPeriod: coachPeriodScope(scope.coachId) } : {}),
+      },
       orderBy: { createdAt: "desc" },
     });
 
@@ -80,8 +75,6 @@ export async function POST(request, { params }) {
         goalType,
         activityLevel,
         calculatedAt: new Date(),
-        ...(calcSex ? { calcSex } : {}),
-        ...(calcAge != null ? { calcAge } : {}),
       },
     });
 
@@ -117,10 +110,18 @@ export async function GET(request, { params }) {
       return NextResponse.json({ error: "شناسه شاگرد نامعتبر است." }, { status: 400 });
     }
 
+    // مثل POST: مربی فقط شاگردهای خودش را می‌خواند، و فقط اندازه‌گیری‌های دوره‌های کلاسِ خودش را.
+    const scope = await resolveCoachScope(__auth.user);
+    if (scope.response) return scope.response;
+    if (scope.coachId && !(await coachCanAccessMember(scope.coachId, id))) {
+      return NextResponse.json({ error: "این شاگرد متعلق به شما نیست." }, { status: 403 });
+    }
+
     const measurement = await prisma.memberBodyMeasurement.findFirst({
       where: {
         memberId: id,
         bmr: { not: null }, // فقط رکوردهایی که محاسبه شده‌اند
+        ...(scope.coachId ? { tuitionPeriod: coachPeriodScope(scope.coachId) } : {}),
       },
       orderBy: { calculatedAt: "desc" },
       select: {

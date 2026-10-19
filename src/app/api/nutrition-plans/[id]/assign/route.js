@@ -211,20 +211,6 @@ export async function POST(request, { params }) {
       }
     }
 
-    const tplRounded = (v) => (v == null ? null : Math.round(v));
-    const changedByUser = [
-      ["targetCalories", tplRounded(template.targetCalories)],
-      ["targetProtein", tplRounded(template.targetProtein)],
-      ["targetCarbs", tplRounded(template.targetCarbs)],
-      ["targetFat", tplRounded(template.targetFat)],
-    ].some(([key, tplValue]) => requestedTargets[key] !== undefined && requestedTargets[key] !== tplValue);
-    const hasAnyTarget =
-      Object.values(requestedTargets).some((v) => v !== undefined) ||
-      [template.targetCalories, template.targetProtein, template.targetCarbs, template.targetFat].some((v) => v != null);
-    const targetMeta = hasAnyTarget
-      ? { targetSource: changedByUser ? "manual" : "template", targetSetAt: new Date() }
-      : {};
-
     const memberPlan = await prisma.$transaction(async (tx) => {
       const createdPlan = await tx.memberNutritionPlan.create({
         data: {
@@ -243,8 +229,6 @@ export async function POST(request, { params }) {
           targetProtein: requestedTargets.targetProtein ?? (template.targetProtein == null ? null : Math.round(template.targetProtein)),
           targetCarbs: requestedTargets.targetCarbs ?? (template.targetCarbs == null ? null : Math.round(template.targetCarbs)),
           targetFat: requestedTargets.targetFat ?? (template.targetFat == null ? null : Math.round(template.targetFat)),
-          // منبع هدف: اگر مربی عددی را دستی عوض کرده «manual»، اگر از قالب آمده «template»
-          ...targetMeta,
         },
       });
 

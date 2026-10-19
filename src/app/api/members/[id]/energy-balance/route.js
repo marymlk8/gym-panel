@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
-import { resolveCoachScope, coachCanAccessMember } from "@/lib/auth/coachGuard";
+import { resolveCoachScope, coachCanAccessMember, coachPeriodScope } from "@/lib/auth/coachGuard";
+import { normalizeSex } from "@/lib/nutrition/calcProfile";
 import { calculatePlanTotals } from "@/lib/nutrition/calculator";
 import { estimatePlan } from "@/lib/workout/energyEstimate";
 import { calcBmi, calcAge, calcBmr } from "@/lib/nutrition/bodyCalculator";
@@ -21,12 +22,26 @@ export async function GET(_request, { params }) {
     }
 
     const now = new Date();
+
+    // ابتدا دسترسی: مربی فقط شاگرد خودش را می‌بیند و فقط داده‌ی کلاس‌ها/برنامه‌های خودش را می‌خواند
+    // (قبلاً اندازه‌گیری و برنامه‌ها بدون فیلتر مربی خوانده می‌شد)
+    const scope = await resolveCoachScope(auth.user);
+    if (scope.response) return scope.response;
+    const ownCoachId = scope.coachId;
+    if (ownCoachId && !(await coachCanAccessMember(ownCoachId, memberId))) {
+      return NextResponse.json({ error: "دسترسی به تحلیل این شاگرد مجاز نیست." }, { status: 403 });
+    }
+    const measurementScope = ownCoachId ? { tuitionPeriod: coachPeriodScope(ownCoachId) } : {};
+    const planScope = ownCoachId
+      ? { OR: [{ coachId: ownCoachId }, { tuitionPeriod: coachPeriodScope(ownCoachId) }] }
+      : {};
     const member = await prisma.member.findUnique({
       where: { id: memberId },
       select: {
         id: true, firstname: true, lastname: true, birthDay: true, gender: true,
         height: true, initialWeight: true, bodyFat: true, fitnessGoal: true,
         bodyMeasurements: {
+          where: measurementScope,
           orderBy: { createdAt: "desc" },
           take: 2,
           select: { weight: true, bodyFat: true, bmi: true, createdAt: true },
@@ -37,33 +52,23 @@ export async function GET(_request, { params }) {
 
     const [nutritionPlan, workoutPlan] = await Promise.all([
       prisma.memberNutritionPlan.findFirst({
-        where: { memberId, ...currentPlanWhere(now) },
+        where: { memberId, AND: [currentPlanWhere(now), planScope] },
         orderBy: { createdAt: "desc" },
         include: { days: { orderBy: { dayNumber: "asc" }, include: { meals: { include: { items: { include: { food: true } } } } } }, tuitionPeriod: { select: { id: true } } },
       }),
       prisma.memberWorkoutPlan.findFirst({
-        where: { memberId, ...currentPlanWhere(now) },
+        where: { memberId, AND: [currentPlanWhere(now), planScope] },
         orderBy: { createdAt: "desc" },
         include: { days: { orderBy: { dayNumber: "asc" }, include: { exercises: true } }, tuitionPeriod: { select: { id: true } } },
       }),
     ]);
-
-    if (auth.user?.role === "COACH") {
-      const scope = await resolveCoachScope(auth.user);
-      if (scope.response) return scope.response;
-      // قبلاً فقط «برنامه‌های جاری» چک می‌شد؛ شاگردِ بدون برنامه برای هر مربی‌ای باز بود.
-      // حالا مالکیتِ خودِ شاگرد (کلاس / خرید مستقل / برنامه‌ی ثبت‌شده) شرط است.
-      if (!(await coachCanAccessMember(scope.coachId, memberId))) {
-        return NextResponse.json({ error: "دسترسی به تحلیل این شاگرد مجاز نیست." }, { status: 403 });
-      }
-    }
 
     const latest = member.bodyMeasurements[0] || null;
     const previous = member.bodyMeasurements[1] || null;
     const weight = latest?.weight ?? member.initialWeight ?? null;
     const bmi = latest?.bmi ?? calcBmi(weight, member.height);
     const age = calcAge(member.birthDay, now);
-    const bmr = calcBmr({ sex: member.gender, weightKg: weight, heightCm: member.height, age, bodyFat: latest?.bodyFat ?? member.bodyFat });
+    const bmr = calcBmr({ sex: normalizeSex(member.gender), weightKg: weight, heightCm: member.height, age, bodyFat: latest?.bodyFat ?? member.bodyFat });
 
     const nutritionTotals = nutritionPlan ? calculatePlanTotals(nutritionPlan) : null;
     const nutritionCalories = nutritionTotals?.dailyAverage?.calories ?? null;

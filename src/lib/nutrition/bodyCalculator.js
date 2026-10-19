@@ -33,6 +33,51 @@ export function defaultGoalFor(fitnessGoal) {
   return "MAINTAIN";
 }
 
+// ستون goalType رشته‌ی آزاد است. از این پس مقدار کاملِ هدف محاسبه‌گر ذخیره می‌شود (مثلاً CUT یا LOSE_SLOW)،
+// ولی رکوردهای قدیمی با loss | gain | maintain هم خوانده می‌شوند.
+const LEGACY_STORED_GOAL = { loss: "LOSE", gain: "GAIN", maintain: "MAINTAIN" };
+
+/** تعداد جلسات تمرین در هفته → سطح فعالیت پیشنهادی (یک تعریف برای همه‌ی بخش‌ها) */
+export function activityFromSessions(sessionsPerWeek) {
+  const n = Number(sessionsPerWeek);
+  if (!n || n <= 0) return null;
+  if (n <= 2) return "LIGHT";
+  if (n <= 5) return "MODERATE";
+  return "HIGH";
+}
+
+/** مقدار ذخیره‌شده (جدید یا قدیمی) → مقدار GOAL_OPTIONS یا null */
+export function storedGoalToGoal(stored) {
+  if (!stored) return null;
+  if (GOAL_OPTIONS.some((g) => g.value === stored)) return stored;
+  return LEGACY_STORED_GOAL[stored] ?? null;
+}
+
+/** برچسب فارسی هدف ذخیره‌شده */
+export function storedGoalLabel(stored) {
+  const goal = storedGoalToGoal(stored);
+  return GOAL_OPTIONS.find((g) => g.value === goal)?.label ?? "";
+}
+
+/**
+ * مبنای محاسبه‌ی یک شاگرد (سطح فعالیت و هدف):
+ * اول آخرین «ثبت محاسبه‌گر» در پرونده، بعد پیشنهاد خودکار (برنامه‌ی کلاس‌ها و هدف ورزشی).
+ * پنل تناسب و بنر بازنگری هر دو از همین تابع استفاده می‌کنند تا همیشه یک مبنا داشته باشند.
+ *
+ * @param profile  profile از loadCalcProfile ({ suggestedActivity, fitnessGoal, ... })
+ * @param saved    saved از loadCalcProfile یا null
+ * @returns { activity, goal, from: "saved" | "auto" }
+ */
+export function resolveCalcBasis(profile, saved) {
+  const savedActivity = ACTIVITY_LEVELS.some((a) => a.value === saved?.activityLevel) ? saved.activityLevel : null;
+  const savedGoal = storedGoalToGoal(saved?.goalType);
+  return {
+    activity: savedActivity || profile?.suggestedActivity || "LIGHT",
+    goal: savedGoal || defaultGoalFor(profile?.fitnessGoal),
+    from: savedActivity || savedGoal ? "saved" : "auto",
+  };
+}
+
 function num(v) {
   // null / undefined / "" یعنی «مقدار وارد نشده»؛ نباید به 0 تبدیل شود
   // (قبلاً سن خالی 0 حساب می‌شد و BMR حدود ۱۵۰ کیلوکالری بیشتر درمی‌آمد).

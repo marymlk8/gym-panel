@@ -6,6 +6,7 @@
 // پس کالری تمرین دوباره به آن اضافه نمی‌شود و فقط برای «همخوانی» با سطح فعالیت سنجیده می‌شود.
 
 import { formatPersianNumber } from "@/lib/formatters";
+import { intakeTolerance } from "@/lib/energy/thresholds";
 
 const fa = (v) => formatPersianNumber(Math.round(v));
 
@@ -70,7 +71,7 @@ export function buildEnergyPicture({
         text: "کالری محاسبه‌شده هنوز به‌عنوان هدف برنامه‌ی غذایی ثبت نشده است. در محاسبه‌گر می‌توانید آن را اعمال کنید.",
       });
     } else {
-      const tol = Math.max(100, Math.round(calcTarget * 0.05));
+      const tol = intakeTolerance(calcTarget);
       if (Math.abs(pTarget - calcTarget) > tol) {
         verdicts.push({
           tone: "warning",
@@ -82,7 +83,7 @@ export function buildEnergyPicture({
 
   /* ۲) برنامه‌ی غذایی در برابر هدف */
   if (intakeGap != null) {
-    const tol = Math.max(100, Math.round(refTarget * 0.05));
+    const tol = intakeTolerance(refTarget);
     if (Math.abs(intakeGap) > tol) {
       verdicts.push({
         tone: "warning",

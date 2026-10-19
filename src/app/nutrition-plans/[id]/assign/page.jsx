@@ -2,7 +2,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, UserPlus } from "lucide-react";
 import MemberFitPanel from "@/components/nutrition/MemberFitPanel";
@@ -28,9 +27,7 @@ function normalizeTargetValue(value) {
 }
 
 export default function AssignNutritionPlanPage({ params }) {
-  const router = useRouter();
   const [id, setId] = useState(null);
-  const [done, setDone] = useState(false);
   const [data, setData] = useState(null);
 
   const [memberId, setMemberId] = useState(getInitialMemberId);
@@ -185,16 +182,39 @@ export default function AssignNutritionPlanPage({ params }) {
     }
 
     const template = data.template;
-    const avg = data.dailyAverage || {};
-    // اگر قالب هدف ثبت‌شده ندارد، میانگین واقعی قالب پیشنهاد اولیه است (قابل ویرایش)
-    const pick = (stored, average) =>
-      stored != null ? stored : average > 0 ? Math.round(average) : "";
 
     queueMicrotask(() => {
-      setTargetCalories((c) => (c === "" ? pick(template.targetCalories, avg.calories) : c));
-      setTargetProtein((c) => (c === "" ? pick(template.targetProtein, avg.protein) : c));
-      setTargetCarbs((c) => (c === "" ? pick(template.targetCarbs, avg.carbs) : c));
-      setTargetFat((c) => (c === "" ? pick(template.targetFat, avg.fat) : c));
+      setTargetCalories((current) =>
+        current === ""
+          ? normalizeTargetValue(
+              template.targetCalories
+            )
+          : current
+      );
+
+      setTargetProtein((current) =>
+        current === ""
+          ? normalizeTargetValue(
+              template.targetProtein
+            )
+          : current
+      );
+
+      setTargetCarbs((current) =>
+        current === ""
+          ? normalizeTargetValue(
+              template.targetCarbs
+            )
+          : current
+      );
+
+      setTargetFat((current) =>
+        current === ""
+          ? normalizeTargetValue(
+              template.targetFat
+            )
+          : current
+      );
     });
   }, [data]);
 
@@ -233,7 +253,7 @@ export default function AssignNutritionPlanPage({ params }) {
   async function assign(event, confirmUnpaid = false) {
     event?.preventDefault?.();
 
-    if (saving || done) {
+    if (saving) {
       return;
     }
 
@@ -281,12 +301,6 @@ export default function AssignNutritionPlanPage({ params }) {
 
       const json = await res.json().catch(() => null);
 
-      // هزینه‌ی برنامه پرداخت نشده: به‌جای خطا، کادر تأیید نشان داده می‌شود
-      if (res.status === 409 && json?.code === "PLAN_NOT_PAID") {
-        setUnpaidWarning({ message: json.error, price: json.price });
-        return;
-      }
-
       if (!res.ok) {
         throw new Error(
           json?.error ||
@@ -294,14 +308,8 @@ export default function AssignNutritionPlanPage({ params }) {
         );
       }
 
-      setUnpaidWarning(null);
-      setDone(true);
       setMessage(
-        "برنامه با موفقیت اختصاص داده شد؛ در حال رفتن به برنامه‌ی شاگرد..."
-      );
-      const createdId = json?.memberPlan?.id;
-      router.push(
-        `/members/${memberId}/nutrition${createdId ? `?plan=${createdId}` : ""}`
+        "برنامه با موفقیت به شاگرد اختصاص داده شد."
       );
     } catch (err) {
       setError(
@@ -358,14 +366,14 @@ export default function AssignNutritionPlanPage({ params }) {
 
         {/* خطا */}
         {error && (
-          <div className="rounded-2xl bg-danger-50 p-4 text-sm font-bold text-danger-700">
+          <div className="rounded-2xl bg-red-50 p-4 text-sm font-bold text-red-700">
             {error}
           </div>
         )}
 
         {/* پیام موفقیت */}
         {message && (
-          <div className="rounded-2xl bg-success-50 p-4 text-sm font-bold text-success-700">
+          <div className="rounded-2xl bg-emerald-50 p-4 text-sm font-bold text-emerald-700">
             {message}
           </div>
         )}
@@ -482,7 +490,6 @@ export default function AssignNutritionPlanPage({ params }) {
             <MemberFitPanel
               memberId={selectedMember.id}
               dailyAverage={data?.dailyAverage}
-              lockBasis
               onUseTargets={useSuggestedTargets}
             />
           )}
@@ -594,7 +601,7 @@ export default function AssignNutritionPlanPage({ params }) {
           {selectedMember &&
             !selectedMember.tuitionPeriods
               ?.length && (
-              <div className="rounded-xl bg-warning-50 p-4 text-xs font-bold text-warning-700">
+              <div className="rounded-xl bg-amber-50 p-4 text-xs font-bold text-amber-700">
                 این شاگرد دوره شهریه فعال ندارد.
               </div>
             )}
@@ -603,7 +610,7 @@ export default function AssignNutritionPlanPage({ params }) {
           <button
             type="submit"
             disabled={
-              saving || done || !canSubmit
+              saving || !canSubmit
             }
             className="ui-btn ui-btn-primary inline-flex h-11 items-center gap-2 px-5 text-sm"
           >

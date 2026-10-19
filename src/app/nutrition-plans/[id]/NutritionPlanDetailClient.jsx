@@ -427,7 +427,7 @@ export default function NutritionPlanDetailClient({ planId, initialMemberId = nu
   }
 
   if (loading) return <div dir="rtl" className="p-10 text-center text-sm font-bold">در حال دریافت برنامه غذایی...</div>;
-  if (error && !plan) return <div dir="rtl" className="p-10 text-center text-sm font-bold text-danger-600">{error}</div>;
+  if (error && !plan) return <div dir="rtl" className="p-10 text-center text-sm font-bold text-red-600">{error}</div>;
   if (!plan) return null;
 
   // فقط سازنده‌ی برنامه (یا ادمین) می‌تواند ویرایش کند؛ برنامه‌ی عمومیِ مربی دیگر فقط‌خواندنی است.
@@ -456,77 +456,49 @@ export default function NutritionPlanDetailClient({ planId, initialMemberId = nu
               <Pencil size={15} /> ویرایش مشخصات
             </Link>
             )}
-            <Link href={`/nutrition-plans/${plan.id}/assign${initialMemberId ? `?memberId=${initialMemberId}` : ""}`} className="inline-flex h-10 items-center rounded-xl bg-primary-800 hover:bg-primary-900 px-4 text-xs font-extrabold text-white">
+            <Link href={`/nutrition-plans/${plan.id}/assign${initialMemberId ? `?memberId=${initialMemberId}` : ""}`} className="inline-flex h-10 items-center rounded-xl bg-emerald-600 px-4 text-xs font-extrabold text-white">
               اختصاص به شاگرد
             </Link>
           </div>
         </div>
 
         {!canEdit && (
-          <div className="rounded-2xl border border-info-200 bg-info-50 p-4 text-sm font-bold leading-7 text-info-800">
+          <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm font-bold leading-7 text-sky-800">
             این برنامه عمومی است و توسط {plan.coach ? `${plan.coach.firstname} ${plan.coach.lastname}` : "مربی دیگری"} ساخته شده.
             می‌توانید آن را برای شاگردان خودتان استفاده کنید، اما امکان ویرایش یا حذف آن را ندارید.
           </div>
         )}
 
-        {error && <div className="rounded-2xl border border-danger-200 bg-danger-50 p-4 text-sm font-bold text-danger-700">{error}</div>}
-        {message && <div className="rounded-2xl border border-success-200 bg-success-50 p-4 text-sm font-bold text-success-700">{message}</div>}
+        {error && <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-bold text-red-700">{error}</div>}
+        {message && <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-bold text-emerald-700">{message}</div>}
 
         {/* فقط وقتی از پرونده‌ی یک شاگرد آمده‌ایم؛ خود قالب مستقل از شاگرد است */}
-        {initialMemberId ? (
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-info-50 px-4 py-2.5 text-[11px] font-bold text-info-800">
-              <span>این بخش مقایسه‌ی قالب با نیاز یک شاگرد است (از پرونده‌ی او آمده‌اید) و جزو خود قالب نیست.</span>
-              <Link href={`/nutrition-plans/${plan.id}`} className="underline underline-offset-2">
-                بستن مقایسه
-              </Link>
-            </div>
-            <MemberFitPanel memberId={initialMemberId} dailyAverage={plan.totals?.dailyAverage} collapsible />
-          </div>
-        ) : null}
+        {initialMemberId ? <MemberFitPanel memberId={initialMemberId} dailyAverage={plan.totals?.dailyAverage} /> : null}
 
-        {plan.totals && (() => {
-          const rows = [
-            ["کالری", plan.totals.dailyAverage.calories, "kcal", plan.targetCalories],
-            ["پروتئین", plan.totals.dailyAverage.protein, "g", plan.targetProtein],
-            ["کربوهیدرات", plan.totals.dailyAverage.carbs, "g", plan.targetCarbs],
-            ["چربی", plan.totals.dailyAverage.fat, "g", plan.targetFat],
-            ["فیبر", plan.totals.dailyAverage.fiber, "g", null],
-          ];
-          const cal = plan.totals.dailyAverage.calories;
-          const tc = plan.targetCalories;
-          const drift = tc != null && cal > 0 && Math.abs(cal - tc) > tc * 0.1;
-          return (
-            <section className="ui-card p-4 md:p-5">
-              <h2 className="text-sm font-extrabold text-neutral-900">کالری و ماکروی این قالب (میانگین روزانه)</h2>
-              <p className="mb-3 mt-1 text-[11px] leading-5 text-neutral-500">
-                این اعداد از روی مواد غذایی قالب حساب می‌شوند. هر قالب فقط همین یک مقدار را دارد؛
-                هدف هر شاگرد جدا و موقع اختصاص تعیین می‌شود.
-              </p>
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-                {rows.map(([label, value, unit]) => (
-                  <div key={label} className="rounded-2xl bg-neutral-50 p-3 text-center">
-                    <div className="text-lg font-extrabold text-neutral-900">{value > 0 ? formatNum(value) : "—"}</div>
-                    <div className="text-[11px] text-neutral-500">{label} ({unit})</div>
-                  </div>
-                ))}
-              </div>
-              {drift && (
-                <p className="mt-3 rounded-xl bg-warning-50 px-3 py-2 text-[11px] font-bold leading-6 text-warning-800">
-                  کالری قالب با عددی که قبلاً برای آن ثبت شده ({formatNum(tc)} kcal) بیش از ۱۰٪ فاصله دارد؛ موقع اختصاص، مقدار پیش‌فرض هدف همان عدد ثبت‌شده است.
-                  {canEdit && (
-                    <>
-                      {" "}
-                      <Link href={`/nutrition-plans/${plan.id}/edit`} className="underline underline-offset-2">
-                        اصلاح در ویرایش مشخصات
-                      </Link>
-                    </>
+        {plan.totals && (
+          <section className="ui-card p-4 md:p-5">
+            <h2 className="mb-3 text-sm font-extrabold text-neutral-900">خلاصه‌ی تغذیه‌ای برنامه (میانگین روزانه)</h2>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+              {[
+                ["کالری", plan.totals.dailyAverage.calories, "kcal", plan.targetCalories],
+                ["پروتئین", plan.totals.dailyAverage.protein, "g", plan.targetProtein],
+                ["کربوهیدرات", plan.totals.dailyAverage.carbs, "g", plan.targetCarbs],
+                ["چربی", plan.totals.dailyAverage.fat, "g", plan.targetFat],
+                ["فیبر", plan.totals.dailyAverage.fiber, "g", plan.targetFiber],
+              ].map(([label, value, unit, target]) => (
+                <div key={label} className="rounded-2xl bg-neutral-50 p-3 text-center">
+                  <div className="text-lg font-extrabold text-neutral-900">{formatNum(value)}</div>
+                  <div className="text-[11px] text-neutral-500">{label} ({unit})</div>
+                  {target != null && (
+                    <div className={`mt-1 text-[11px] font-bold ${value > target * 1.1 || value < target * 0.9 ? "text-amber-600" : "text-emerald-600"}`}>
+                      هدف: {formatNum(target)}
+                    </div>
                   )}
-                </p>
-              )}
-            </section>
-          );
-        })()}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         <section className="space-y-4">
           {plan.days?.map((day) => {
@@ -535,7 +507,7 @@ export default function NutritionPlanDetailClient({ planId, initialMemberId = nu
             <div key={day.id} className="ui-card p-4 md:p-5">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-extrabold">روز {day.dayNumber}</h2>
-                <span className="rounded-full bg-success-50 px-3 py-1 text-[11px] font-extrabold text-success-700">
+                <span className="rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-extrabold text-emerald-700">
                   مجموع روز: {formatNum(dayTotals.calories)} kcal · پ {formatNum(dayTotals.protein)} · ک {formatNum(dayTotals.carbs)} · چ {formatNum(dayTotals.fat)}
                 </span>
               </div>
@@ -562,7 +534,7 @@ export default function NutritionPlanDetailClient({ planId, initialMemberId = nu
   {item.food?.name || item.name || "ماده غذایی"}
 </div>
 
-<div className="mt-1 text-xs font-bold text-success-700">
+<div className="mt-1 text-xs font-bold text-emerald-700">
   {item.quantity} {getUnitLabel(item.unit)}
 </div>
 
@@ -637,7 +609,7 @@ export default function NutritionPlanDetailClient({ planId, initialMemberId = nu
               <button type="button" onClick={closeModal} className="rounded-lg p-2 text-neutral-400 hover:bg-neutral-100"><X size={18} /></button>
             </div>
 
-            {modal.error && <div className="mb-4 rounded-xl bg-danger-50 p-3 text-xs font-bold text-danger-700">{modal.error}</div>}
+            {modal.error && <div className="mb-4 rounded-xl bg-red-50 p-3 text-xs font-bold text-red-700">{modal.error}</div>}
 
             <form onSubmit={submitItem} className="space-y-4">
               <div className="space-y-2">
