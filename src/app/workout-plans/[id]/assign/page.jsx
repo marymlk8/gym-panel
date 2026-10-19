@@ -38,6 +38,8 @@ export default function AssignWorkoutPlanPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [lockedMemberId, setLockedMemberId] = useState(null);
+  const [unpaidWarning, setUnpaidWarning] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -58,7 +60,13 @@ export default function AssignWorkoutPlanPage() {
 
         const data = await response.json();
 
-        if (!response.ok) {
+        if (response.status === 409 && data.code === "PLAN_NOT_PAID") {
+        setUnpaidWarning({ message: data.error, price: data.price });
+        setSaving(false);
+        return;
+      }
+
+      if (!response.ok) {
           throw new Error(
             data.error || "خطا در دریافت اطلاعات اختصاص برنامه."
           );
@@ -67,7 +75,18 @@ export default function AssignWorkoutPlanPage() {
         if (!active) return;
 
         setTemplate(data.template || null);
-        setMembers(Array.isArray(data.members) ? data.members : []);
+        const list = Array.isArray(data.members) ? data.members : [];
+        setMembers(list);
+
+        // اگر از صفحه‌ی شاگرد آمده‌ایم، شاگرد از قبل انتخاب و قفل می‌شود
+        const pre = Number(new URLSearchParams(window.location.search).get("memberId"));
+        const found = list.find((m) => Number(m.id) === pre);
+        if (found) {
+          setMemberId(String(found.id));
+          setLockedMemberId(found.id);
+          const periods = found.tuitionPeriods || [];
+          if (periods.length === 1) setTuitionPeriodId(String(periods[0].id));
+        }
       } catch (err) {
         if (active) {
           setError(err.message || "خطا در دریافت اطلاعات.");
@@ -96,7 +115,7 @@ export default function AssignWorkoutPlanPage() {
 
   const activePeriods = selectedMember?.tuitionPeriods || [];
 
-  async function submit(event) {
+  async function submit(event, confirmUnpaid = false) {
     event.preventDefault();
 
     setError("");
@@ -124,6 +143,7 @@ export default function AssignWorkoutPlanPage() {
           body: JSON.stringify({
             memberId: Number(memberId),
             tuitionPeriodId: Number(tuitionPeriodId),
+            confirmUnpaid,
           }),
         }
       );
@@ -148,7 +168,7 @@ export default function AssignWorkoutPlanPage() {
   if (loading) {
     return (
       <main dir="rtl" className="mx-auto max-w-5xl p-6">
-        <div className="rounded-2xl border border-border bg-background p-8 text-center">
+        <div className="ui-card-muted p-8 text-center">
           <p className="text-sm font-bold text-text-muted">
             در حال دریافت اطلاعات...
           </p>
@@ -179,14 +199,14 @@ export default function AssignWorkoutPlanPage() {
         بازگشت به قالب برنامه
       </Link>
 
-      <section className="rounded-3xl border border-border bg-background p-6 shadow-sm">
+      <section className="ui-card-muted p-6">
         <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
           <div>
-            <p className="text-[10px] font-black tracking-[0.18em] text-primary-500">
+            <p className="text-[11px] font-extrabold  text-primary-500">
               ASSIGN WORKOUT PLAN
             </p>
 
-            <h1 className="mt-2 text-2xl font-black text-text">
+            <h1 className="mt-2 text-2xl font-extrabold text-text">
               اختصاص برنامه به شاگرد
             </h1>
 
@@ -199,7 +219,7 @@ export default function AssignWorkoutPlanPage() {
             <Dumbbell className="h-5 w-5 text-primary-600" />
 
             <div>
-              <p className="text-xs font-black text-primary-800">
+              <p className="text-xs font-extrabold text-primary-800">
                 {template.daysPerWeek} روز تمرین
               </p>
               <p className="mt-0.5 text-[11px] font-bold text-primary-600">
@@ -212,6 +232,17 @@ export default function AssignWorkoutPlanPage() {
         </div>
       </section>
 
+      {unpaidWarning && (
+        <div role="alert" className="rounded-2xl border border-warning-200 bg-warning-50 px-4 py-4 text-sm text-warning-800">
+          <p className="font-extrabold">هزینه‌ی این برنامه پرداخت نشده است.</p>
+          <p className="mt-1 text-xs leading-6">{unpaidWarning.message}</p>
+          <div className="mt-3 flex gap-2">
+            <button type="button" disabled={saving} onClick={() => submit(null, true)} className="ui-btn ui-btn-primary px-4 py-2 text-xs">ادامه بدون دریافت هزینه</button>
+            <button type="button" onClick={() => setUnpaidWarning(null)} className="ui-btn px-4 py-2 text-xs">انصراف</button>
+          </div>
+        </div>
+      )}
+
       {error && (
         <div className="rounded-2xl border border-danger-200 bg-danger-50 px-4 py-3 text-sm font-bold text-danger-700">
           {error}
@@ -220,14 +251,28 @@ export default function AssignWorkoutPlanPage() {
 
       <form
         onSubmit={submit}
-        className="space-y-6 rounded-3xl border border-border bg-background p-6 shadow-sm"
+        className="ui-card-muted space-y-6 p-6"
       >
         <div>
-          <label className="mb-2 flex items-center gap-2 text-sm font-black text-text">
+          <label className="mb-2 flex items-center gap-2 text-sm font-extrabold text-text">
             <UserRound size={17} />
             شاگرد
           </label>
 
+          {lockedMemberId && selectedMember ? (
+            <div className="flex items-center justify-between rounded-xl border border-border bg-muted px-3 py-3 text-sm font-bold">
+              <span>
+                {selectedMember.firstname} {selectedMember.lastname}
+                {selectedMember.nationalCode ? ` — ${selectedMember.nationalCode}` : ""}
+              </span>
+              <Link
+                href={`/workout-plans/${templateId}/assign`}
+                className="text-xs font-bold text-primary-600"
+              >
+                تغییر شاگرد
+              </Link>
+            </div>
+          ) : (
           <select
             value={memberId}
             onChange={(event) => {
@@ -245,7 +290,7 @@ export default function AssignWorkoutPlanPage() {
                   : ""
               );
             }}
-            className="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm font-bold outline-none focus:border-primary-500"
+            className="ui-field w-full px-3 py-3 text-sm"
             required
           >
             <option value="">انتخاب شاگرد</option>
@@ -259,6 +304,7 @@ export default function AssignWorkoutPlanPage() {
               </option>
             ))}
           </select>
+          )}
 
           {selectedMember && activePeriods.length === 0 && (
             <p className="mt-2 text-xs font-bold text-danger-600">
@@ -269,7 +315,7 @@ export default function AssignWorkoutPlanPage() {
 
         {selectedMember && activePeriods.length > 0 && (
           <div>
-            <label className="mb-2 block text-sm font-black text-text">
+            <label className="mb-2 block text-sm font-extrabold text-text">
               دوره شهریه فعال
             </label>
 
@@ -278,7 +324,7 @@ export default function AssignWorkoutPlanPage() {
               onChange={(event) =>
                 setTuitionPeriodId(event.target.value)
               }
-              className="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm font-bold outline-none focus:border-primary-500"
+              className="ui-field w-full px-3 py-3 text-sm"
               required
             >
               <option value="">انتخاب دوره</option>
@@ -309,7 +355,7 @@ export default function AssignWorkoutPlanPage() {
               <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
 
               <div>
-                <p className="text-sm font-black text-emerald-800">
+                <p className="text-sm font-extrabold text-emerald-800">
                   آماده اختصاص برنامه
                 </p>
 
@@ -325,7 +371,7 @@ export default function AssignWorkoutPlanPage() {
         <div className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:justify-end">
           <Link
             href={`/workout-plans/${template.id}`}
-            className="rounded-xl border border-border px-5 py-3 text-center text-sm font-black text-text-muted transition hover:bg-surface"
+            className="rounded-xl border border-border px-5 py-3 text-center text-sm font-extrabold text-text-muted transition hover:bg-surface"
           >
             انصراف
           </Link>
@@ -338,7 +384,7 @@ export default function AssignWorkoutPlanPage() {
               !tuitionPeriodId ||
               activePeriods.length === 0
             }
-            className="rounded-xl bg-primary-600 px-5 py-3 text-sm font-black text-white transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="ui-btn ui-btn-primary px-5 py-3 text-sm"
           >
             {saving
               ? "در حال اختصاص..."

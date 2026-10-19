@@ -1,17 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { useSearchParams } from "next/navigation";
-import {
-  CalendarCheck2,
-  CheckCircle2,
-  AlertCircle,
-  BookOpen,
-  Check,
-  X,
-  Clock
-} from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { CalendarCheck2, CheckCircle2, Check, X, MinusCircle } from "lucide-react";
+import { Alert, Segmented, Select, Field } from "@/components/ui";
+
+/** تاریخ امروز به وقت تهران با فرمت YYYY-MM-DD (نه UTC، تا نزدیک نیمه‌شب روز اشتباه ثبت نشود) */
+function todayInTehran() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Tehran",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
 
 export default function AttendanceForm({
   memberId,
@@ -23,43 +25,43 @@ export default function AttendanceForm({
   scheduleType = "",
 }) {
   const router = useRouter();
-  const [classId, setClassId] = useState(initialClassId ? String(initialClassId) : "");
-  const [status, setStatus] = useState("PRESENT");
   const searchParams = useSearchParams();
 
+  const [classId, setClassId] = useState(initialClassId ? String(initialClassId) : "");
+  const [status, setStatus] = useState("PRESENT");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  // =========================================================
-  // انتخاب خودکار اولین کلاس در صورت وجود
-  // =========================================================
+  // پارامترهای جلسه‌ی انتخاب‌شده از داشبورد/هشدار (اولویت با URL)
+  const sessionDate = searchParams.get("attendanceDate") || attendanceDate;
+  const sessionScheduleId = searchParams.get("attendanceScheduleId") || scheduleId;
+  const sessionScheduleType = searchParams.get("attendanceScheduleType") || scheduleType;
+  const requestedClassId = searchParams.get("attendanceClassId") || initialClassId;
+  const fromDashboard = Boolean(sessionScheduleId);
+
+  // انتخاب خودکار کلاس
   useEffect(() => {
-    const requestedClassId = searchParams.get("attendanceClassId") || initialClassId;
-    const requestedScheduleId = searchParams.get("attendanceScheduleId") || scheduleId;
-    const requestedDate = searchParams.get("attendanceDate") || attendanceDate;
-    const requestedScheduleType = searchParams.get("attendanceScheduleType") || scheduleType;
+  const inEnrollments = (id) =>
+    enrollments.some(
+      (en) => String(en.classId || en.class?.id) === String(id)
+    );
 
-    if (requestedClassId && enrollments.some((en) => String(en.classId || en.class?.id) === String(requestedClassId))) {
-      window.setTimeout(() => setClassId(String(requestedClassId)), 0);
-    } else if (enrollments && enrollments.length > 0 && !classId) {
-      const firstClassId = enrollments[0].classId || enrollments[0].class?.id;
-      if (firstClassId) window.setTimeout(() => setClassId(String(firstClassId)), 0);
+  if (requestedClassId && inEnrollments(requestedClassId)) {
+    Promise.resolve().then(() => {
+      setClassId(String(requestedClassId));
+    });
+  } else if (enrollments.length > 0 && !classId) {
+    const firstClassId =
+      enrollments[0].classId || enrollments[0].class?.id;
+
+    if (firstClassId) {
+      Promise.resolve().then(() => {
+        setClassId(String(firstClassId));
+      });
     }
-
-    if (requestedScheduleId) {
-      // Keep the exact session selected from the dashboard.
-      // Stored in a data attribute so the submit handler cannot silently fall back to another session.
-    }
-
-    if (requestedDate || requestedScheduleType) {
-      // Values are read directly from the URL at submit time.
-    }
-  }, [enrollments, classId, searchParams, initialClassId, attendanceDate, scheduleId, scheduleType]);
-
-  // =========================================================
-  // ثبت حضور و غیاب
-  // =========================================================
+  }
+}, [enrollments, classId, requestedClassId]);
   async function handleSubmit(e) {
     e.preventDefault();
     setMessage("");
@@ -77,22 +79,26 @@ export default function AttendanceForm({
       return;
     }
 
+    // اگر جلسه‌ی مشخصی انتخاب شده ولی تاریخش نیست، هرگز بی‌صدا روی امروز ثبت نکن
+    if (sessionScheduleId && !sessionDate) {
+      setError("تاریخ جلسه مشخص نیست. لطفاً دوباره از لیست هشدارها وارد شوید.");
+      return;
+    }
+
     if (loading) return;
     setLoading(true);
 
     try {
       const res = await fetch(`/api/members/${memberId}/attendance`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           memberId: numericMemberId,
           classId: numericClassId,
           status,
-          date: searchParams.get("attendanceDate") || attendanceDate || new Date().toISOString(),
-          scheduleId: Number(searchParams.get("attendanceScheduleId") || scheduleId) || null,
-          scheduleType: searchParams.get("attendanceScheduleType") || scheduleType || null,
+          date: sessionDate || todayInTehran(),
+          scheduleId: Number(sessionScheduleId) || null,
+          scheduleType: sessionScheduleType || null,
         }),
       });
 
@@ -110,11 +116,9 @@ export default function AttendanceForm({
       setMessage("وضعیت حضور و غیاب این جلسه با موفقیت ثبت نهایی شد.");
       setError("");
 
-      if (onSaved) {
-        onSaved(data);
-      }
+      if (onSaved) onSaved(data);
 
-      // وضعیت شهریه/جلسات در صفحه دانشجو را بلافاصله تازه کن.
+      // وضعیت شهریه/جلسات در صفحه شاگرد را بلافاصله تازه کن
       router.refresh();
     } catch (err) {
       console.error("Error submitting attendance:", err);
@@ -125,74 +129,47 @@ export default function AttendanceForm({
     }
   }
 
-  // =========================================================
-  // حالت عدم وجود کلاس برای شاگرد
-  // =========================================================
   if (!enrollments || enrollments.length === 0) {
     return (
-      <div className="flex items-start gap-3 rounded-2xl border border-warning-200/80 bg-warning-50/60 p-4 text-xs font-medium text-warning-800 backdrop-blur-sm" dir="rtl">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-warning-100 text-warning-600">
-          <AlertCircle size={16} />
-        </span>
-        <div className="leading-relaxed">
-          <p className="font-bold text-warning-900">شاگرد در هیچ کلاسی ثبت‌نام نشده است.</p>
-          <p className="mt-0.5 text-warning-700/90">ابتدا از بخش دوره‌ها شاگرد را در یک کلاس فعال شاگرد نمایید.</p>
-        </div>
-      </div>
+      <Alert variant="warning">
+        <p className="font-bold">شاگرد در هیچ کلاسی ثبت‌نام نشده است.</p>
+        <p className="mt-0.5 font-medium">ابتدا او را در یک کلاس ثبت‌نام کنید.</p>
+      </Alert>
     );
   }
 
-  // =========================================================
-  // خروجی اصلی فرم هماهنگ با طراحی داشبورد
-  // =========================================================
+  const multiple = enrollments.length > 1;
+
+  const statusOptions = [
+    { value: "PRESENT", label: "حاضر", icon: Check },
+    { value: "ABSENT", label: "غایب", icon: X },
+    { value: "EXCUSED", label: "موجه", icon: MinusCircle },
+  ];
+
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="rounded-3xl border border-neutral-100 bg-white p-5 shadow-sm transition-all text-right"
-      dir="rtl"
-    >
-      {/* هدر بخش ثبت حضور */}
-      <div className="mb-5 flex items-center justify-between border-b border-neutral-100 pb-3.5">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-primary-50 text-primary-600">
-            <CalendarCheck2 size={18} />
-          </span>
-          <div>
-            <h3 className="text-sm font-bold text-neutral-800">ثبت حضور و غیاب امروز</h3>
-            <p className="text-[11px] text-neutral-400">ثبت نهایی وضعیت کلاسی شاگرد</p>
-          </div>
+    <form onSubmit={handleSubmit} className="ui-card p-4 text-right sm:p-5" dir="rtl">
+      <div className="mb-4 flex items-center gap-3">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-50 text-primary-700">
+          <CalendarCheck2 size={19} />
+        </span>
+        <div>
+          <h3 className="text-sm font-extrabold text-foreground">
+            {fromDashboard && sessionDate ? "ثبت حضور جلسه‌ی انتخاب‌شده" : "ثبت حضور امروز"}
+          </h3>
+          <p className="t-caption">
+            {fromDashboard && sessionDate
+              ? `جلسه‌ی ${new Date(`${sessionDate.slice(0, 10)}T12:00:00+03:30`).toLocaleDateString("fa-IR", { timeZone: "Asia/Tehran" })}`
+              : "وضعیت را انتخاب و ثبت کنید"}
+          </p>
         </div>
       </div>
 
-      {/* پیام موفقیت */}
-      {message && (
-        <div className="mb-4 flex items-center gap-2 rounded-2xl border border-success-100 bg-success-50/80 p-3 text-xs font-semibold text-success-700 animate-in fade-in duration-200">
-          <CheckCircle2 size={16} className="shrink-0 text-success-600" />
-          <span>{message}</span>
-        </div>
-      )}
+      {message && <Alert variant="success" className="mb-4">{message}</Alert>}
+      {error && <Alert variant="danger" className="mb-4">{error}</Alert>}
 
-      {/* پیام خطا */}
-      {error && (
-        <div className="mb-4 flex items-center gap-2 rounded-2xl border border-danger-100 bg-danger-50/80 p-3 text-xs font-semibold text-danger-700 animate-in fade-in duration-200">
-          <AlertCircle size={16} className="shrink-0 text-danger-600" />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {/* ورودی‌ها */}
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 mb-4">
-
-        {/* انتخاب کلاس */}
-        <div>
-          <label
-            htmlFor="attendance-class"
-            className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-neutral-600"
-          >
-            <BookOpen size={14} className="text-neutral-400" />
-            انتخاب کلاس
-          </label>
-          <select
+      {multiple && (
+        <Field label="کلاس" htmlFor="attendance-class" className="mb-4">
+          <Select
             id="attendance-class"
             value={classId}
             onChange={(e) => {
@@ -200,67 +177,50 @@ export default function AttendanceForm({
               setMessage("");
               setError("");
             }}
-            className="w-full rounded-2xl border border-neutral-200 bg-neutral-50/50 px-3 py-2.5 text-xs font-medium text-neutral-800 outline-none transition focus:border-primary-500 focus:bg-white focus:ring-2 focus:ring-primary-500/10 disabled:opacity-50"
             required
             disabled={loading}
+            empty="انتخاب کلاس"
           >
-            <option value="">-- انتخاب کلاس شاگرد --</option>
             {enrollments.map((en) => {
               const cId = en.classId || en.class?.id;
-              const cTitle = en.class?.title || en.title || `کلاس کد ${cId}`;
               if (!cId) return null;
-
               return (
                 <option key={en.id || cId} value={String(cId)}>
-                  {cTitle}
+                  {en.class?.title || en.title || `کلاس کد ${cId}`}
                 </option>
               );
             })}
-          </select>
-        </div>
+          </Select>
+        </Field>
+      )}
 
-        {/* وضعیت حضور */}
-        <div>
-          <label
-            htmlFor="attendance-status"
-            className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-neutral-600"
-          >
-            <Clock size={14} className="text-neutral-400" />
-            وضعیت جلسه
-          </label>
-          <select
-            id="attendance-status"
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value);
-              setMessage("");
-              setError("");
-            }}
-            className="w-full rounded-2xl border border-neutral-200 bg-neutral-50/50 px-3 py-2.5 text-xs font-medium text-neutral-800 outline-none transition focus:border-primary-500 focus:bg-white focus:ring-2 focus:ring-primary-500/10 disabled:opacity-50"
-            disabled={loading}
-          >
-            <option value="PRESENT">حاضر در کلاس</option>
-            <option value="ABSENT">غایب</option>
-            <option value="EXCUSED">مرخصی / موجه</option>
-            <option value="CANCELLED">لغو جلسه</option>
-          </select>
-        </div>
-      </div>
+      <Segmented
+        name="attendance-status"
+        value={status}
+        onChange={(v) => {
+          setStatus(v);
+          setMessage("");
+          setError("");
+        }}
+        options={statusOptions}
+        disabled={loading}
+      />
 
-      {/* دکمه ثبت */}
       <button
         type="submit"
         disabled={loading || !classId}
-        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-primary-600 bg-primary-600 px-5 text-xs font-bold text-white shadow-sm transition-all duration-150 hover:bg-primary-700 hover:shadow-md active:scale-[0.99] disabled:cursor-not-allowed disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400 disabled:shadow-none"
+        className="ui-btn ui-btn-primary mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 px-5 text-sm"
       >
-        {loading ? (
-          <span>در حال ثبت اطلاعات...</span>
-        ) : (
-          <>
-            <Check size={16} />
-            <span>ثبت نهایی حضور و غیاب</span>
-          </>
-        )}
+        {loading ? "در حال ثبت..." : (<><CheckCircle2 size={17} /> ثبت حضور و غیاب</>)}
+      </button>
+
+      <button
+        type="button"
+        onClick={() => setStatus("CANCELLED")}
+        disabled={loading}
+        className={`mt-2 w-full rounded-xl py-2 text-[11px] font-bold transition-colors ${status === "CANCELLED" ? "bg-warning-50 text-warning-800" : "text-text-muted hover:text-foreground"}`}
+      >
+        {status === "CANCELLED" ? "حالت انتخاب‌شده: لغو جلسه (برای ثبت، دکمه‌ی بالا را بزنید)" : "این جلسه لغو شده است؟"}
       </button>
     </form>
   );

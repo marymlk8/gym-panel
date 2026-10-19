@@ -83,7 +83,7 @@ async function loadMembers() {
     setLoadingMembers(true);
     setError("");
 
-    const response = await fetch("/api/members", {
+    const response = await fetch("/api/members?mode=options", {
       cache: "no-store",
     });
 
@@ -265,7 +265,7 @@ icon={<Plus size={17} />}
             setSearch("");
           }}
           disabled={loadingMembers}
-          className="w-full rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-sm text-neutral-800 outline-none transition focus:border-accent-400 focus:ring-4 focus:ring-accent-50 disabled:cursor-not-allowed disabled:bg-neutral-50"
+          className="ui-field w-full px-4 py-3 text-sm"
         >
           <option value="">
             {loadingMembers
@@ -316,7 +316,7 @@ icon={<Plus size={17} />}
           </div>
 
           <div>
-            <div className="text-sm font-black text-neutral-800">
+            <div className="text-sm font-extrabold text-neutral-800">
               {`${selectedMember.firstname || ""} ${
                 selectedMember.lastname || ""
               }`.trim()}
@@ -344,7 +344,7 @@ icon={<Plus size={17} />}
   <Card>
     <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h2 className="text-sm font-black text-neutral-800">
+        <h2 className="text-sm font-extrabold text-neutral-800">
           سوابق اندازه‌گیری
         </h2>
 
@@ -367,7 +367,7 @@ icon={<Plus size={17} />}
     <Ruler size={24} />
   </div>
 
-  <h3 className="text-sm font-black text-neutral-800">
+  <h3 className="text-sm font-extrabold text-neutral-800">
     هنوز اندازه‌گیری ثبت نشده است
   </h3>
 
@@ -465,7 +465,7 @@ icon={<Plus size={17} />}
                   <td>
                     <Link
                       href={`/body-measurements/${item.id}`}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-bold text-neutral-600 transition hover:bg-neutral-50"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-[var(--surface)] px-3 py-2 text-xs font-bold text-neutral-600 transition hover:bg-neutral-50"
                     >
                       <Eye size={15} />
                       مشاهده
@@ -502,7 +502,7 @@ icon={<Plus size={17} />}
             آخرین وزن
           </div>
 
-          <div className="mt-1 text-lg font-black text-neutral-800">
+          <div className="mt-1 text-lg font-extrabold text-neutral-800">
             {filteredMeasurements[0]?.weight
               ? `${filteredMeasurements[0].weight} kg`
               : "—"}
@@ -522,7 +522,7 @@ icon={<Plus size={17} />}
             آخرین درصد چربی
           </div>
 
-          <div className="mt-1 text-lg font-black text-neutral-800">
+          <div className="mt-1 text-lg font-extrabold text-neutral-800">
             {filteredMeasurements[0]?.bodyFat
               ? `${filteredMeasurements[0].bodyFat} %`
               : "—"}
@@ -542,7 +542,7 @@ icon={<Plus size={17} />}
             تعداد سوابق
           </div>
 
-          <div className="mt-1 text-lg font-black text-neutral-800">
+          <div className="mt-1 text-lg font-extrabold text-neutral-800">
             {filteredMeasurements.length}
           </div>
         </div>

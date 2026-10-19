@@ -11,6 +11,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { toPersianDigits } from "@/lib/formatters";
+import ClassFilter from "./ClassFilter";
 
 const MAX_SESSIONS = 5;
 
@@ -20,6 +21,12 @@ const STATUS_CONFIG = {
     className: "border-success-100 bg-success-50 text-success-700",
     iconClassName: "text-success-600",
     Icon: CheckCircle2,
+  },
+  CANCELLED: {
+    label: "لغو شده",
+    className: "border-neutral-200 bg-neutral-50 text-neutral-600",
+    iconClassName: "text-neutral-500",
+    Icon: XCircle,
   },
   ABSENT: {
     label: "غایب",
@@ -82,7 +89,7 @@ function StatCard({ icon: Icon, label, value, tone }) {
 
   return (
     <div
-      className={`rounded-3xl border p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${selectedTone.wrapper}`}
+      className={`rounded-2xl border p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${selectedTone.wrapper}`}
     >
       <div className="flex items-center justify-between gap-3" dir="rtl">
         <div className="text-right">
@@ -104,18 +111,36 @@ function StatCard({ icon: Icon, label, value, tone }) {
   );
 }
 
-export default function AttendanceTable({ attendances = [] }) {
+export default function AttendanceTable({ attendances = [], showClass = false }) {
   const [showAll, setShowAll] = useState(false);
+  const [classFilter, setClassFilter] = useState("all");
 
   const validAttendances = useMemo(() => {
     if (!Array.isArray(attendances)) return [];
     return attendances.filter(Boolean);
   }, [attendances]);
 
+  const classOptions = useMemo(() => {
+    if (!showClass) return [];
+    const map = new Map();
+    validAttendances.forEach((x) => {
+      if (x.classId && !map.has(x.classId)) map.set(x.classId, { id: x.classId, title: x.className || `کلاس #${x.classId}` });
+    });
+    return [...map.values()];
+  }, [validAttendances, showClass]);
+
+  const filtered = useMemo(
+    () =>
+      classFilter === "all"
+        ? validAttendances
+        : validAttendances.filter((x) => String(x.classId) === classFilter),
+    [validAttendances, classFilter]
+  );
+
   if (validAttendances.length === 0) {
     return (
       <div
-        className="flex items-start gap-3 rounded-3xl border border-neutral-100 bg-white p-5 text-right shadow-sm"
+        className="ui-card flex items-start gap-3 p-5 text-right"
         dir="rtl"
       >
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-neutral-100 text-neutral-500">
@@ -134,17 +159,17 @@ export default function AttendanceTable({ attendances = [] }) {
     );
   }
 
-  const totalSessions = validAttendances.length;
-  const totalPresent = validAttendances.filter(
+  const totalSessions = filtered.length;
+  const totalPresent = filtered.filter(
     (attendance) => attendance.status === "PRESENT"
   ).length;
-  const totalAbsent = validAttendances.filter(
+  const totalAbsent = filtered.filter(
     (attendance) => attendance.status === "ABSENT"
   ).length;
 
   const displayedAttendances = showAll
-    ? validAttendances
-    : validAttendances.slice(0, MAX_SESSIONS);
+    ? filtered
+    : filtered.slice(0, MAX_SESSIONS);
 
   return (
     <section className="mt-6 space-y-4" dir="rtl">
@@ -162,6 +187,15 @@ export default function AttendanceTable({ attendances = [] }) {
           </p>
         </div>
       </div>
+
+      <ClassFilter
+        classes={classOptions}
+        value={classFilter}
+        onChange={(v) => {
+          setClassFilter(v);
+          setShowAll(false);
+        }}
+      />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatCard
@@ -184,7 +218,7 @@ export default function AttendanceTable({ attendances = [] }) {
         />
       </div>
 
-      <div className="overflow-hidden rounded-3xl border border-neutral-100 bg-white shadow-sm">
+      <div className="ui-card overflow-hidden">
         <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-4">
           <div>
             <h3 className="text-sm font-bold text-neutral-800">
@@ -202,11 +236,12 @@ export default function AttendanceTable({ attendances = [] }) {
         </div>
 
         <div className="hidden overflow-x-auto sm:block">
-          <table className="w-full min-w-[520px] text-right text-xs">
+          <table className="ui-table w-full min-w-[520px] text-right text-xs">
             <thead>
               <tr className="border-b border-neutral-100 bg-neutral-50/80 text-neutral-500">
                 <th className="px-5 py-3 font-bold">ردیف</th>
                 <th className="px-5 py-3 font-bold">تاریخ جلسه</th>
+                {showClass && <th className="px-5 py-3 font-bold">کلاس</th>}
                 <th className="px-5 py-3 font-bold">وضعیت حضور</th>
               </tr>
             </thead>
@@ -228,6 +263,12 @@ export default function AttendanceTable({ attendances = [] }) {
                     <td className="px-5 py-4 font-medium text-neutral-700">
                       {formatDate(attendance.date)}
                     </td>
+
+                    {showClass && (
+                      <td className="px-5 py-4 font-bold text-neutral-700">
+                        {attendance.className || "—"}
+                      </td>
+                    )}
 
                     <td className="px-5 py-4">
                       <span
@@ -264,10 +305,13 @@ export default function AttendanceTable({ attendances = [] }) {
                   <p className="mt-1 truncate text-xs font-semibold text-neutral-700">
                     {formatDate(attendance.date)}
                   </p>
+                  {showClass && attendance.className && (
+                    <p className="mt-0.5 truncate text-[11px] font-bold text-primary-700">{attendance.className}</p>
+                  )}
                 </div>
 
                 <span
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[10px] font-bold ${statusConfig.className}`}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-bold ${statusConfig.className}`}
                 >
                   <StatusIcon
                     size={13}
@@ -285,7 +329,7 @@ export default function AttendanceTable({ attendances = [] }) {
             <button
               type="button"
               onClick={() => setShowAll((prev) => !prev)}
-              className="mx-auto inline-flex h-10 items-center justify-center gap-2 rounded-2xl border border-primary-100 bg-primary-50 px-4 text-xs font-bold text-primary-600 transition-all duration-150 hover:bg-primary-600 hover:text-white hover:shadow-md active:scale-95"
+              className="ui-btn ui-btn-soft mx-auto inline-flex h-10 items-center justify-center gap-2 px-4 text-xs"
             >
               {showAll ? (
                 <>

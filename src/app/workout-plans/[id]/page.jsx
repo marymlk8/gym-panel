@@ -11,7 +11,9 @@ import {
   SectionHeader,
 } from "@/components/ui";
 import { ExerciseDayTable, DaySummaryBar } from "@/components/workout-plans/ExerciseDayView";
-
+import { VisibilityBadge } from "@/components/plans/PlanVisibility";
+import { MUSCLE_GROUPS, MUSCLE_GROUP_LABELS } from "@/lib/workout/muscleGroups";
+import { getLinkGroupLabel } from "@/lib/workout/workoutPlanDisplay";
 export default function WorkoutPlanDetailPage({ params }) {
   const [plan, setPlan] = useState(null);
   const [error, setError] = useState("");
@@ -96,14 +98,14 @@ export default function WorkoutPlanDetailPage({ params }) {
       </Button>
 
       {/* Header */}
-      <div className="rounded-[28px] bg-brand-900 p-6 text-white shadow-lg sm:p-8">
+      <div className="rounded-2xl bg-brand-900 p-6 text-white shadow-lg sm:p-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <div className="text-[10px] font-bold tracking-[0.18em] text-white/60">
+            <div className="text-[11px] font-bold  text-white/60">
               WORKOUT TEMPLATE
             </div>
 
-            <h1 className="mt-2 text-2xl font-black">
+            <h1 className="mt-2 text-2xl font-extrabold">
               {plan.title}
             </h1>
 
@@ -123,17 +125,29 @@ export default function WorkoutPlanDetailPage({ params }) {
             </Button>
 
             <Button
-              href={`/workout-plans/${plan.id}/assign`}
+              href={`/workout-plans/${plan.id}/assign${typeof window !== "undefined" ? window.location.search : ""}`}
               variant="primary"
             >
               اختصاص به شاگرد
             </Button>
+
+            <VisibilityBadge visibility={plan.visibility} />
 
             <Badge variant="premium">
               {plan.isActive ? "فعال" : "غیرفعال"}
             </Badge>
           </div>
         </div>
+
+        {plan.isOwner === false && (
+          <div className="mt-5 rounded-xl bg-white/10 px-4 py-3 text-xs font-bold leading-6 text-white/80">
+            این برنامه عمومی است و توسط{" "}
+            {plan.coach
+              ? `${plan.coach.firstname} ${plan.coach.lastname}`
+              : "مربی دیگری"}{" "}
+            ساخته شده. می‌توانید آن را برای شاگردان خودتان استفاده کنید، اما امکان ویرایش یا حذف آن را ندارید.
+          </div>
+        )}
       </div>
 
       {/* Plan Info */}
@@ -192,7 +206,7 @@ export default function WorkoutPlanDetailPage({ params }) {
                 {/* Day Header */}
                 <div className="flex items-center justify-between gap-3 bg-neutral-50 px-5 py-4">
                   <div>
-                    <h2 className="text-base font-black text-text">
+                    <h2 className="text-base font-extrabold text-text">
                       روز {Number(day.dayNumber).toLocaleString("fa-IR")}
                     </h2>
 
@@ -205,14 +219,14 @@ export default function WorkoutPlanDetailPage({ params }) {
                     </p>
                   </div>
 
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-900 text-sm font-black text-white">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-900 text-sm font-extrabold text-white">
                     {Number(day.dayNumber).toLocaleString("fa-IR")}
                   </div>
                 </div>
 
                 {/* Day Summary */}
                 {day.exercises?.length > 0 && (
-                  <div className="border-b border-border bg-white px-5 py-3">
+                  <div className="border-b border-border bg-[var(--surface)] px-5 py-3">
                     <DaySummaryBar exercises={day.exercises} />
                   </div>
                 )}
@@ -245,7 +259,7 @@ export default function WorkoutPlanDetailPage({ params }) {
 
 function Info({ label, value }) {
   return (
-    <div className="rounded-2xl border border-border bg-neutral-50 p-4">
+    <div className="ui-card-muted p-4">
       <div className="text-[11px] font-bold text-text-muted">
         {label}
       </div>

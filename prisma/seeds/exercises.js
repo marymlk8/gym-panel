@@ -1,4 +1,4 @@
-// prisma/seeds/exercises.js
+// اجرا از ریشه پروژه:node prisma/seeds/exercises.js
 const { PrismaClient } = require("@prisma/client");
 
 const prisma = new PrismaClient();

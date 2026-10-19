@@ -25,12 +25,13 @@ export async function GET(request) {
     };
     const items = await prisma.memberEvaluation.findMany({
       where,
-      orderBy: { createdAt: "desc" },
+      orderBy: { id: "desc" }, // مدل MemberEvaluation فیلد createdAt ندارد
       take: 500,
       include: {
         member: { select: { id: true, firstname: true, lastname: true, nationalCode: true } },
         class: { select: { id: true, title: true, type: true, coachId: true } },
         tuitionPeriod: { select: { id: true, startDate: true, endDate: true, totalSessions: true, usedSessions: true } },
+        attendance: { select: { id: true, date: true } },
       },
     });
     return NextResponse.json({ assessments: items });

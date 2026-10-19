@@ -2,9 +2,30 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Search, X, ChevronRight, ChevronLeft } from "lucide-react";
+import {
+  Search,
+  X,
+  ChevronRight,
+  ChevronLeft,
+  GraduationCap,
+  Plus,
+  Users,
+  Eye,
+  Power,
+  Archive,
+  CheckCircle2
+} from "lucide-react";
 import { toPersianDigits } from "@/lib/formatters";
 import { CLASS_TYPE_LABELS, getClassCapacityText } from "@/lib/classConstants";
+import {
+  Card,
+  SectionHeader,
+  Button,
+  Badge,
+  Alert,
+  EmptyState
+} from "@/components/ui";
+import ScheduleOverview from "@/components/classes/ScheduleOverview";
 
 const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 400;
@@ -22,8 +43,7 @@ export default function ClassesPage() {
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
 
-  // جستجو سمت سرور انجام می‌شود؛ برای اینکه با هر حرف تایپ‌شده
-  // درخواست جدید نره سرور، یک debounce ساده اعمال شده.
+  // جستجو سمت سرور با دی‌بانس
   useEffect(() => {
     const timer = setTimeout(() => {
       setSearch(searchInput.trim());
@@ -33,64 +53,63 @@ export default function ClassesPage() {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-
   async function fetchClasses() {
-  const params = new URLSearchParams({
-    archived: String(showArchived),
-    page: String(page),
-    pageSize: String(PAGE_SIZE),
-  });
+    const params = new URLSearchParams({
+      archived: String(showArchived),
+      page: String(page),
+      pageSize: String(PAGE_SIZE),
+    });
 
-  if (search) {
-    params.set("search", search);
+    if (search) {
+      params.set("search", search);
+    }
+
+    const response = await fetch(`/api/classes?${params.toString()}`, {
+      cache: "no-store",
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "خطا در دریافت کلاس‌ها");
+    }
+
+    return data;
   }
-
-  const response = await fetch(`/api/classes?${params.toString()}`, {
-    cache: "no-store",
-  });
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw new Error(data.error || "خطا در دریافت کلاس‌ها");
-  }
-
-  return data;
-}
 
   useEffect(() => {
-  let active = true;
+    let active = true;
 
-  async function loadClasses() {
-    try {
-      const data = await fetchClasses();
+    async function loadClasses() {
+      setLoading(true);
+      try {
+        const data = await fetchClasses();
+        if (!active) return;
 
-      if (!active) return;
-
-      setClasses(Array.isArray(data.items) ? data.items : []);
-      setTotal(data.total || 0);
-      setTotalPages(data.totalPages || 1);
-      setMessage("");
-    } catch (error) {
-      if (!active) return;
-
-      setClasses([]);
-      setTotal(0);
-      setTotalPages(1);
-      setMessage(error?.message || "خطا در دریافت کلاس‌ها");
-    } finally {
-      if (active) {
-        setLoading(false);
+        setClasses(Array.isArray(data.items) ? data.items : []);
+        setTotal(data.total || 0);
+        setTotalPages(data.totalPages || 1);
+        setMessage("");
+      } catch (error) {
+        if (!active) return;
+        setClasses([]);
+        setTotal(0);
+        setTotalPages(1);
+        setMessage(error?.message || "خطا در دریافت کلاس‌ها");
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
       }
     }
-  }
 
-  loadClasses();
+    loadClasses();
 
-  return () => {
-    active = false;
-  };
-}, [showArchived, search, page]);
+    return () => {
+      active = false;
+    };
+  }, [showArchived, search, page]);
+
   async function handleToggleClass(classId, currentlyActive) {
     const action = currentlyActive ? "غیرفعال کردن" : "فعال کردن";
     const targetClass = classes.find((item) => item.id === classId);
@@ -127,152 +146,184 @@ export default function ClassesPage() {
         throw new Error(data.error || `خطا در ${action} کلاس`);
       }
 
-     setMessage(
-  currentlyActive
-    ? "کلاس با موفقیت غیرفعال شد."
-    : "کلاس با موفقیت فعال شد."
-);
+      setMessage(
+        currentlyActive
+          ? "کلاس با موفقیت غیرفعال شد."
+          : "کلاس با موفقیت فعال شد."
+      );
 
-const refreshedData = await fetchClasses();
-
-setClasses(
-  Array.isArray(refreshedData.items) ? refreshedData.items : []
-);
-setTotal(refreshedData.total || 0);
-setTotalPages(refreshedData.totalPages || 1);
+      const refreshedData = await fetchClasses();
+      setClasses(Array.isArray(refreshedData.items) ? refreshedData.items : []);
+      setTotal(refreshedData.total || 0);
+      setTotalPages(refreshedData.totalPages || 1);
     } catch (error) {
       setMessage(error?.message || "خطا در تغییر وضعیت کلاس");
     }
   }
 
   return (
-    <main dir="rtl" className="container mx-auto max-w-6xl p-6">
-      <div className="rounded-xl border border-neutral-100 bg-white p-6 shadow-sm">
-        {/* Header */}
-        <div className="mb-6 flex flex-col gap-4 border-b border-neutral-100 pb-6 md:flex-row md:items-center md:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-neutral-800">
-              مدیریت کلاس‌ها
-            </h1>
+    <div
+      dir="rtl"
+      className="min-h-screen bg-background px-4 py-5 text-foreground sm:px-6 lg:px-8"
+    >
+      <div className="mx-auto w-full max-w-7xl space-y-6">
+        {/* ۱. سربرگ اصلی صفحه */}
+        <SectionHeader
+          eyebrow="CLASSES"
+          title="مدیریت کلاس‌ها"
+          description="برنامه‌ریزی و مدیریت دوره‌های خصوصی، نیمه‌خصوصی و گروهی باشگاه."
+        />
 
-            <p className="mt-1 text-sm text-neutral-500">
-              مدیریت کلاس‌های خصوصی، نیمه‌خصوصی و گروهی
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => {
-  setShowArchived((value) => !value);
-  setPage(1);
-}}
-              className="rounded-lg border border-neutral-200 bg-white px-4 py-2 text-sm font-medium text-neutral-700 transition hover:bg-neutral-50"
-            >
-              {showArchived ? "کلاس‌های فعال" : "کلاس‌های سابق"}
-            </button>
-
-            <Link
-              href="/classes/new"
-              className="rounded-lg bg-info-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-info-700"
-            >
-              افزودن کلاس جدید +
-            </Link>
-
-            <Link
-              href="/"
-              className="rounded-lg bg-neutral-100 px-4 py-2 text-sm font-medium text-neutral-700 transition hover:bg-neutral-200"
-            >
-              صفحه اصلی
-            </Link>
-          </div>
-        </div>
-
-        {message && (
-          <div className="mb-6 rounded-lg bg-info-50 p-4 text-sm text-info-700">
-            {message}
-          </div>
-        )}
-
-        {/* Search */}
-        <div className="mb-6">
-          <div className="relative">
-            <Search
-              size={20}
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-neutral-400"
+        {/* ۲. کارت ثبت کلاس جدید با دیزاین گرادیانی */}
+        <Card className="border-primary-100 bg-gradient-to-l from-primary-50 via-white to-white p-4 sm:p-5">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <SectionHeader
+              icon={<GraduationCap size={18} />}
+              eyebrow="دوره جدید"
+              title="تعریف کلاس جدید"
+              description="برای تعریف کلاس ورزشی جدید و اختصاص مربی اقدام نمایید."
+              className="mb-0"
             />
 
-            <input
-              type="text"
-              value={searchInput}
-              onChange={(event) => setSearchInput(event.target.value)}
-              placeholder="جستجوی کلاس یا نام مربی..."
-              className="w-full rounded-lg border border-neutral-200 py-3 pl-11 pr-11 text-sm outline-none transition focus:border-info-500 focus:ring-2 focus:ring-info-100"
-            />
+            <Button href="/classes/new" icon={<Plus size={18} />}>
+              افزودن کلاس جدید
+            </Button>
+          </div>
+        </Card>
 
-            {searchInput && (
+        {/* وضعیت برنامه باشگاه: ظرفیت و شلوغی هفته، قبل از ساخت کلاس یا برنامه‌ی جدید */}
+        <ScheduleOverview refreshToken={classes} />
+
+        {/* ۳. نوار جستجو و تاگل کلاس‌های فعال/سابق */}
+        <Card className="p-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            {/* باکس ورودی جستجو */}
+            <div className="relative flex-1">
+              <Search
+                size={18}
+                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-text-muted"
+              />
+              <input
+                type="text"
+                value={searchInput}
+                onChange={(event) => setSearchInput(event.target.value)}
+                placeholder="جست‌وجوی کلاس یا نام مربی..."
+                className="ui-field h-11 w-full px-10 text-sm"
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={() => setSearchInput("")}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-foreground"
+                >
+                  <X size={16} />
+                </button>
+              )}
+            </div>
+
+            {/* سوییچ فیلتر فعال / آرشیو */}
+            <div className="ui-card-muted flex items-center gap-1 p-1">
               <button
                 type="button"
-                onClick={() => setSearchInput("")}
-                className="absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600"
-                aria-label="پاک کردن جستجو"
-              >
-                <X size={18} />
-              </button>
-            )}
-          </div>
-
-          <div className="mt-2 text-xs text-neutral-500">
-            {search
-              ? `${toPersianDigits(total)} نتیجه برای «${search}»`
-              : `${toPersianDigits(total)} ${
-                  showArchived ? "کلاس آرشیوشده" : "کلاس فعال"
+                onClick={() => {
+                  if (showArchived) {
+                    setShowArchived(false);
+                    setPage(1);
+                  }
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all ${
+                  !showArchived
+                    ? "bg-[var(--surface)] text-primary-900 shadow-xs border border-border/40"
+                    : "text-text-muted hover:text-foreground"
                 }`}
-          </div>
-        </div>
+              >
+                <CheckCircle2 size={14} />
+                <span>کلاس‌های فعال</span>
+              </button>
 
-        {/* Loading */}
-        {loading && (
-          <div className="py-12 text-center font-medium text-neutral-500">
-            در حال دریافت اطلاعات...
+              <button
+                type="button"
+                onClick={() => {
+                  if (!showArchived) {
+                    setShowArchived(true);
+                    setPage(1);
+                  }
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all ${
+                  showArchived
+                    ? "bg-[var(--surface)] text-primary-900 shadow-xs border border-border/40"
+                    : "text-text-muted hover:text-foreground"
+                }`}
+              >
+                <Archive size={14} />
+                <span>کلاس‌های سابق (آرشیو)</span>
+              </button>
+            </div>
           </div>
+
+          <div className="mt-3 flex items-center justify-between text-xs text-text-muted">
+            <span>
+              {search
+                ? `${toPersianDigits(total)} نتیجه برای «${search}»`
+                : `مجموع: ${toPersianDigits(total)} ${
+                    showArchived ? "کلاس آرشیوشده" : "کلاس فعال"
+                  }`}
+            </span>
+          </div>
+        </Card>
+
+        {/* ۴. نمایش پیام‌ها یا خطاها */}
+        {message && (
+          <Alert variant="info" className="text-xs">
+            {message}
+          </Alert>
         )}
 
-        {/* Empty */}
-        {!loading && classes.length === 0 && (
-          <div className="py-12 text-center text-neutral-500">
-            {search
-              ? "نتیجه‌ای پیدا نشد."
-              : showArchived
-              ? "کلاس آرشیوشده‌ای وجود ندارد."
-              : "هنوز کلاسی ثبت نشده است."}
-          </div>
-        )}
-
-        {/* Table */}
-        {!loading && classes.length > 0 && (
-          <>
+        {/* ۵. جدول کلاس‌ها / لودینگ / دیتای خالی */}
+        {loading ? (
+          <Card className="p-8 text-center text-sm font-medium text-text-muted animate-pulse">
+            در حال دریافت اطلاعات کلاس‌ها...
+          </Card>
+        ) : classes.length === 0 ? (
+          <EmptyState
+            icon={<GraduationCap size={32} className="text-premium" />}
+            title={
+              search
+                ? "نتیجه‌ای یافت نشد"
+                : showArchived
+                ? "هیچ کلاسی در آرشیو ثبت نشده است"
+                : "هنوز کلاسی ثبت نشده است"
+            }
+            description={
+              search
+                ? "کلاس یا مربی دیگری را جستجو کنید."
+                : "با ثبت اولین کلاس ورزشی، می‌توانید شاگردان را ثبت‌نام کنید."
+            }
+            action={
+              !showArchived && !search ? (
+                <Button href="/classes/new" icon={<Plus size={16} />}>
+                  تعریف اولین کلاس
+                </Button>
+              ) : null
+            }
+          />
+        ) : (
+          <Card className="overflow-hidden p-0 border border-border">
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-right">
+              <table className="ui-table w-full border-collapse text-right text-sm">
                 <thead>
-                  <tr className="border-b border-neutral-100 bg-neutral-50 text-sm text-neutral-600">
-                    <th className="px-4 py-3 font-semibold">ردیف</th>
-                    <th className="px-4 py-3 font-semibold">عنوان کلاس</th>
-                    <th className="px-4 py-3 font-semibold">مربی</th>
-                    <th className="px-4 py-3 font-semibold">نوع</th>
-                    <th className="px-4 py-3 text-center font-semibold">
-                      شاگرد
-                    </th>
-                    <th className="px-4 py-3 text-center font-semibold">
-                      ظرفیت
-                    </th>
-                    <th className="px-4 py-3 text-center font-semibold">
-                      عملیات
-                    </th>
+                  <tr className="border-b border-border bg-surface-muted/40 text-xs font-bold text-text-muted">
+                    <th className="py-3.5 pr-4 pl-2">ردیف</th>
+                    <th className="px-4 py-3.5">عنوان کلاس</th>
+                    <th className="px-4 py-3.5">مربی</th>
+                    <th className="px-4 py-3.5">نوع کلاس</th>
+                    <th className="px-4 py-3.5 text-center">شاگردان</th>
+                    <th className="px-4 py-3.5 text-center">ظرفیت</th>
+                    <th className="py-3.5 pl-4 pr-2 text-center">عملیات</th>
                   </tr>
                 </thead>
 
-                <tbody className="divide-y divide-neutral-100 text-sm text-neutral-700">
+                <tbody className="divide-y divide-border/60 text-foreground">
                   {classes.map((item, index) => {
                     const coachName = item.coach
                       ? `${item.coach.firstname || ""} ${
@@ -285,41 +336,49 @@ setTotalPages(refreshedData.totalPages || 1);
                     return (
                       <tr
                         key={item.id}
-                        className="transition hover:bg-neutral-50/50"
+                        className="transition-colors hover:bg-surface-muted/30"
                       >
-                        <td className="px-4 py-3.5">
+                        <td className="py-3.5 pr-4 pl-2 text-xs font-medium text-text-muted">
                           {toPersianDigits((page - 1) * PAGE_SIZE + index + 1)}
                         </td>
 
-                        <td className="px-4 py-3.5 font-medium text-neutral-900">
-                          {item.title}
+                        <td className="px-4 py-3.5 font-bold text-foreground">
+                          <Link
+                            href={`/classes/${item.id}`}
+                            className="transition hover:text-primary-800"
+                          >
+                            {item.title}
+                          </Link>
                         </td>
 
-                        <td className="px-4 py-3.5">{coachName}</td>
+                        <td className="px-4 py-3.5 text-sm text-text-muted">
+                          {coachName}
+                        </td>
 
                         <td className="px-4 py-3.5">
-                          <span className="rounded-full bg-neutral-100 px-3 py-1 text-xs font-medium">
+                          <Badge variant="neutral">
                             {CLASS_TYPE_LABELS[item.type] || item.type || "-"}
-                          </span>
+                          </Badge>
                         </td>
 
                         <td className="px-4 py-3.5 text-center">
-                          <span className="inline-flex min-w-8 items-center justify-center rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-800">
+                          <span className="inline-flex min-w-[28px] items-center justify-center rounded-lg bg-surface-muted px-2 py-0.5 text-xs font-bold text-foreground">
                             {toPersianDigits(memberCount)}
                           </span>
                         </td>
 
-                        <td className="px-4 py-3.5 text-center text-xs text-neutral-500">
+                        <td className="px-4 py-3.5 text-center text-xs text-text-muted">
                           {getClassCapacityText(item.type)}
                         </td>
 
-                        <td className="px-4 py-3.5 text-center">
-                          <div className="flex items-center justify-center gap-3">
+                        <td className="py-3.5 pl-4 pr-2 text-center">
+                          <div className="flex items-center justify-center gap-2">
                             <Link
                               href={`/classes/${item.id}`}
-                              className="text-xs font-medium text-info-600 transition hover:text-info-700"
+                              className="inline-flex items-center gap-1 rounded-lg border border-border bg-[var(--surface)] px-2.5 py-1.5 text-xs font-semibold text-foreground transition hover:border-primary-300 hover:text-primary-900"
                             >
-                              مشاهده
+                              <Eye size={13} />
+                              <span>مشاهده</span>
                             </Link>
 
                             <button
@@ -328,16 +387,23 @@ setTotalPages(refreshedData.totalPages || 1);
                                 handleToggleClass(item.id, item.isActive)
                               }
                               disabled={item.isActive && item.hasActiveTuition}
-                              className={
-                                "text-xs font-medium transition " +
-                                (item.isActive
-                                  ? item.hasActiveTuition
-                                    ? "cursor-not-allowed text-neutral-400"
-                                    : "text-danger-800 hover:text-danger-600"
-                                  : "text-danger-700 hover:text-danger-500")
+                              title={
+                                item.isActive && item.hasActiveTuition
+                                  ? "به علت داشتن دوره فعال امکان غیرفعال‌سازی نیست"
+                                  : ""
                               }
+                              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                                item.isActive
+                                  ? item.hasActiveTuition
+                                    ? "cursor-not-allowed opacity-40 text-text-muted bg-surface-muted"
+                                    : "border border-red-200 bg-red-50/60 text-red-700 hover:bg-red-100"
+                                  : "border border-emerald-200 bg-emerald-50/60 text-emerald-700 hover:bg-emerald-100"
+                              }`}
                             >
-                              {item.isActive ? "غیرفعال کردن" : "فعال کردن"}
+                              <Power size={13} />
+                              <span>
+                                {item.isActive ? "غیرفعال" : "فعال‌سازی"}
+                              </span>
                             </button>
                           </div>
                         </td>
@@ -348,21 +414,28 @@ setTotalPages(refreshedData.totalPages || 1);
               </table>
             </div>
 
-            {/* Pagination */}
+            {/* صفحه‌بندی (Pagination) */}
             {totalPages > 1 && (
-              <div className="mt-6 flex items-center justify-between border-t border-neutral-100 pt-4">
+              <div className="flex items-center justify-between border-t border-border px-4 py-3 bg-surface">
                 <button
                   type="button"
                   onClick={() => setPage((value) => Math.max(1, value - 1))}
                   disabled={page <= 1}
-                  className="flex items-center gap-1 rounded-lg border border-neutral-200 px-3 py-2 text-sm font-medium text-neutral-700 transition hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="ui-btn inline-flex items-center gap-1 px-3 py-1.5 text-xs"
                 >
-                  <ChevronRight size={16} />
-                  قبلی
+                  <ChevronRight size={14} />
+                  <span>قبلی</span>
                 </button>
 
-                <span className="text-sm text-neutral-500">
-                  صفحه {toPersianDigits(page)} از {toPersianDigits(totalPages)}
+                <span className="text-xs text-text-muted">
+                  صفحه{" "}
+                  <strong className="text-foreground">
+                    {toPersianDigits(page)}
+                  </strong>{" "}
+                  از{" "}
+                  <strong className="text-foreground">
+                    {toPersianDigits(totalPages)}
+                  </strong>
                 </span>
 
                 <button
@@ -371,16 +444,16 @@ setTotalPages(refreshedData.totalPages || 1);
                     setPage((value) => Math.min(totalPages, value + 1))
                   }
                   disabled={page >= totalPages}
-                  className="flex items-center gap-1 rounded-lg border border-neutral-200 px-3 py-2 text-sm font-medium text-neutral-700 transition hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="ui-btn inline-flex items-center gap-1 px-3 py-1.5 text-xs"
                 >
-                  بعدی
-                  <ChevronLeft size={16} />
+                  <span>بعدی</span>
+                  <ChevronLeft size={14} />
                 </button>
               </div>
             )}
-          </>
+          </Card>
         )}
       </div>
-    </main>
+    </div>
   );
 }

@@ -1,105 +1,140 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, RotateCcw, Search, UsersRound, Dumbbell } from "lucide-react";
-import ScheduleCard, { EmptyState } from "@/components/schedules/ScheduleCard";
+import { useEffect, useMemo, useState , useCallback} from "react";
+import {
+  CalendarDays,
+  RotateCcw,
+  Search,
+  UsersRound,
+  Dumbbell,
+  Layers,
+  UserCheck,
+  Filter
+} from "lucide-react";
+import ScheduleCard, { EmptyState as ScheduleEmptyState } from "@/components/schedules/ScheduleCard";
 import { formatPersianNumber, toPersianDigits } from "@/lib/formatters";
+import {
+  Card,
+  SectionHeader,
+  Button,
+  Badge,
+  Alert
+} from "@/components/ui";
 
-const DAYS = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنج‌شنبه", "جمعه"];
+const DAYS = [
+  { value: "0", label: "شنبه" },
+  { value: "1", label: "یکشنبه" },
+  { value: "2", label: "دوشنبه" },
+  { value: "3", label: "سه‌شنبه" },
+  { value: "4", label: "چهارشنبه" },
+  { value: "5", label: "پنج‌شنبه" },
+  { value: "6", label: "جمعه" },
+];
 
 export default function SchedulesPage() {
   const [schedules, setSchedules] = useState([]);
   const [coaches, setCoaches] = useState([]);
   const [classes, setClasses] = useState([]);
+
+  // Filters State
   const [coachId, setCoachId] = useState("");
   const [classId, setClassId] = useState("");
   const [type, setType] = useState("");
   const [dayOfWeek, setDayOfWeek] = useState("");
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  async function loadFilters() { await Promise.resolve();
-    const [coachesRes, classesRes] = await Promise.all([
-      fetch("/api/coaches", { cache: "no-store" }),
-      fetch("/api/classes", { cache: "no-store" }),
-    ]);
-
-    if (coachesRes.ok && classesRes.ok) {
-      const coachesData = await coachesRes.json();
-      const classesData = await classesRes.json();
-      setCoaches(Array.isArray(coachesData) ? coachesData : coachesData.coaches || []);
-      setClasses(Array.isArray(classesData) ? classesData : classesData.classes || []);
-      return;
-    }
-
-    const coachRes = await fetch("/api/coach", { cache: "no-store" });
-    const coachData = await coachRes.json();
-    if (!coachRes.ok) throw new Error(coachData.error || "خطا در دریافت اطلاعات مربی");
-    setCoaches(coachData.coach ? [coachData.coach] : []);
-    setClasses(coachData.classes || []);
-  }
-
-  async function loadSchedules() { await Promise.resolve();
+  // بارگذاری داده‌های فیلتر اولیه (مربی‌ها و کلاس‌ها)
+  async function loadFilters() {
     try {
-      setLoading(true);
-      setError("");
+      const [coachesRes, classesRes] = await Promise.all([
+        fetch("/api/coaches", { cache: "no-store" }),
+        fetch("/api/classes", { cache: "no-store" }),
+      ]);
 
-      const params = new URLSearchParams();
-      if (coachId) params.set("coachId", coachId);
-      if (classId) params.set("classId", classId);
-      if (type) params.set("type", type);
+      if (coachesRes.ok && classesRes.ok) {
+        const coachesData = await coachesRes.json();
+        const classesData = await classesRes.json();
+        setCoaches(Array.isArray(coachesData) ? coachesData : coachesData.coaches || []);
+        setClasses(Array.isArray(classesData) ? classesData : classesData.classes || []);
+        return;
+      }
 
-      const response = await fetch(`/api/schedules?${params.toString()}`, {
-        cache: "no-store",
-      });
-      const data = await response.json();
-
-      if (!response.ok) throw new Error(data.error || "خطا در دریافت برنامه‌ها");
-      setSchedules(Array.isArray(data) ? data : []);
+      // فال‌بک در صورتی که کاربر به عنوان مربی وارد شده باشد
+      const coachRes = await fetch("/api/coach", { cache: "no-store" });
+      const coachData = await coachRes.json();
+      if (!coachRes.ok) throw new Error(coachData.error || "خطا در دریافت اطلاعات مربی");
+      setCoaches(coachData.coach ? [coachData.coach] : []);
+      setClasses(coachData.classes || []);
     } catch (err) {
-      setError(err.message || "خطا در دریافت برنامه‌های زمانی");
-      setSchedules([]);
-    } finally {
-      setLoading(false);
+      console.error("Filter loading error:", err);
     }
   }
 
-  useEffect(() => {
-    void (async () => {
-      try {
-        await Promise.resolve();
-        await loadFilters();
-      } catch (err) {
-        setError(err.message || "خطا در دریافت فیلترها");
-      }
-    })();
-  }, []);
+  // بارگذاری برنامه‌های زمانی
+ const loadSchedules = useCallback(async () => {
+  try {
+    setLoading(true);
+    setError("");
 
-  useEffect(() => {
-    void (async () => {
-      await Promise.resolve();
-      await loadSchedules();
-    })();
-  }, [coachId, classId, type]);
+    const params = new URLSearchParams();
+    if (coachId) params.set("coachId", coachId);
+    if (classId) params.set("classId", classId);
+    if (type) params.set("type", type);
 
-  const visibleSchedules = useMemo(
-    () =>
-      dayOfWeek === ""
-        ? schedules
-        : schedules.filter((item) => String(item.dayOfWeek) === String(dayOfWeek)),
-    [schedules, dayOfWeek]
-  );
+    const response = await fetch(`/api/schedules?${params.toString()}`, {
+      cache: "no-store",
+    });
 
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "خطا در دریافت برنامه‌ها");
+    }
+
+    setSchedules(Array.isArray(data) ? data : []);
+  } catch (err) {
+    setError(err.message || "خطا در دریافت برنامه‌های زمانی");
+    setSchedules([]);
+  } finally {
+    setLoading(false);
+  }
+}, [coachId, classId, type]);
+
+useEffect(() => {
+  const timer = setTimeout(() => {
+    void loadSchedules();
+  }, 0);
+
+  return () => clearTimeout(timer);
+}, [loadSchedules]);
+  // آمار جامع شامل گروهی، خصوصی، نیمه‌خصوصی و مربیان
   const stats = useMemo(() => {
     const group = schedules.filter((item) => item.type === "GROUP").length;
     const privateCount = schedules.filter((item) => item.type === "PRIVATE").length;
+    const semiPrivate = schedules.filter((item) => item.type === "SEMI_PRIVATE").length;
+    const uniqueCoaches = new Set(
+      schedules.map((item) => item.coach?.id).filter(Boolean)
+    ).size;
+
     return {
       total: schedules.length,
       group,
       privateCount,
-      coaches: new Set(schedules.map((item) => item.coach?.id).filter(Boolean)).size,
+      semiPrivate,
+      coaches: uniqueCoaches,
     };
   }, [schedules]);
+
+  const hasActiveFilters = Boolean(coachId || classId || type || dayOfWeek !== "");
+  const visibleSchedules = useMemo(() => {
+  if (!dayOfWeek) return schedules;
+
+  return schedules.filter(
+    (schedule) => String(schedule.dayOfWeek) === String(dayOfWeek)
+  );
+}, [schedules, dayOfWeek]);
 
   function resetFilters() {
     setCoachId("");
@@ -109,97 +144,214 @@ export default function SchedulesPage() {
   }
 
   return (
-    <main className="min-h-screen bg-background p-4 text-neutral-800 md:p-8" dir="rtl">
+    <main
+      dir="rtl"
+      className="min-h-screen bg-background px-4 py-6 text-foreground sm:px-6 lg:px-8"
+    >
       <div className="mx-auto max-w-7xl space-y-6">
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-bold text-emerald-700">
-              <CalendarDays className="h-4 w-4" />
-              برنامه زمانی باشگاه
+        {/* ۱. هدر صفحه با دیزاین سیستم */}
+        <Card className="p-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="mb-2 flex items-center gap-2">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary-100 text-primary-900">
+                  <CalendarDays size={16} />
+                </span>
+                <span className="text-xs font-bold text-primary-900 uppercase tracking-wide">
+                  جدول زمان‌بندی باشگاه
+                </span>
+              </div>
+              <h1 className="text-2xl font-black text-foreground">
+                برنامه‌های هفتگی و سانس‌ها
+              </h1>
+              <p className="mt-1 text-xs text-text-muted">
+                مشاهده سانس‌های کلاس‌های گروهی، خصوصی و نیمه‌خصوصی به تفکیک روز و مربی.
+              </p>
             </div>
-            <h1 className="mt-2 text-2xl font-black tracking-tight text-neutral-950 md:text-3xl">
-              برنامه‌های هفتگی
-            </h1>
-            <p className="mt-2 text-sm leading-6 text-neutral-500">
-              مشاهده برنامه کلاس‌های گروهی و زمان‌بندی اعضای کلاس‌های خصوصی.
-            </p>
+
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                href="/classes"
+                className="w-fit text-xs"
+              >
+                مدیریت کلاس‌ها
+              </Button>
+            </div>
           </div>
-        </header>
+        </Card>
 
-        <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Stat icon={CalendarDays} label="کل برنامه‌ها" value={stats.total} />
-          <Stat icon={UsersRound} label="برنامه گروهی" value={stats.group} />
-          <Stat icon={Dumbbell} label="برنامه خصوصی" value={stats.privateCount} />
-          <Stat icon={UsersRound} label="مربی‌های فعال در برنامه" value={stats.coaches} />
-        </section>
+        {/* ۲. کارت‌های آمار وضعیت نوبت‌ها */}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <StatCard
+            icon={CalendarDays}
+            label="کل برنامه‌ها"
+            value={stats.total}
+            color="primary"
+          />
+          <StatCard
+            icon={UsersRound}
+            label="سانس‌های گروهی"
+            value={stats.group}
+            color="info"
+          />
+          <StatCard
+            icon={Dumbbell}
+            label="نوبت‌های خصوصی"
+            value={stats.privateCount}
+            color="warning"
+          />
+          <StatCard
+            icon={Layers}
+            label="نوبت‌های نیمه‌خصوصی"
+            value={stats.semiPrivate}
+            color="success"
+          />
+        </div>
 
-        <section className="rounded-3xl border border-neutral-200/80 bg-white p-5 shadow-sm">
-          <div className="mb-4 flex items-center gap-2">
-            <Search className="h-4 w-4 text-emerald-700" />
-            <h2 className="text-sm font-black text-neutral-900">فیلتر برنامه‌ها</h2>
+        {/* ۳. بخش فیلترهای پیشرفته */}
+        <Card className="p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
+            <div className="flex items-center gap-2">
+              <Filter className="h-4 w-4 text-primary-800" />
+              <h2 className="text-sm font-bold text-foreground">فیلتر و جستجوی برنامه</h2>
+            </div>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="ui-btn inline-flex items-center gap-1.5 px-2.5 py-1 text-xs"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>پاک کردن همه فیلترها</span>
+              </button>
+            )}
           </div>
 
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
-            <Select label="مربی" value={coachId} onChange={setCoachId}>
-              <option value="">همه مربیان</option>
-              {coaches.map((coach) => (
-                <option key={coach.id} value={coach.id}>
-                  {`${coach.firstname || ""} ${coach.lastname || ""}`.trim() || "بدون نام"}
-                </option>
-              ))}
-            </Select>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {/* فیلتر مربی */}
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-text-muted">
+                مربی مسئول
+              </label>
+              <select
+                value={coachId}
+                onChange={(e) => setCoachId(e.target.value)}
+                className="ui-field h-10 w-full px-3 text-xs"
+              >
+                <option value="">همه مربیان</option>
+                {coaches.map((coach) => (
+                  <option key={coach.id} value={coach.id}>
+                    {`${coach.firstname || ""} ${coach.lastname || ""}`.trim() || "بدون نام"}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-            <Select label="کلاس" value={classId} onChange={setClassId}>
-              <option value="">همه کلاس‌ها</option>
-              {classes.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.title || "بدون عنوان"}
-                </option>
-              ))}
-            </Select>
+            {/* فیلتر کلاس */}
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-text-muted">
+                عنوان کلاس
+              </label>
+              <select
+                value={classId}
+                onChange={(e) => setClassId(e.target.value)}
+                className="ui-field h-10 w-full px-3 text-xs"
+              >
+                <option value="">همه کلاس‌ها</option>
+                {classes.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.title || "بدون عنوان"}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-            <Select label="نوع کلاس" value={type} onChange={setType}>
-              <option value="">همه انواع</option>
-              <option value="GROUP">گروهی</option>
-              <option value="PRIVATE">خصوصی</option>
-            </Select>
+            {/* فیلتر نوع کلاس */}
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-text-muted">
+                نوع برگزاری
+              </label>
+              <select
+                value={type}
+                onChange={(e) => setType(e.target.value)}
+                className="ui-field h-10 w-full px-3 text-xs"
+              >
+                <option value="">همه انواع کلاس</option>
+                <option value="GROUP">گروهی</option>
+                <option value="PRIVATE">خصوصی (۱ نفره)</option>
+                <option value="SEMI_PRIVATE">نیمه‌خصوصی (تا ۵ نفر)</option>
+              </select>
+            </div>
 
-            <Select label="روز هفته" value={dayOfWeek} onChange={setDayOfWeek}>
-              <option value="">همه روزها</option>
-              {DAYS.map((day, index) => (
-                <option key={index} value={index}>{day}</option>
-              ))}
-            </Select>
+            {/* فیلتر روز هفته */}
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-text-muted">
+                روز هفته
+              </label>
+              <select
+                value={dayOfWeek}
+                onChange={(e) => setDayOfWeek(e.target.value)}
+                className="ui-field h-10 w-full px-3 text-xs"
+              >
+                <option value="">همه روزهای هفته</option>
+                {DAYS.map((day) => (
+                  <option key={day.value} value={day.value}>
+                    {day.label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
+        </Card>
 
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="mt-4 inline-flex items-center gap-2 rounded-xl border border-neutral-200 px-4 py-2 text-xs font-bold text-neutral-600 transition hover:bg-neutral-50"
-          >
-            <RotateCcw className="h-4 w-4" />
-            پاک کردن فیلترها
-          </button>
-        </section>
-
+        {/* ۴. نمایش خطای احتمالی */}
         {error && (
-          <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700">
+          <Alert variant="danger" className="text-xs">
             {error}
-          </div>
+          </Alert>
         )}
 
+        {/* ۵. لیست برنامه‌ها یا حالت بارگذاری */}
         {loading ? (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {Array.from({ length: 6 }).map((_, index) => (
-              <div key={index} className="h-64 animate-pulse rounded-3xl border border-neutral-200 bg-white" />
+              <div
+                key={index}
+                className="ui-card-muted h-56 animate-pulse"
+              />
             ))}
           </div>
         ) : visibleSchedules.length === 0 ? (
-          <EmptyState>برنامه‌ای با فیلترهای انتخاب‌شده پیدا نشد.</EmptyState>
+          <Card className="p-8 text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-surface-muted text-text-muted mb-3">
+              <Search size={22} />
+            </div>
+            <p className="font-bold text-foreground text-sm">
+              برنامه‌ای با فیلترهای انتخاب‌شده پیدا نشد.
+            </p>
+            <p className="mt-1 text-xs text-text-muted">
+              می‌توانید فیلترها را تغییر دهید یا دکمه پاک کردن فیلترها را بزنید.
+            </p>
+            {hasActiveFilters && (
+              <Button
+                variant="outline"
+                onClick={resetFilters}
+                icon={<RotateCcw size={14} />}
+                className="mt-4 text-xs"
+              >
+                بازنشانی فیلترها
+              </Button>
+            )}
+          </Card>
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {visibleSchedules.map((schedule) => (
-              <ScheduleCard key={`${schedule.scheduleType}-${schedule.id}`} schedule={schedule} />
+              <ScheduleCard
+                key={`${schedule.scheduleType || "sch"}-${schedule.id}`}
+                schedule={schedule}
+              />
             ))}
           </div>
         )}
@@ -208,33 +360,28 @@ export default function SchedulesPage() {
   );
 }
 
-function Stat({ icon: Icon, label, value }) {
+// کامپوننت داخلی و استاندارد کارت‌های آمار هماهنگ با تم
+function StatCard({ icon: Icon, label, value, color = "primary" }) {
+  const colorMap = {
+    primary: "bg-primary-50 text-primary-900 border-primary-200/50",
+    info: "bg-blue-50 text-blue-700 border-blue-200/50",
+    warning: "bg-amber-50 text-amber-700 border-amber-200/50",
+    success: "bg-emerald-50 text-emerald-700 border-emerald-200/50",
+  };
+
   return (
-    <div className="rounded-3xl border border-neutral-200/80 bg-white p-4 shadow-sm">
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-[11px] font-bold text-neutral-400">{label}</span>
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+    <Card className="p-4 transition hover:border-border">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-bold text-text-muted">{label}</span>
+        <span
+          className={`flex h-8 w-8 items-center justify-center rounded-xl border ${colorMap[color] || colorMap.primary}`}
+        >
           <Icon className="h-4 w-4" />
         </span>
       </div>
-      <div className="mt-3 text-2xl font-black text-neutral-900">
+      <div className="mt-2 text-2xl font-black text-foreground">
         {formatPersianNumber(value)}
       </div>
-    </div>
-  );
-}
-
-function Select({ label, value, onChange, children }) {
-  return (
-    <label className="block">
-      <span className="mb-2 block text-xs font-bold text-neutral-500">{label}</span>
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="w-full rounded-2xl border border-neutral-200 bg-white px-3 py-3 text-sm font-medium text-neutral-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-      >
-        {children}
-      </select>
-    </label>
+    </Card>
   );
 }

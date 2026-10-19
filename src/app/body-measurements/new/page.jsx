@@ -161,7 +161,7 @@ function NewBodyMeasurementPageContent() {
         setLoadingMembers(true);
         setError("");
 
-        const response = await fetch("/api/members", {
+        const response = await fetch("/api/members?mode=options", {
           cache: "no-store",
         });
 
@@ -370,7 +370,7 @@ useEffect(() => {
             </div>
 
             <div>
-              <h2 className="text-sm font-black text-neutral-800">
+              <h2 className="text-sm font-extrabold text-neutral-800">
                 اطلاعات شاگرد
               </h2>
               <p className="mt-1 text-xs text-neutral-400">
@@ -388,7 +388,7 @@ useEffect(() => {
                   updateField("tuitionPeriodId", "");
                 }}
                 disabled={loadingMembers}
-                className="w-full rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-sm text-neutral-800 outline-none transition focus:border-accent-400 focus:ring-4 focus:ring-accent-50 disabled:cursor-not-allowed disabled:bg-neutral-50"
+                className="ui-field w-full px-4 py-3 text-sm"
               >
                 <option value="">
                   {loadingMembers
@@ -411,7 +411,7 @@ useEffect(() => {
                   updateField("tuitionPeriodId", event.target.value)
                 }
                 disabled={!form.memberId || loadingPeriods}
-                className="w-full rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-sm text-neutral-800 outline-none transition focus:border-accent-400 focus:ring-4 focus:ring-accent-50 disabled:cursor-not-allowed disabled:bg-neutral-50"
+                className="ui-field w-full px-4 py-3 text-sm"
               >
                 <option value="">
                   {!form.memberId
@@ -474,7 +474,7 @@ useEffect(() => {
             </div>
 
             <div>
-              <h2 className="text-sm font-black text-neutral-800">
+              <h2 className="text-sm font-extrabold text-neutral-800">
                 وزن و ترکیب بدنی
               </h2>
               <p className="mt-1 text-xs text-neutral-400">
@@ -537,7 +537,7 @@ useEffect(() => {
             </div>
 
             <div>
-              <h2 className="text-sm font-black text-neutral-800">
+              <h2 className="text-sm font-extrabold text-neutral-800">
                 اندازه‌های بدن
               </h2>
               <p className="mt-1 text-xs text-neutral-400">
@@ -571,7 +571,7 @@ useEffect(() => {
             </div>
 
             <div>
-              <h2 className="text-sm font-black text-neutral-800">یادداشت</h2>
+              <h2 className="text-sm font-extrabold text-neutral-800">یادداشت</h2>
               <p className="mt-1 text-xs text-neutral-400">
                 توضیحات مربی درباره وضعیت یا روند اندازه‌گیری.
               </p>
@@ -584,7 +584,7 @@ useEffect(() => {
               onChange={(event) => updateField("note", event.target.value)}
               rows={5}
               placeholder="توضیحات مربوط به این اندازه‌گیری..."
-              className="w-full resize-y rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-sm text-neutral-800 outline-none transition placeholder:text-neutral-400 focus:border-accent-400 focus:ring-4 focus:ring-accent-50"
+              className="ui-field w-full resize-y px-4 py-3 text-sm"
             />
           </Field>
         </Card>

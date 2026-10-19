@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
+import { parseVisibility, coachCanUsePlan } from "@/lib/plans/visibility";
+import { parsePlanPrice } from "@/lib/plans/planPrice";
 import { calculatePlanTotals, calculateShoppingList } from "@/lib/nutrition/calculator";
 
-const READ_ROLES = ["ADMIN", "COACH"];
+const READ_ROLES = ["ADMIN", "RECEPTION", "COACH"];
 const WRITE_ROLES = ["ADMIN", "COACH"];
 
 function responseError(error, status = 400) {
@@ -22,11 +24,25 @@ async function getPlanId(params) {
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
+async function ownCoachIdOf(auth) {
+  const coach = await prisma.coach.findFirst({ where: { user: { username: auth.session.user.username } }, select: { id: true } });
+  return coach?.id ?? null;
+}
+
+/** دسترسی «نوشتن» (ویرایش/حذف): فقط سازنده‌ی برنامه (یا ادمین). */
 async function ensureAccess(auth, plan) {
   if (!plan) return false;
   if (auth.session?.user?.role !== "COACH") return true;
-  const coach = await prisma.coach.findFirst({ where: { user: { username: auth.session.user.username } }, select: { id: true } });
-  return Boolean(coach && coach.id === plan.coachId);
+  const coachId = await ownCoachIdOf(auth);
+  return Boolean(coachId && coachId === plan.coachId);
+}
+
+/** دسترسی «خواندن»: سازنده یا هر مربی‌ای وقتی برنامه عمومی است. */
+async function ensureReadAccess(auth, plan) {
+  if (!plan) return false;
+  if (auth.session?.user?.role !== "COACH") return true;
+  const coachId = await ownCoachIdOf(auth);
+  return coachCanUsePlan(plan, coachId);
 }
 
 const includeFull = {
@@ -74,10 +90,11 @@ export async function GET(_request, { params }) {
 
     const plan = await prisma.nutritionPlanTemplate.findUnique({ where: { id }, include: includeFull });
     if (!plan) return responseError("برنامه غذایی پیدا نشد.", 404);
-    if (!(await ensureAccess(auth, plan))) return responseError("دسترسی به این برنامه مجاز نیست.", 403);
+    if (!(await ensureReadAccess(auth, plan))) return responseError("دسترسی به این برنامه مجاز نیست.", 403);
 
     return NextResponse.json({
       ...plan,
+      isOwner: await ensureAccess(auth, plan),
       totals: calculatePlanTotals(plan),
       shoppingList: calculateShoppingList(plan),
     });
@@ -108,6 +125,18 @@ export async function PATCH(request, { params }) {
     }
     if (body.description !== undefined) data.description = typeof body.description === "string" && body.description.trim() ? body.description.trim() : null;
     if (body.isActive !== undefined) data.isActive = Boolean(body.isActive);
+    if (body.visibility !== undefined) {
+      const visibility = parseVisibility(body.visibility);
+      if (!visibility) return responseError("سطح دسترسی باید «خصوصی» یا «عمومی» باشد.");
+      data.visibility = visibility;
+    }
+    // قیمت را فقط مدیر تعیین می‌کند؛ برای مربی مقدار فعلی دست‌نخورده می‌ماند.
+    if (body.price !== undefined || body.isFree !== undefined) {
+      const parsedPrice = parsePlanPrice(body.isFree, body.price);
+      if (parsedPrice.error) return responseError(parsedPrice.error);
+      data.isFree = parsedPrice.isFree;
+      data.price = parsedPrice.price;
+    }
     if (body.targetCalories !== undefined) data.targetCalories = toOptionalNumber(body.targetCalories);
     if (body.targetProtein !== undefined) data.targetProtein = toOptionalNumber(body.targetProtein);
     if (body.targetCarbs !== undefined) data.targetCarbs = toOptionalNumber(body.targetCarbs);
@@ -136,15 +165,21 @@ export async function DELETE(_request, { params }) {
     const id = await getPlanId(params);
     if (!id) return responseError("شناسه برنامه معتبر نیست.");
 
-    const plan = await prisma.nutritionPlanTemplate.findUnique({ where: { id }, select: { id: true, coachId: true, _count: { select: { memberPlans: true } } } });
+    const plan = await prisma.nutritionPlanTemplate.findUnique({ where: { id }, select: { id: true, coachId: true } });
     if (!plan) return responseError("برنامه غذایی پیدا نشد.", 404);
     if (!(await ensureAccess(auth, plan))) return responseError("دسترسی به این برنامه مجاز نیست.", 403);
-    if (plan._count.memberPlans > 0) return responseError("این برنامه قبلاً به شاگرد اختصاص داده شده و حذف آن مجاز نیست. ابتدا برنامه اختصاص‌یافته را مدیریت کنید.", 409);
 
-    await prisma.nutritionPlanTemplate.delete({ where: { id } });
+    // قالب حذف می‌شود؛ برنامه‌ی شاگردان (کپی مستقل) می‌ماند و فقط ارتباطش با قالب قطع می‌شود.
+    await prisma.$transaction(async (tx) => {
+      await tx.memberNutritionPlan.updateMany({ where: { templateId: id }, data: { templateId: null } });
+      await tx.nutritionPlanTemplate.delete({ where: { id } });
+    });
     return NextResponse.json({ message: "برنامه غذایی حذف شد." });
   } catch (error) {
     console.error("DELETE /api/nutrition-plans/[id]", error);
+    if (error?.name === "PrismaClientValidationError") {
+      return responseError("حذف قالبِ اختصاص‌یافته نیاز به تغییر schema دارد: templateId در MemberNutritionPlan باید اختیاری (Int?) باشد.", 409);
+    }
     return responseError("خطا در حذف برنامه غذایی.", 500);
   }
 }

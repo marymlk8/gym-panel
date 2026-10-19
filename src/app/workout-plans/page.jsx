@@ -9,10 +9,12 @@ import {
   Pencil,
   Trash2,
   Ban,
-  Lock,
+  UserPlus,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 
+import { VisibilityBadge } from "@/components/plans/PlanVisibility";
 import {
   Alert,
   Badge,
@@ -26,15 +28,33 @@ import {
   TableRow,
 } from "@/components/ui";
 
-export default function WorkoutPlansPage() {
+function WorkoutPlansContent() {
+  const searchParams = useSearchParams();
+
+  // اگر از صفحه‌ی شاگرد آمده باشیم، memberId در لینک اختصاص حفظ می‌شود
+  const memberIdParam = searchParams.get("memberId");
+  const memberId = Number(memberIdParam);
+
+  const assignQuery =
+    Number.isInteger(memberId) && memberId > 0
+      ? `?memberId=${memberId}`
+      : "";
+
   const [plans, setPlans] = useState([]);
+  const [scope, setScope] = useState(""); // "" | "mine" | "public"
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  // دریافت برنامه‌ها
   useEffect(() => {
     let active = true;
 
-    fetch("/api/workout-plans", {
+    const url =
+      Number.isInteger(memberId) && memberId > 0
+        ? `/api/workout-plans?forMember=${memberId}`
+        : "/api/workout-plans";
+
+    fetch(url, {
       cache: "no-store",
     })
       .then(async (res) => {
@@ -64,7 +84,7 @@ export default function WorkoutPlansPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [memberId]);
 
   // فعال / غیرفعال کردن برنامه
   async function toggleActive(planId, active) {
@@ -103,9 +123,11 @@ export default function WorkoutPlansPage() {
   }
 
   // حذف برنامه
-  async function deletePlan(planId) {
+  async function deletePlan(planId, assignedCount = 0) {
     const ok = confirm(
-      "آیا از حذف این برنامه تمرینی مطمئن هستید؟"
+      assignedCount > 0
+        ? `این قالب به ${assignedCount} شاگرد اختصاص داده شده است. حذف قالب روی برنامه‌ی همان شاگردان اثری ندارد. ادامه می‌دهید؟`
+        : "آیا از حذف این برنامه تمرینی مطمئن هستید؟"
     );
 
     if (!ok) return;
@@ -131,6 +153,14 @@ export default function WorkoutPlansPage() {
     }
   }
 
+  // فیلتر «برنامه‌های من / عمومی»
+  // سرور همه‌ی برنامه‌های قابل‌دیدن را می‌دهد.
+  const visiblePlans = plans.filter((plan) => {
+    if (scope === "mine") return plan.isOwner;
+    if (scope === "public") return plan.visibility === "PUBLIC";
+    return true;
+  });
+
   return (
     <div dir="rtl" className="space-y-6">
       {/* Header */}
@@ -154,15 +184,36 @@ export default function WorkoutPlansPage() {
       <Card>
         <SectionHeader
           eyebrow="TEMPLATES"
-          title={`${plans.length.toLocaleString("fa-IR")} برنامه`}
-          description="فهرست قالب‌های برنامه تمرینی ثبت‌شده در سیستم."
+          title={`${visiblePlans.length.toLocaleString("fa-IR")} برنامه`}
+          description="برنامه‌های خودتان و برنامه‌های عمومی سایر مربی‌ها."
         />
+
+        <div className="mb-4 flex flex-wrap items-center gap-1.5">
+          {[
+            { value: "", label: "همه برنامه‌ها" },
+            { value: "mine", label: "برنامه‌های من" },
+            { value: "public", label: "عمومی" },
+          ].map((item) => (
+            <button
+              key={item.value || "all"}
+              type="button"
+              onClick={() => setScope(item.value)}
+              className={`h-9 rounded-xl border border-border px-3.5 text-xs font-bold transition ${
+                scope === item.value
+                  ? "bg-primary-900 text-white shadow-xs"
+                  : "bg-surface text-text-muted hover:bg-surface-muted"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
 
         {loading ? (
           <div className="py-10 text-center text-sm font-bold text-text-muted">
             در حال دریافت برنامه‌ها...
           </div>
-        ) : plans.length ? (
+        ) : visiblePlans.length ? (
           <Table>
             <TableHead>
               <TableRow>
@@ -178,7 +229,7 @@ export default function WorkoutPlansPage() {
             </TableHead>
 
             <TableBody>
-              {plans.map((plan) => {
+              {visiblePlans.map((plan) => {
                 const exerciseCount = Array.isArray(plan.days)
                   ? plan.days.reduce(
                       (total, day) =>
@@ -194,8 +245,6 @@ export default function WorkoutPlansPage() {
                   plan._count?.memberPlans ?? 0
                 );
 
-                const isAssigned = assignedCount > 0;
-
                 return (
                   <TableRow key={plan.id}>
                     {/* Name */}
@@ -206,6 +255,12 @@ export default function WorkoutPlansPage() {
                       >
                         {plan.title}
                       </Link>
+
+                      <div className="mt-1.5">
+                        <VisibilityBadge
+                          visibility={plan.visibility}
+                        />
+                      </div>
                     </TableCell>
 
                     {/* Goal */}
@@ -222,9 +277,9 @@ export default function WorkoutPlansPage() {
 
                     {/* Days */}
                     <TableCell>
-                      {Number(
-                        plan.daysPerWeek
-                      ).toLocaleString("fa-IR")}{" "}
+                      {Number(plan.daysPerWeek).toLocaleString(
+                        "fa-IR"
+                      )}{" "}
                       روز
                     </TableCell>
 
@@ -246,23 +301,36 @@ export default function WorkoutPlansPage() {
                     <TableCell>
                       <Badge
                         variant={
-                          plan.isActive
-                            ? "success"
-                            : "default"
+                          plan.isActive ? "success" : "default"
                         }
                       >
-                        {plan.isActive
-                          ? "فعال"
-                          : "غیرفعال"}
+                        {plan.isActive ? "فعال" : "غیرفعال"}
                       </Badge>
                     </TableCell>
 
                     {/* Actions */}
                     <TableCell>
-                      {isAssigned ? (
-                        <div className="flex items-center gap-2 rounded-xl bg-neutral-100 px-3 py-2 text-xs font-bold text-neutral-600">
-                          <Lock size={14} />
-                          فقط مشاهده
+                      {!plan.isOwner ? (
+                        <div className="flex items-center gap-2">
+                          {/* برنامه‌ی عمومیِ مربی دیگر:
+                              فقط مشاهده و اختصاص به شاگردان خودم */}
+                          <Link
+                            href={`/workout-plans/${plan.id}`}
+                            title="مشاهده"
+                            className="rounded-lg bg-blue-50 p-2 text-blue-600 transition hover:bg-blue-100"
+                          >
+                            <Eye size={16} />
+                          </Link>
+
+                          {plan.isActive && assignQuery && (
+                            <Link
+                              href={`/workout-plans/${plan.id}/assign${assignQuery}`}
+                              title="اختصاص به شاگرد من"
+                              className="rounded-lg bg-emerald-50 p-2 text-emerald-600 transition hover:bg-emerald-100"
+                            >
+                              <UserPlus size={16} />
+                            </Link>
+                          )}
                         </div>
                       ) : (
                         <div className="flex items-center gap-2">
@@ -308,7 +376,10 @@ export default function WorkoutPlansPage() {
                             type="button"
                             title="حذف"
                             onClick={() =>
-                              deletePlan(plan.id)
+                              deletePlan(
+                                plan.id,
+                                assignedCount
+                              )
                             }
                             className="rounded-lg bg-red-50 p-2 text-red-600 transition hover:bg-red-100"
                           >
@@ -349,5 +420,13 @@ export default function WorkoutPlansPage() {
         )}
       </Card>
     </div>
+  );
+}
+
+export default function WorkoutPlansPage() {
+  return (
+    <Suspense fallback={null}>
+      <WorkoutPlansContent />
+    </Suspense>
   );
 }

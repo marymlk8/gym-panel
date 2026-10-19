@@ -1,155 +1,239 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, RefreshCw, UserRound } from "lucide-react";
+import { CheckCircle2, ChevronLeft, ClipboardCheck, RefreshCw } from "lucide-react";
+import { Badge } from "@/components/ui";
 
-export default function AttendanceAlertsWidget() {
+/* برچسب هشدار شهریه؛ با قانون مشترک API ثبت هماهنگ است */
+const TUITION_HINTS = {
+  NO_PERIOD: "بدون شهریه",
+  EXHAUSTED: "ظرفیت تمام",
+};
+
+/* لینک مستقیم به فرم حضور همان جلسه (تاریخ میلادی YYYY-MM-DD) */
+function attendanceHref(item, member, isCoach = false) {
+  // مربی به صفحه‌ی مدیریتی شاگرد دسترسی ندارد؛ مستقیم به فرم حضور و غیاب خودش می‌رود.
+  if (isCoach) return "/coach/attendance";
+  const scheduleId =
+    item.scheduleId != null ? String(item.scheduleId) : String(item.scheduleKey || "").split(":")[1] || "";
+
+  const params = new URLSearchParams({
+    tab: "classes",
+    panel: "attendance",
+    attendanceClassId: String(item.classId || ""),
+    attendanceDate: item.date || "",
+    attendanceScheduleId: scheduleId,
+    attendanceScheduleType: item.scheduleType || (item.classType === "GROUP" ? "CLASS" : "MEMBER"),
+  });
+  return `/members/${member.id}?${params.toString()}#workspace-${item.classId}`;
+}
+
+export default function AttendanceAlertsWidget({ isCoach = false }) {
   const [pending, setPending] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const [showAll, setShowAll] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const abortControllerRef = useRef(null);
+
+  const load = useCallback(async (isSilent = false) => {
+    if (isSilent) setIsRefreshing(true);
+    else setLoading(true);
     setError("");
+
+    if (abortControllerRef.current) abortControllerRef.current.abort();
+    abortControllerRef.current = new AbortController();
 
     try {
       const response = await fetch("/api/attendances/pending", {
         cache: "no-store",
+        signal: abortControllerRef.current.signal,
       });
       const data = await response.json();
-
       if (!response.ok || data?.success === false) {
         throw new Error(data?.error || "خطا در دریافت هشدارهای حضور و غیاب");
       }
-
       setPending(Array.isArray(data?.pending) ? data.pending : []);
     } catch (err) {
+      if (err.name === "AbortError") return;
       console.error("Attendance alerts error:", err);
       setPending([]);
       setError(err?.message || "خطا در دریافت هشدارهای حضور و غیاب");
     } finally {
       setLoading(false);
+      setIsRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
+  const timeout = setTimeout(() => {
     void load();
+  }, 0);
 
-    const interval = setInterval(() => {
-      void load();
-    }, 5 * 60 * 1000);
+  const interval = setInterval(() => void load(true), 5 * 60 * 1000);
 
-    return () => clearInterval(interval);
-  }, [load]);
+  return () => {
+    clearTimeout(timeout);
+    clearInterval(interval);
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+  };
+}, [load]);
 
-  const totalMembers = pending.reduce(
-    (total, item) => total + (item.members?.length || 0),
-    0
-  );
+  const totalMembers = pending.reduce((t, i) => t + (i.members?.length || 0), 0);
+  const visible = showAll ? pending : pending.slice(0, 3);
+  const isBusy = loading || isRefreshing;
 
   return (
-    <section
-      className="mb-8 overflow-hidden rounded-[28px] border border-neutral-200/80 bg-white shadow-sm"
-      dir="rtl"
-    >
-      <div className="flex flex-col gap-4 border-b border-neutral-100 px-6 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
+    <section className="ui-card overflow-hidden" dir="rtl">
+      {/* سربرگ کارت */}
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--border-soft)] px-5 py-4">
         <div className="flex items-center gap-3">
           <span
-            className={`flex h-10 w-10 items-center justify-center rounded-xl ${
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors ${
               pending.length
-                ? "bg-danger-50 text-danger-600"
-                : "bg-success-50 text-success-600"
+                ? "bg-amber-500/10 text-amber-500"
+                : "bg-emerald-500/10 text-emerald-500"
             }`}
           >
-            {pending.length ? (
-              <AlertTriangle size={18} />
-            ) : (
-              <CheckCircle2 size={18} />
-            )}
+            {pending.length ? <ClipboardCheck size={20} /> : <CheckCircle2 size={20} />}
           </span>
-
           <div>
-            <h2 className="text-sm font-black text-neutral-900 sm:text-base">
-              هشدار حضور و غیاب
+            <h2 className="text-base font-extrabold text-[var(--foreground)]">
+              هشدارهای حضور و غیاب
             </h2>
-            <p className="mt-0.5 text-[11px] font-medium text-neutral-400">
-              {pending.length
-                ? `${pending.length.toLocaleString("fa-IR")} جلسه · ${totalMembers.toLocaleString("fa-IR")} شاگرد بدون ثبت حضور و غیاب`
-                : "همه جلسات موردنیاز ثبت شده‌اند"}
+            <p className="t-caption text-xs text-[var(--text-muted)] mt-0.5">
+              {pending.length > 0
+                ? `${pending.length.toLocaleString("fa-IR")} جلسه معوق (${totalMembers.toLocaleString("fa-IR")} شاگرد)`
+                : "وضعیت به‌روز است"}
             </p>
           </div>
         </div>
-
         <button
           type="button"
-          onClick={load}
-          disabled={loading}
-          className="inline-flex w-fit items-center gap-2 rounded-xl border border-neutral-200 px-3 py-2 text-[10px] font-black text-neutral-500 transition hover:border-[var(--primary-border)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-60"
+          onClick={() => void load()}
+          disabled={isBusy}
+          aria-label="به‌روزرسانی هشدارهای حضور"
+          className="rounded-xl border border-[var(--border-soft)] bg-[var(--surface)] p-2 text-[var(--text-muted)] transition-all hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)] disabled:opacity-50"
         >
-          <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
-          بروزرسانی
+          <RefreshCw size={15} className={isBusy ? "animate-spin" : ""} />
         </button>
       </div>
 
-      {error ? (
-        <div className="m-5 rounded-2xl border border-danger-100 bg-danger-50 px-4 py-3 text-xs font-bold text-danger-700">
+      {/* وضعیت لودینگ اسکلتی هماهنگ با تم */}
+      {loading && !error && (
+        <div className="p-5 space-y-3 animate-pulse">
+          <div className="h-4 w-1/3 bg-[var(--surface-muted)] rounded"></div>
+          <div className="h-10 w-full bg-[var(--surface-muted)] rounded-xl"></div>
+          <div className="h-10 w-full bg-[var(--surface-muted)] rounded-xl"></div>
+        </div>
+      )}
+
+      {/* وضعیت خطا */}
+      {error && (
+        <div className="m-4 rounded-xl bg-rose-500/10 border border-rose-500/20 px-4 py-3 text-xs font-semibold text-rose-500">
           {error}
         </div>
-      ) : loading ? (
-        <div className="px-6 py-9 text-center text-xs font-bold text-neutral-400">
-          در حال دریافت اطلاعات...
+      )}
+
+      {/* وضعیت بدون معوقه */}
+      {!loading && !error && pending.length === 0 && (
+        <div className="flex items-center justify-center gap-2 px-5 py-10 text-sm font-bold text-emerald-600 dark:text-emerald-400">
+          <CheckCircle2 size={18} /> تمام امور ثبت شده و معوقه‌ای وجود ندارد.
         </div>
-      ) : pending.length === 0 ? (
-        <div className="flex items-center justify-center gap-2 px-6 py-9 text-sm font-bold text-success-600">
-          <CheckCircle2 size={20} />
-          همه جلسات ثبت شده‌اند.
-        </div>
-      ) : (
-        <div className="divide-y divide-neutral-100">
-          {pending.map((item) => {
+      )}
+
+      {/* لیست جلسات معوقه */}
+      {!loading && !error && pending.length > 0 && (
+        <div className="divide-y divide-[var(--border-soft)]">
+          {visible.map((item, index) => {
             const members = item.members || [];
+            const isToday = item.dateLabel?.includes("امروز");
+            const safeKey = item.scheduleKey || `${item.classId}-${item.date}-${index}`;
 
             return (
               <div
-                key={item.scheduleKey}
-                className="px-5 py-5 sm:px-7"
+                key={safeKey}
+                className="px-5 py-4 transition-colors hover:bg-[var(--surface-muted)]/50"
               >
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div>
-                    <h3 className="text-sm font-black text-neutral-900">
-                      {item.classTitle}
-                    </h3>
-                    <p className="mt-1 text-[11px] font-bold text-neutral-400">
-                      {item.dateLabel} · {item.startTime || "—"} تا{" "}
-                      {item.endTime || "—"} · مربی: {item.coachName || "—"}
-                    </p>
-                  </div>
-
-                  <span className="text-[10px] font-bold text-danger-500">
-                    {members.length.toLocaleString("fa-IR")} شاگرد
+                {/* ردیف بالا: برچسب تاریخ و تعداد شاگردان معوق */}
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                      isToday
+                        ? "bg-amber-500/15 text-amber-500 border border-amber-500/30"
+                        : "bg-[var(--surface-muted)] text-[var(--text-muted)]"
+                    }`}
+                  >
+                    {item.dateLabel}
                   </span>
+                  <Badge variant="warning" className="text-[11px] py-0.5">
+                    {members.length.toLocaleString("fa-IR")} شاگرد معوق
+                  </Badge>
                 </div>
 
-                <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  {members.map((member) => (
-                    <Link
-                      key={member.id}
-                      href={`/members/${member.id}`}
-                      className="group flex items-center gap-3 rounded-2xl border border-neutral-100 bg-neutral-50/70 px-3.5 py-3 transition hover:border-[var(--primary-border)] hover:bg-[var(--primary-soft)]"
-                    >
-                      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-neutral-400 shadow-sm">
-                        <UserRound size={16} />
-                      </span>
-                      <span className="truncate text-xs font-black text-neutral-800">
-                        {member.name}
-                      </span>
-                    </Link>
-                  ))}
+                {/* عنوان کلاس، زمان و مربی */}
+                <div className="min-w-0">
+                  <h3 className="text-sm font-extrabold text-[var(--foreground)] truncate">
+                    {item.classTitle}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-[var(--text-muted)] t-num flex items-center gap-2">
+                    <span>{item.startTime || "—"} تا {item.endTime || "—"}</span>
+                    {item.coachName && (
+                      <>
+                        <span className="inline-block w-1 h-1 rounded-full bg-[var(--border-soft)]" />
+                        <span className="truncate">{item.coachName}</span>
+                      </>
+                    )}
+                  </p>
+                </div>
+
+                {/* دکمه‌های ثبت حضور شاگردان */}
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {members.map((member) => {
+                    const hint = TUITION_HINTS[member.tuitionStatus];
+                    return (
+                      <Link
+                        key={member.id}
+                        href={attendanceHref(item, member, isCoach)}
+                        className="group inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-soft)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--foreground)] transition-all hover:border-[var(--primary-border)] hover:bg-[var(--primary-soft)] active:scale-95"
+                      >
+                        <span>{member.name}</span>
+                        {hint && (
+                          <span className="rounded bg-amber-500/15 px-1 py-0.5 text-[10px] font-bold text-amber-500">
+                            {hint}
+                          </span>
+                        )}
+                        <span className="text-[11px] font-bold text-[var(--primary)]">
+                          ثبت
+                        </span>
+                        <ChevronLeft
+                          size={12}
+                          className="text-[var(--text-muted)] transition-transform group-hover:-translate-x-0.5 group-hover:text-[var(--primary)]"
+                        />
+                      </Link>
+                    );
+                  })}
                 </div>
               </div>
             );
           })}
+
+          {/* دکمه نمایش بیشتر / کمتر */}
+          {pending.length > 3 && (
+            <button
+              type="button"
+              onClick={() => setShowAll((v) => !v)}
+              className="w-full py-3 text-center text-xs font-bold text-[var(--primary)] transition-colors hover:bg-[var(--primary-soft)]"
+            >
+              {showAll
+                ? "نمایش جلسات کمتر"
+                : `نمایش ${(pending.length - 3).toLocaleString("fa-IR")} جلسه معوق دیگر`}
+            </button>
+          )}
         </div>
       )}
     </section>

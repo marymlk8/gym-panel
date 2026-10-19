@@ -1,7 +1,9 @@
 
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
+import ClassFilter from "./ClassFilter";
+import DiscountCodeBadge from "@/components/payments/DiscountCodeBadge";
 import {
   AlertCircle,
   Banknote,
@@ -27,7 +29,23 @@ const PAYMENT_METHOD_LABELS = {
 function formatAmount(value) {
   return `${formatPersianNumber(value)} تومان`;
 }
+function getRemainingSessions(period) {
+  if (!period) return 0;
 
+  return Math.max(
+    0,
+    Number(period.totalSessions || 0) -
+      Number(period.usedSessions || 0)
+  );
+}
+function canExtendPeriod(period) {
+  if (!period?.id || !period.endDate) return false;
+
+  const remaining = getRemainingSessions(period);
+  const endDate = new Date(period.endDate);
+
+  return remaining > 0 && endDate < new Date();
+}
 function formatDate(dateValue) {
   if (!dateValue) return "—";
 
@@ -82,7 +100,7 @@ function StatCard({
 
   return (
     <div
-      className={`rounded-3xl border p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${selectedTone.wrapper}`}
+      className={`rounded-2xl border p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${selectedTone.wrapper}`}
     >
       <div className="flex items-center justify-between gap-3" dir="rtl">
         <div className="min-w-0 text-right">
@@ -107,7 +125,7 @@ function StatCard({
   );
 }
 
-function PeriodStatus({ period }) {
+function PeriodStatus({ period, onExtend, extending }) {
   if (!period) {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-[11px] font-bold text-neutral-400">
@@ -137,6 +155,7 @@ function PeriodStatus({ period }) {
 
   const isActuallyActive =
     period.isActive && !shouldBeInactive;
+    const extendable = canExtendPeriod(period);
 
   if (isActuallyActive) {
     return (
@@ -146,7 +165,28 @@ function PeriodStatus({ period }) {
       </span>
     );
   }
+if (extendable) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-sm font-medium text-amber-600">
+        منقضی شده
+      </span>
 
+      <span className="text-xs text-neutral-500">
+        {getRemainingSessions(period)} جلسه باقی‌مانده
+      </span>
+
+      <button
+        type="button"
+        onClick={() => onExtend?.(period)}
+        disabled={extending}
+        className="ui-btn mt-1 inline-flex h-8 items-center justify-center px-3 text-[11px]"
+      >
+        {extending ? "در حال تمدید..." : "تمدید مهلت"}
+      </button>
+    </div>
+  );
+}
   return (
     <span className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-[11px] font-bold text-neutral-500">
       <CalendarDays size={13} />
@@ -164,7 +204,9 @@ export default function TuitionList({
     return tuitions.filter(Boolean);
   }, [tuitions]);
 
-  const displayedTuitions = validTuitions.slice(0, 4);
+  const [classFilter, setClassFilter] = useState("all");
+  const [showAll, setShowAll] = useState(false);
+  const [extendingPeriodId, setExtendingPeriodId] = useState(null);
 
   const validPeriods = useMemo(() => {
     if (!Array.isArray(tuitionPeriods)) return [];
@@ -172,16 +214,34 @@ export default function TuitionList({
     return tuitionPeriods.filter(Boolean);
   }, [tuitionPeriods]);
 
+  const classOptions = useMemo(() => {
+    const map = new Map();
+    validTuitions.forEach((t) => {
+      if (t.class?.id && !map.has(t.class.id)) map.set(t.class.id, { id: t.class.id, title: t.class.title });
+    });
+    return [...map.values()];
+  }, [validTuitions]);
+
+  const filteredTuitions = useMemo(
+    () =>
+      classFilter === "all"
+        ? validTuitions
+        : validTuitions.filter((t) => String(t.class?.id) === classFilter),
+    [validTuitions, classFilter]
+  );
+
+  const displayedTuitions = showAll ? filteredTuitions : filteredTuitions.slice(0, 5);
+
   const totalAmount = useMemo(() => {
-    return validTuitions.reduce(
+    return filteredTuitions.reduce(
       (sum, tuition) => sum + Number(tuition.amount || 0),
       0
     );
-  }, [validTuitions]);
+  }, [filteredTuitions]);
 
   const lastPayment = useMemo(() => {
     return (
-      [...validTuitions]
+      [...filteredTuitions]
         .filter((tuition) => tuition.paidAt)
         .sort(
           (first, second) =>
@@ -189,7 +249,7 @@ export default function TuitionList({
             new Date(first.paidAt).getTime()
         )[0]?.paidAt || null
     );
-  }, [validTuitions]);
+  }, [filteredTuitions]);
 
   const getTuitionPeriod = (tuitionId) => {
     return validPeriods.find(
@@ -197,11 +257,60 @@ export default function TuitionList({
         Number(period.tuitionId) === Number(tuitionId)
     );
   };
+  const extendPeriod = async (period) => {
+  const input = window.prompt(
+    "چند روز به مهلت این دوره اضافه شود؟ (مثلاً 3، 5 یا 7)"
+  );
+
+  if (input === null) return;
+
+  const days = Number(input);
+
+  if (!Number.isInteger(days) || days < 1 || days > 30) {
+    window.alert("تعداد روز باید یک عدد صحیح بین 1 تا 30 باشد.");
+    return;
+  }
+
+  try {
+    setExtendingPeriodId(period.id);
+
+    const response = await fetch(
+      `/api/tuition-periods/${period.id}/extend`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ days }),
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.error || "خطا در تمدید دوره."
+      );
+    }
+
+    window.alert(
+      data.message || `دوره ${days} روز تمدید شد.`
+    );
+
+    window.location.reload();
+  } catch (error) {
+    window.alert(
+      error.message || "خطا در تمدید دوره."
+    );
+  } finally {
+    setExtendingPeriodId(null);
+  }
+};
 
   if (validTuitions.length === 0) {
     return (
       <div
-        className="mt-4 flex items-start gap-3 rounded-3xl border border-neutral-100 bg-white p-5 text-right shadow-sm"
+        className="ui-card mt-4 flex items-start gap-3 p-5 text-right"
         dir="rtl"
       >
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-neutral-100 text-neutral-500">
@@ -235,22 +344,26 @@ export default function TuitionList({
           </h2>
 
           <p className="mt-1 text-[11px] text-neutral-400">
-            نمایش ۴ پرداخت اخیر از{" "}
-            {toPersianDigits(validTuitions.length)} پرداخت
-          </p>
-
-          <p className="mt-0.5 text-[11px] text-neutral-400">
             گزارش پرداخت‌ها و وضعیت دوره‌های آموزشی
           </p>
         </div>
       </div>
+
+      <ClassFilter
+        classes={classOptions}
+        value={classFilter}
+        onChange={(v) => {
+          setClassFilter(v);
+          setShowAll(false);
+        }}
+      />
 
       {/* کارت‌های آماری */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatCard
           icon={CreditCard}
           label="تعداد پرداخت‌ها"
-          value={toPersianDigits(validTuitions.length)}
+          value={toPersianDigits(filteredTuitions.length)}
           tone="indigo"
         />
 
@@ -270,7 +383,7 @@ export default function TuitionList({
       </div>
 
       {/* جدول */}
-      <div className="overflow-hidden rounded-3xl border border-neutral-100 bg-white shadow-sm">
+      <div className="ui-card overflow-hidden">
         {/* هدر جدول */}
         <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-4">
           <div>
@@ -279,7 +392,7 @@ export default function TuitionList({
             </h3>
 
             <p className="mt-1 text-[11px] text-neutral-400">
-              {toPersianDigits(validTuitions.length)} پرداخت ثبت‌شده
+              نمایش {toPersianDigits(displayedTuitions.length)} از {toPersianDigits(filteredTuitions.length)} پرداخت
             </p>
           </div>
 
@@ -290,7 +403,7 @@ export default function TuitionList({
 
         {/* جدول دسکتاپ */}
         <div className="hidden overflow-x-auto sm:block">
-          <table className="w-full min-w-[800px] text-right text-xs">
+          <table className="ui-table w-full min-w-[800px] text-right text-xs">
             <thead>
               <tr className="border-b border-neutral-100 bg-neutral-50/80 text-neutral-500">
                 <th className="px-5 py-3 font-bold">
@@ -343,8 +456,11 @@ export default function TuitionList({
                     </td>
 
                     {/* مبلغ */}
-                    <td className="whitespace-nowrap px-5 py-4 font-bold text-neutral-700">
-                      {formatAmount(tuition.amount)}
+                    <td className="px-5 py-4 font-bold text-neutral-700">
+                      <div className="whitespace-nowrap">{formatAmount(tuition.amount)}</div>
+                      {tuition.discountCode && (
+                        <DiscountCodeBadge discountCode={tuition.discountCode} className="mt-1.5 font-normal" />
+                      )}
                     </td>
 
                     {/* استاد */}
@@ -375,7 +491,11 @@ export default function TuitionList({
 
                     {/* وضعیت دوره */}
                     <td className="px-5 py-4">
-                      <PeriodStatus period={period} />
+                      <PeriodStatus
+  period={period}
+  onExtend={extendPeriod}
+  extending={extendingPeriodId === period?.id}
+/>
                     </td>
                   </tr>
                 );
@@ -422,6 +542,10 @@ export default function TuitionList({
                   </strong>
                 </div>
 
+                {tuition.discountCode && (
+                  <DiscountCodeBadge discountCode={tuition.discountCode} />
+                )}
+
                 {/* جزئیات */}
                 <div className="grid grid-cols-2 gap-2 rounded-2xl bg-neutral-50/80 p-3 text-[11px]">
                   <div>
@@ -462,7 +586,11 @@ export default function TuitionList({
                     </span>
 
                     <div className="mt-1">
-                      <PeriodStatus period={period} />
+                      <PeriodStatus
+  period={period}
+  onExtend={extendPeriod}
+  extending={extendingPeriodId === period?.id}
+/>
                     </div>
                   </div>
                 </div>
@@ -470,9 +598,19 @@ export default function TuitionList({
             );
           })}
         </div>
+
+        {filteredTuitions.length > 5 && (
+          <div className="border-t border-neutral-100 p-4 text-center">
+            <button
+              type="button"
+              onClick={() => setShowAll((v) => !v)}
+              className="ui-btn ui-btn-soft inline-flex h-10 items-center justify-center px-4 text-xs"
+            >
+              {showAll ? "نمایش کمتر" : "نمایش همه پرداخت‌ها"}
+            </button>
+          </div>
+        )}
       </div>
     </section>
   );
 }
-
-

@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { cookies } from "next/headers";
 import { requireAuth } from "@/lib/auth/authGuard";
 import prisma from "@/lib/prisma";
+import { shouldUseSecureCookies } from "@/lib/auth/secureCookie";
 
 export async function POST() {
   const auth = await requireAuth(["ADMIN"]);
@@ -30,7 +31,7 @@ export async function POST() {
       name: "gym_reception_device",
       value: deviceToken,
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: shouldUseSecureCookies(),
       sameSite: "lax",
       path: "/",
       maxAge: 60 * 60 * 24 * 365,

@@ -1,12 +1,28 @@
-
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
+import {
+  parseVisibility,
+  visibleToCoachWhere,
+} from "@/lib/plans/visibility";
+import { getMemberCoachIds } from "@/lib/plans/memberCoaches";
 
 const MUSCLE_GROUPS = [
-  "CHEST", "BACK", "SHOULDERS", "BICEPS", "TRICEPS", "FOREARMS",
-  "ABS", "LEGS", "GLUTES", "CALVES", "CARDIO", "FULL_BODY", "OTHER",
+  "CHEST",
+  "BACK",
+  "SHOULDERS",
+  "BICEPS",
+  "TRICEPS",
+  "FOREARMS",
+  "ABS",
+  "LEGS",
+  "GLUTES",
+  "CALVES",
+  "CARDIO",
+  "FULL_BODY",
+  "OTHER",
 ];
+
 const LINK_TYPES = ["SUPERSET", "DROPSET"];
 
 async function getCoachId(user) {
@@ -26,74 +42,175 @@ async function getCoachId(user) {
   return coach?.id ?? null;
 }
 
-export async function GET() {
-  const __auth = await requireAuth(["ADMIN", "RECEPTION", "COACH"]);
+export async function GET(request) {
+  const __auth = await requireAuth([
+    "ADMIN",
+    "RECEPTION",
+    "COACH",
+  ]);
 
   if (__auth.response) return __auth.response;
 
   try {
+    const { searchParams } = new URL(request.url);
+
+    const forAssign =
+      searchParams.get("forAssign") === "true";
+
     const where = {};
 
-    if (__auth.user.role === "COACH") {
-      const coachId = await getCoachId(__auth.user);
+    // -----------------------------
+    // Coach visibility
+    // -----------------------------
 
-      if (!coachId) {
+    let ownCoachId = null;
+
+    if (__auth.user.role === "COACH") {
+      ownCoachId = await getCoachId(__auth.user);
+
+      if (!ownCoachId) {
         return NextResponse.json(
           {
-            error: "حساب کاربری به پرونده مربی متصل نشده است.",
+            error: "مربی یافت نشد.",
           },
-          { status: 403 }
+          { status: 404 }
         );
       }
 
-      where.coachId = coachId;
+      Object.assign(
+        where,
+        visibleToCoachWhere(ownCoachId)
+      );
     }
 
-    const plans = await prisma.workoutPlanTemplate.findMany({
-      where,
-      orderBy: {
-        id: "desc",
-      },
-      include: {
-        coach: {
-          select: {
-            id: true,
-            firstname: true,
-            lastname: true,
-          },
-        },
-        _count: {
-          select: {
-            memberPlans: true,
-          },
-        },
-      },
-    });
+    // -----------------------------
+    // فقط برنامه‌های مربی/مربیانِ همین شاگرد (وقتی از صفحه‌ی شاگرد می‌آییم)
+    // -----------------------------
 
-    return NextResponse.json(plans);
+    const forMember = searchParams.get("forMember");
+
+    if (forMember) {
+      const coachIds = await getMemberCoachIds(forMember);
+      where.AND = [{ coachId: { in: coachIds } }];
+    }
+
+    // ادمین/منشی: فقط برنامه‌های یک مربی (برای اختصاص برنامه‌ی خریداری‌شده)
+    const coachIdParam = Number(searchParams.get("coachId"));
+    if (ownCoachId == null && Number.isInteger(coachIdParam) && coachIdParam > 0) {
+      where.AND = [...(where.AND || []), { coachId: coachIdParam }];
+    }
+
+    // -----------------------------
+    // Assign mode
+    // -----------------------------
+
+    if (forAssign) {
+      // در حالت تخصیص فقط برنامه‌های فعال
+      where.isActive = true;
+    }
+
+    // -----------------------------
+    // Get plans
+    // -----------------------------
+
+    const plans =
+      await prisma.workoutPlanTemplate.findMany({
+        where,
+
+        orderBy: {
+          id: "desc",
+        },
+
+        include: forAssign
+          ? {
+              // Payload سبک برای مودال تخصیص
+              coach: {
+                select: {
+                  id: true,
+                  firstname: true,
+                  lastname: true,
+                },
+              },
+
+              _count: {
+                select: {
+                  memberPlans: true,
+                },
+              },
+            }
+          : {
+              // Payload کامل برای صفحه مدیریت
+              coach: {
+                select: {
+                  id: true,
+                  firstname: true,
+                  lastname: true,
+                },
+              },
+
+              days: {
+                orderBy: {
+                  dayNumber: "asc",
+                },
+
+                include: {
+                  exercises: {
+                    orderBy: {
+                      order: "asc",
+                    },
+                  },
+                },
+              },
+
+              _count: {
+                select: {
+                  memberPlans: true,
+                },
+              },
+            },
+      });
+
+    // -----------------------------
+    // Response
+    // -----------------------------
+
+    return NextResponse.json(
+      plans.map((plan) => ({
+        ...plan,
+
+        isOwner:
+          __auth.user.role === "ADMIN"
+            ? true
+            : __auth.user.role === "COACH"
+              ? plan.coachId === ownCoachId
+              : false,
+      }))
+    );
   } catch (error) {
-    console.error("GET /api/workout-plans error:", error);
+    console.error(
+      "GET /api/workout-plans",
+      error
+    );
 
     return NextResponse.json(
       {
-        error: "خطا در دریافت برنامه‌های تمرینی.",
+        error: "خطای سرور",
       },
       { status: 500 }
     );
   }
 }
-
 export async function POST(req) {
-  const __auth = await requireAuth(["ADMIN", "RECEPTION", "COACH"]);
+  const __auth = await requireAuth([
+    "ADMIN",
+    "RECEPTION",
+    "COACH",
+  ]);
 
   if (__auth.response) return __auth.response;
 
   try {
     const data = await req.json();
-    console.log(
-  "WORKOUT POST DATA:",
-  JSON.stringify(data, null, 2)
-);
 
     // -----------------------------
     // Basic fields
@@ -108,6 +225,31 @@ export async function POST(req) {
       String(data.goal ?? "").trim() || null;
 
     const daysPerWeek = Number(data.daysPerWeek);
+
+    const isFree = Boolean(data.isFree);
+    const rawPrice = data.price;
+    const hasPrice =
+      rawPrice !== null &&
+      rawPrice !== undefined &&
+      String(rawPrice).trim() !== "";
+
+    let price = null;
+
+    if (!isFree && hasPrice) {
+      const numericPrice = Number(rawPrice);
+
+      if (
+        !Number.isSafeInteger(numericPrice) ||
+        numericPrice < 0
+      ) {
+        return NextResponse.json(
+          { error: "قیمت برنامه باید یک مبلغ صحیح و نامنفی باشد." },
+          { status: 400 }
+        );
+      }
+
+      price = numericPrice;
+    }
 
     if (!title) {
       return NextResponse.json(
@@ -127,6 +269,25 @@ export async function POST(req) {
         {
           error:
             "تعداد روزهای تمرین در هفته باید بین ۱ تا ۷ باشد.",
+        },
+        { status: 400 }
+      );
+    }
+
+    // -----------------------------
+    // Visibility (خصوصی / عمومی)
+    // -----------------------------
+
+    const visibility = parseVisibility(
+      data.visibility,
+      "PRIVATE"
+    );
+
+    if (!visibility) {
+      return NextResponse.json(
+        {
+          error:
+            "سطح دسترسی برنامه باید «خصوصی» یا «عمومی» باشد.",
         },
         { status: 400 }
       );
@@ -259,10 +420,7 @@ export async function POST(req) {
           );
         }
 
-        if (
-          !Number.isInteger(order) ||
-          order < 1
-        ) {
+        if (!Number.isInteger(order) || order < 1) {
           return NextResponse.json(
             {
               error: `ترتیب یکی از تمرین‌های روز ${day.dayNumber} معتبر نیست.`,
@@ -280,10 +438,7 @@ export async function POST(req) {
         ) {
           const sets = Number(exercise.sets);
 
-          if (
-            !Number.isInteger(sets) ||
-            sets < 1
-          ) {
+          if (!Number.isInteger(sets) || sets < 1) {
             return NextResponse.json(
               {
                 error: `تعداد ست تمرین «${name}» معتبر نیست.`,
@@ -302,10 +457,7 @@ export async function POST(req) {
         ) {
           const reps = Number(exercise.reps);
 
-          if (
-            !Number.isInteger(reps) ||
-            reps < 1
-          ) {
+          if (!Number.isInteger(reps) || reps < 1) {
             return NextResponse.json(
               {
                 error: `تعداد تکرار تمرین «${name}» معتبر نیست.`,
@@ -324,10 +476,7 @@ export async function POST(req) {
         ) {
           const load = Number(exercise.load);
 
-          if (
-            !Number.isFinite(load) ||
-            load < 0
-          ) {
+          if (!Number.isFinite(load) || load < 0) {
             return NextResponse.json(
               {
                 error: `وزنه تمرین «${name}» معتبر نیست.`,
@@ -361,44 +510,78 @@ export async function POST(req) {
           }
         }
 
-        // Muscle group (اختیاری)
-        if (exercise?.muscleGroup && !MUSCLE_GROUPS.includes(exercise.muscleGroup)) {
+        // Muscle group
+
+        if (
+          exercise?.muscleGroup &&
+          !MUSCLE_GROUPS.includes(exercise.muscleGroup)
+        ) {
           return NextResponse.json(
-            { error: `عضله هدف تمرین «${name}» معتبر نیست.` },
+            {
+              error: `عضله هدف تمرین «${name}» معتبر نیست.`,
+            },
             { status: 400 }
           );
         }
 
         // RPE (۱ تا ۱۰)
-        if (exercise?.rpe !== null && exercise?.rpe !== undefined && exercise?.rpe !== "") {
+
+        if (
+          exercise?.rpe !== null &&
+          exercise?.rpe !== undefined &&
+          exercise?.rpe !== ""
+        ) {
           const rpe = Number(exercise.rpe);
-          if (!Number.isFinite(rpe) || rpe < 1 || rpe > 10) {
+
+          if (
+            !Number.isFinite(rpe) ||
+            rpe < 1 ||
+            rpe > 10
+          ) {
             return NextResponse.json(
-              { error: `RPE تمرین «${name}» باید بین ۱ تا ۱۰ باشد.` },
+              {
+                error: `RPE تمرین «${name}» باید بین ۱ تا ۱۰ باشد.`,
+              },
               { status: 400 }
             );
           }
         }
 
         // درصد 1RM (۰ تا ۱۰۰)
+
         if (
           exercise?.intensityPercent !== null &&
           exercise?.intensityPercent !== undefined &&
           exercise?.intensityPercent !== ""
         ) {
-          const intensityPercent = Number(exercise.intensityPercent);
-          if (!Number.isFinite(intensityPercent) || intensityPercent < 0 || intensityPercent > 100) {
+          const intensityPercent = Number(
+            exercise.intensityPercent
+          );
+
+          if (
+            !Number.isFinite(intensityPercent) ||
+            intensityPercent < 0 ||
+            intensityPercent > 100
+          ) {
             return NextResponse.json(
-              { error: `درصد شدت تمرین «${name}» باید بین ۰ تا ۱۰۰ باشد.` },
+              {
+                error: `درصد شدت تمرین «${name}» باید بین ۰ تا ۱۰۰ باشد.`,
+              },
               { status: 400 }
             );
           }
         }
 
         // نوع لینک (سوپرست/دراپ‌ست)
-        if (exercise?.linkType && !LINK_TYPES.includes(exercise.linkType)) {
+
+        if (
+          exercise?.linkType &&
+          !LINK_TYPES.includes(exercise.linkType)
+        ) {
           return NextResponse.json(
-            { error: `نوع لینک تمرین «${name}» معتبر نیست.` },
+            {
+              error: `نوع لینک تمرین «${name}» معتبر نیست.`,
+            },
             { status: 400 }
           );
         }
@@ -420,32 +603,53 @@ export async function POST(req) {
               goal,
               daysPerWeek,
               isActive: data.isActive !== false,
+              visibility,
+              isFree,
+              price,
             },
           });
 
-        // بانک حرکات: برای هر اسم منحصربه‌فرد در این درخواست، یک بار upsert
-        // می‌کنیم تا هم تمرین جدید فوراً به بانک اضافه شود، هم از duplicate
-        // در بانک جلوگیری شود.
+        // بانک حرکات:
+        // برای هر اسم منحصربه‌فرد در این درخواست،
+        // یک بار upsert می‌کنیم.
+
         const exerciseBankCache = new Map();
 
-        async function resolveLibraryExercise(name, muscleGroup) {
+        async function resolveLibraryExercise(
+          name,
+          muscleGroup
+        ) {
           const key = name.trim().toLowerCase();
+
           if (exerciseBankCache.has(key)) {
             return exerciseBankCache.get(key);
           }
 
-          const libraryExercise = await tx.exercise.upsert({
-            where: { name: name.trim() },
-            update: {},
-            create: {
-              name: name.trim(),
-              muscleGroup: muscleGroup || "OTHER",
-              createdById: Number(__auth.user.id),
-            },
-            select: { id: true, muscleGroup: true },
-          });
+          const libraryExercise =
+            await tx.exercise.upsert({
+              where: {
+                name: name.trim(),
+              },
+              update: {},
+              create: {
+                name: name.trim(),
+                muscleGroup:
+                  muscleGroup || "OTHER",
+                createdById: Number(
+                  __auth.user.id
+                ),
+              },
+              select: {
+                id: true,
+                muscleGroup: true,
+              },
+            });
 
-          exerciseBankCache.set(key, libraryExercise);
+          exerciseBankCache.set(
+            key,
+            libraryExercise
+          );
+
           return libraryExercise;
         }
 
@@ -489,15 +693,22 @@ export async function POST(req) {
               exercise?.intensityPercent !== undefined &&
               exercise?.intensityPercent !== "";
 
-            const exerciseName = String(exercise.name ?? "").trim();
-            const muscleGroup = MUSCLE_GROUPS.includes(exercise?.muscleGroup)
-              ? exercise.muscleGroup
-              : null;
+            const exerciseName = String(
+              exercise.name ?? ""
+            ).trim();
 
-            const libraryExercise = await resolveLibraryExercise(
-              exerciseName,
-              muscleGroup
-            );
+            const muscleGroup =
+              MUSCLE_GROUPS.includes(
+                exercise?.muscleGroup
+              )
+                ? exercise.muscleGroup
+                : null;
+
+            const libraryExercise =
+              await resolveLibraryExercise(
+                exerciseName,
+                muscleGroup
+              );
 
             await tx.workoutExercise.create({
               data: {
@@ -507,7 +718,9 @@ export async function POST(req) {
 
                 exerciseId: libraryExercise.id,
 
-                muscleGroup: muscleGroup || libraryExercise.muscleGroup,
+                muscleGroup:
+                  muscleGroup ||
+                  libraryExercise.muscleGroup,
 
                 sets: hasSets
                   ? Number(exercise.sets)
@@ -525,17 +738,25 @@ export async function POST(req) {
                   ? Number(exercise.restSeconds)
                   : null,
 
-                rpe: hasRpe ? Number(exercise.rpe) : null,
+                rpe: hasRpe
+                  ? Number(exercise.rpe)
+                  : null,
 
                 intensityPercent: hasIntensity
-                  ? Number(exercise.intensityPercent)
+                  ? Number(
+                      exercise.intensityPercent
+                    )
                   : null,
 
-                linkGroup: exercise?.linkGroup || null,
+                linkGroup:
+                  exercise?.linkGroup || null,
 
-                linkType: LINK_TYPES.includes(exercise?.linkType)
-                  ? exercise.linkType
-                  : null,
+                linkType:
+                  LINK_TYPES.includes(
+                    exercise?.linkType
+                  )
+                    ? exercise.linkType
+                    : null,
 
                 notes:
                   String(

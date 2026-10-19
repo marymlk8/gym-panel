@@ -87,7 +87,7 @@ export default function EvaluationForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm"
+      className="ui-card p-5"
     >
       <div className="mb-5">
         <h3 className="text-base font-bold text-neutral-900">
@@ -155,7 +155,7 @@ export default function EvaluationForm({
           }}
           rows={4}
           placeholder="مثلاً پیشرفت خوبی در مکالمه داشته است..."
-          className="w-full resize-none rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-800 outline-none transition placeholder:text-neutral-400 focus:border-info-500 focus:bg-white focus:ring-2 focus:ring-info-100"
+          className="ui-field w-full resize-none px-4 py-3 text-sm"
         />
       </div>
 
@@ -175,7 +175,7 @@ export default function EvaluationForm({
         <button
           type="submit"
           disabled={loading || !grade}
-          className="rounded-xl bg-neutral-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"
+          className="ui-btn ui-btn-primary px-5 py-3 text-sm"
         >
           {loading
             ? "در حال ثبت..."

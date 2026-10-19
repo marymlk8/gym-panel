@@ -10,6 +10,8 @@
  * دو واحد ثبت شود (نه هر ۷ واحد عمومی).
  */
 
+import { resolveServing } from "./commonServings";
+
 export const UNIT_LABELS = {
   GRAM: "گرم",
   ML: "میلی‌لیتر",
@@ -18,6 +20,8 @@ export const UNIT_LABELS = {
   TEASPOON: "قاشق چای‌خوری",
   GLASS: "لیوان",
   CUP: "فنجان",
+  SLICE: "برش",
+  PALM: "کف دست",
 };
 
 /**
@@ -26,8 +30,9 @@ export const UNIT_LABELS = {
 export function validUnitsForFood(food) {
   if (!food) return [];
   const units = [food.baseUnit];
-  if (food.servingUnit && food.servingUnit !== food.baseUnit) {
-    units.push(food.servingUnit);
+  const { servingUnit } = resolveServing(food);
+  if (servingUnit && servingUnit !== food.baseUnit) {
+    units.push(servingUnit);
   }
   return units;
 }
@@ -41,7 +46,9 @@ export function toBaseAmount(food, quantity, unit) {
   const qty = Number(quantity);
 
   if (unit === food.baseUnit) return qty;
-  if (unit === food.servingUnit) return qty * (food.servingBaseAmount || 0);
+
+  const serving = resolveServing(food);
+  if (unit === serving.servingUnit) return qty * (serving.servingBaseAmount || 0);
 
   return null;
 }

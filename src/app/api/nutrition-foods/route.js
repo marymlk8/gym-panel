@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
+import { withResolvedServing } from "@/lib/nutrition/commonServings";
 
 const CATEGORIES = [
   "MEAT",
@@ -32,6 +33,8 @@ const SERVING_UNITS = [
   "TEASPOON",
   "GLASS",
   "CUP",
+  "SLICE",
+  "PALM",
 ];
 
 function toOptionalNumber(value) {
@@ -212,7 +215,7 @@ export async function GET(request) {
       },
     });
 
-    return NextResponse.json(foods);
+    return NextResponse.json(foods.map(withResolvedServing));
   } catch (error) {
     console.error("GET nutrition foods error:", error);
 

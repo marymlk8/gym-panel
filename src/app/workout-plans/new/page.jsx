@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
 import { ArrowRight, Link2, Plus, Save, Trash2, Unlink } from "lucide-react";
 import {
   Alert,
@@ -12,7 +13,9 @@ import {
   SectionHeader,
   Textarea,
 } from "@/components/ui";
-import { MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, LINK_TYPE_LABELS } from "@/lib/muscleGroups";
+import { MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, LINK_TYPE_LABELS } from "@/lib/workout/muscleGroups.js";
+import { VisibilityPicker } from "@/components/plans/PlanVisibility";
+import { PlanPriceFields, planPricePayload } from "@/components/plans/PlanPriceFields";
 
 const INITIAL_EXERCISES = 6;
 const WEEK_DAYS = [3, 4, 5, 6];
@@ -48,12 +51,20 @@ function createDays(daysPerWeek) {
 }
 
 export default function NewWorkoutPlanPage() {
+  const { data: session } = useSession();
+  const isCoachUser = session?.user?.role === "COACH";
   const [form, setForm] = useState({
     title: "",
     goal: "",
     description: "",
     coachId: "",
     daysPerWeek: "3",
+    visibility: "PRIVATE",
+  });
+
+  const [price, setPrice] = useState({
+    isFree: false,
+    price: "",
   });
 
   const [days, setDays] = useState(() => createDays(3));
@@ -70,16 +81,30 @@ export default function NewWorkoutPlanPage() {
   useEffect(() => {
     let active = true;
 
+    // مدیر/منشی: فهرست همه‌ی مربی‌ها. مربی به /api/coaches دسترسی ندارد و
+    // فقط خودش را از /api/coach می‌گیرد (مثل صفحه‌های حضور و غیاب و برنامه‌ی کلاس‌ها).
     fetch("/api/coaches", { cache: "no-store" })
       .then(async (res) => {
+        if (res.status === 403) {
+          const own = await fetch("/api/coach", { cache: "no-store" });
+          const ownData = await own.json();
+          if (!own.ok) throw new Error(ownData.error || "خطا در دریافت اطلاعات مربی.");
+          return { coaches: ownData.coach ? [ownData.coach] : [] };
+        }
         const data = await res.json();
 
         if (!res.ok) {
           throw new Error(data.error || "خطا در دریافت فهرست مربی‌ها.");
         }
-
+        return data;
+      })
+      .then((data) => {
         if (active) {
-          setCoaches(Array.isArray(data.coaches) ? data.coaches : []);
+          const list = Array.isArray(data.coaches) ? data.coaches : [];
+          setCoaches(list);
+          if (list.length === 1) {
+            setForm((prev) => (prev.coachId ? prev : { ...prev, coachId: String(list[0].id) }));
+          }
         }
       })
       .catch((err) => {
@@ -292,6 +317,7 @@ export default function NewWorkoutPlanPage() {
       ...form,
       coachId: Number(form.coachId),
       daysPerWeek: Number(form.daysPerWeek),
+      ...planPricePayload(price),
 
       days: days.map((day) => ({
         dayNumber: day.dayNumber,
@@ -362,6 +388,33 @@ export default function NewWorkoutPlanPage() {
 
       <Card>
         <form onSubmit={submit} className="space-y-8">
+          {/* سطح دسترسی: خصوصی یا عمومی */}
+          <VisibilityPicker
+            value={form.visibility}
+            onChange={(value) => change("visibility", value)}
+            disabled={saving}
+          />
+
+                    {isCoachUser && (
+            (!coaches.find((item) => String(item.id) === String(form.coachId)) ||
+              coaches.find((item) => String(item.id) === String(form.coachId))?.workoutPlanPrice == null) && (
+              <p className="mb-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                قیمت پیش‌فرض برنامه تمرینی برای شما ثبت نشده است. ابتدا در{" "}
+                <a href="/coach" className="font-bold underline">
+                  تنظیمات مربی
+                </a>{" "}
+                قیمت را مشخص کنید.
+              </p>
+            )
+          )}
+
+          {!isCoachUser && (
+            <PlanPriceFields
+              value={price}
+              onChange={setPrice}
+              disabled={saving}
+            />
+          )}
           {/* اطلاعات اصلی برنامه */}
           <div className="grid gap-5 md:grid-cols-2">
             <Field label="نام برنامه" required>
@@ -387,7 +440,7 @@ export default function NewWorkoutPlanPage() {
                 onChange={(e) => change("coachId", e.target.value)}
                 required
                 disabled={loadingCoaches}
-                className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-bold outline-none transition focus:border-primary-500"
+                className="ui-field w-full px-3 py-2.5 text-sm"
               >
                 <option value="">
                   {loadingCoaches
@@ -408,7 +461,7 @@ export default function NewWorkoutPlanPage() {
                 value={form.daysPerWeek}
                 onChange={(e) => change("daysPerWeek", e.target.value)}
                 required
-                className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-bold outline-none transition focus:border-primary-500"
+                className="ui-field w-full px-3 py-2.5 text-sm"
               >
                 {WEEK_DAYS.map((count) => (
                   <option key={count} value={count}>
@@ -451,12 +504,12 @@ export default function NewWorkoutPlanPage() {
               {days.map((day, dayIndex) => (
                 <div
                   key={day.dayNumber}
-                  className="rounded-2xl border border-border bg-surface/40 p-5"
+                  className="ui-card p-5"
                 >
                   {/* عنوان روز */}
                   <div className="mb-5 flex items-center justify-between gap-3">
                     <div>
-                      <h2 className="text-base font-black text-text">
+                      <h2 className="text-base font-extrabold text-text">
                         روز {day.dayNumber}
                       </h2>
 
@@ -466,7 +519,7 @@ export default function NewWorkoutPlanPage() {
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className="rounded-full bg-primary-50 px-3 py-1 text-xs font-black text-primary-700">
+                      <span className="rounded-full bg-primary-50 px-3 py-1 text-xs font-extrabold text-primary-700">
                         {day.exercises.length} تمرین
                       </span>
 
@@ -476,7 +529,7 @@ export default function NewWorkoutPlanPage() {
                             type="button"
                             disabled={linkSelection.length < 2}
                             onClick={() => applyLink("SUPERSET")}
-                            className="rounded-lg bg-primary-600 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-primary-700 disabled:opacity-40"
+                            className="ui-btn ui-btn-primary px-2.5 py-1 text-[11px]"
                           >
                             سوپرست
                           </button>
@@ -484,14 +537,14 @@ export default function NewWorkoutPlanPage() {
                             type="button"
                             disabled={linkSelection.length < 2}
                             onClick={() => applyLink("DROPSET")}
-                            className="rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-amber-600 disabled:opacity-40"
+                            className="ui-btn ui-btn-premium px-2.5 py-1 text-[11px]"
                           >
                             دراپ‌ست
                           </button>
                           <button
                             type="button"
                             onClick={cancelLinkMode}
-                            className="rounded-lg border border-border px-2.5 py-1 text-[11px] font-bold text-text-muted"
+                            className="ui-btn px-2.5 py-1 text-[11px]"
                           >
                             انصراف
                           </button>
@@ -500,7 +553,7 @@ export default function NewWorkoutPlanPage() {
                         <button
                           type="button"
                           onClick={() => startLinkMode(dayIndex)}
-                          className="flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-[11px] font-bold text-text-muted transition hover:border-primary-300 hover:text-primary-700"
+                          className="ui-btn flex items-center gap-1 px-2.5 py-1 text-[11px]"
                         >
                           <Link2 size={13} />
                           لینک سوپرست/دراپ‌ست
@@ -535,12 +588,12 @@ export default function NewWorkoutPlanPage() {
                               />
                             )}
 
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-sm font-black text-primary-700">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-sm font-extrabold text-primary-700">
                               {exerciseIndex + 1}
                             </div>
 
                             <div>
-                              <h3 className="text-sm font-black text-text">
+                              <h3 className="text-sm font-extrabold text-text">
                                 تمرین {exerciseIndex + 1}
                               </h3>
 
@@ -550,7 +603,7 @@ export default function NewWorkoutPlanPage() {
                             </div>
 
                             {exercise.linkGroup && (
-                              <span className="flex items-center gap-1 rounded-full bg-primary-50 px-2.5 py-1 text-[11px] font-black text-primary-700">
+                              <span className="flex items-center gap-1 rounded-full bg-primary-50 px-2.5 py-1 text-[11px] font-extrabold text-primary-700">
                                 {LINK_TYPE_LABELS[exercise.linkType]} {groupNumbers[exercise.linkGroup]}
                                 <button
                                   type="button"
@@ -570,7 +623,7 @@ export default function NewWorkoutPlanPage() {
                               onClick={() =>
                                 removeExercise(dayIndex, exerciseIndex)
                               }
-                              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border text-text-muted transition hover:border-danger/30 hover:text-danger"
+                              className="ui-btn flex h-9 w-9 shrink-0 items-center justify-center"
                               aria-label="حذف تمرین"
                             >
                               <Trash2 size={16} />
@@ -604,7 +657,7 @@ export default function NewWorkoutPlanPage() {
                                     e.target.value
                                   )
                                 }
-                                className="w-36 shrink-0 rounded-xl border border-border bg-background px-2 text-xs font-bold outline-none transition focus:border-primary-500"
+                                className="ui-field w-36 shrink-0 px-2 text-xs"
                                 title="انتخاب از بانک حرکات"
                               >
                                 <option value="">انتخاب از بانک</option>
@@ -628,7 +681,7 @@ export default function NewWorkoutPlanPage() {
                                   e.target.value
                                 )
                               }
-                              className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-bold outline-none transition focus:border-primary-500"
+                              className="ui-field w-full px-3 py-2.5 text-sm"
                             >
                               <option value="">انتخاب نشده</option>
                               {MUSCLE_GROUPS.map((mg) => (

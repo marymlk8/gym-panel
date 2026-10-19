@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
+import { resolveCoachScope, coachOwnsMember, coachOwnsPeriod, coachPeriodScope } from "@/lib/auth/coachGuard";
+import { detectStaleCalc } from "@/lib/energy/staleCalc";
 
 function nullableNumber(value) {
   if (value === undefined || value === null || value === "") {
@@ -14,7 +16,7 @@ function nullableNumber(value) {
 
 // GET /api/body-measurements?memberId=3
 export async function GET(request) {
-  const __auth = await requireAuth(["ADMIN", "RECEPTION"]);
+  const __auth = await requireAuth(["ADMIN", "RECEPTION", "COACH"]);
 
   if (__auth.response) {
     return __auth.response;
@@ -34,6 +36,18 @@ export async function GET(request) {
         {
           status: 400,
         }
+      );
+    }
+
+    // مربی فقط شاگردهای کلاس‌های خودش را می‌بیند.
+    const scope = await resolveCoachScope(__auth.user);
+    if (scope.response) return scope.response;
+    const ownCoachId = scope.coachId;
+
+    if (ownCoachId && !(await coachOwnsMember(ownCoachId, memberId))) {
+      return NextResponse.json(
+        { error: "شاگرد موردنظر پیدا نشد." },
+        { status: 404 }
       );
     }
 
@@ -64,6 +78,10 @@ export async function GET(request) {
       await prisma.memberBodyMeasurement.findMany({
         where: {
           memberId,
+          // اندازه‌گیری‌های ثبت‌شده در کلاس‌های مربی دیگر برای این مربی مخفی است.
+          ...(ownCoachId
+            ? { tuitionPeriod: coachPeriodScope(ownCoachId) }
+            : {}),
         },
         orderBy: {
           createdAt: "desc",
@@ -105,7 +123,7 @@ export async function GET(request) {
 
 // POST /api/body-measurements
 export async function POST(request) {
-  const __auth = await requireAuth(["ADMIN", "RECEPTION"]);
+  const __auth = await requireAuth(["ADMIN", "RECEPTION", "COACH"]);
 
   if (__auth.response) {
     return __auth.response;
@@ -170,6 +188,7 @@ export async function POST(request) {
         select: {
           id: true,
           memberId: true,
+          classId: true,
         },
       });
 
@@ -192,6 +211,20 @@ export async function POST(request) {
         {
           status: 400,
         }
+      );
+    }
+
+    // مربی فقط برای دوره‌های کلاس‌های خودش اندازه‌گیری ثبت/ویرایش می‌کند.
+    const scope = await resolveCoachScope(__auth.user);
+    if (scope.response) return scope.response;
+
+    if (
+      scope.coachId &&
+      !(await coachOwnsPeriod(scope.coachId, tuitionPeriod.id))
+    ) {
+      return NextResponse.json(
+        { error: "این شاگرد در کلاس‌های شما نیست." },
+        { status: 403 }
       );
     }
 
@@ -238,6 +271,15 @@ export async function POST(request) {
           : String(body.note),
     };
 
+    // ثبت دوباره در همان دوره، ردیف قبلی را بازنویسی می‌کند. اگر وزن/چربی عوض شده باشد:
+    //  - عددهای محاسبه‌گر (bmr/tdee/target) که با داده‌ی قدیمی ساخته شده‌اند پاک می‌شوند (مبنا می‌ماند)
+    //  - تاریخ ردیف به امروز می‌رود تا روند وزن فاصله‌ی روزها را درست حساب کند
+    const existingRow = await prisma.memberBodyMeasurement.findUnique({
+      where: { memberId_tuitionPeriodId: { memberId, tuitionPeriodId } },
+      select: { weight: true, bodyFat: true },
+    });
+    const stale = detectStaleCalc(existingRow, data);
+
     const measurement =
       await prisma.memberBodyMeasurement.upsert({
         where: {
@@ -247,7 +289,11 @@ export async function POST(request) {
           },
         },
 
-        update: data,
+        update: {
+          ...data,
+          ...(stale.calcReset ?? {}),
+          ...(stale.weightChanged ? { createdAt: new Date() } : {}),
+        },
 
         create: {
           memberId,

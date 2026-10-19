@@ -55,18 +55,19 @@ function buildOccurrence(dateKey, startTime) {
 /**
  * اولین و دومین جلسه واقعی کلاس گروهی را از روی startDate و Schedule پیدا می‌کند.
  * startDate فقط تاریخ شروع دوره است و ساعت جلسه از ClassSchedule خوانده می‌شود.
+ *
+ * توجه: در این پروژه هیچ فرمی مقدار Class.startDate را ثبت نمی‌کند، پس این مقدار
+ * همیشه null است. به همین دلیل وقتی startDate خالی باشد، مبنای محاسبه را اولین
+ * زمان ثبت برنامه‌ی کلاس (createdAt قدیمی‌ترین Schedule) در نظر می‌گیریم؛ در غیر
+ * این صورت ثبت‌نام برای همه‌ی کلاس‌های گروهی همیشه با خطای «برنامه کامل نشده»
+ * مسدود می‌ماند، حتی اگر روز و ساعت کلاس کامل تنظیم شده باشد.
+ * همچنین جلسه‌ی اول لازم نیست دقیقاً روی روز هفته‌ی همان تاریخ مبنا بیفتد؛
+ * از تاریخ مبنا به جلو، بین روزهای واقعی برنامه‌ی کلاس می‌گردیم.
  */
 export function getGroupSessionStarts({ startDate, schedules }) {
-  if (!startDate || !Array.isArray(schedules) || schedules.length === 0) {
+  if (!Array.isArray(schedules) || schedules.length === 0) {
     return null;
   }
-
-  const courseStart = new Date(startDate);
-  if (Number.isNaN(courseStart.getTime())) return null;
-
-  const startLocal = getTehranCalendarDate(courseStart);
-  const startDateKey = dateKeyFromTehran(courseStart);
-  const firstDayOfWeek = projectDayOfWeek(courseStart);
 
   const validSchedules = schedules
     .map((schedule) => ({
@@ -86,30 +87,24 @@ export function getGroupSessionStarts({ startDate, schedules }) {
 
   if (validSchedules.length === 0) return null;
 
-  // جلسه اول باید دقیقاً در تاریخ startDate برگزار شود.
-  // روز جلسه اول نیز از خود تاریخ شروع دوره به دست می‌آید.
-  const firstDaySchedules = validSchedules
-    .filter((schedule) => schedule.dayOfWeek === firstDayOfWeek)
-    .sort((a, b) => a.startMinutes - b.startMinutes);
+  let baseDate = startDate ? new Date(startDate) : null;
+  if (!baseDate || Number.isNaN(baseDate.getTime())) {
+    const createdTimes = schedules
+      .map((schedule) => (schedule.createdAt ? new Date(schedule.createdAt) : null))
+      .filter((date) => date && !Number.isNaN(date.getTime()))
+      .map((date) => date.getTime());
 
-  if (firstDaySchedules.length === 0) return null;
+    if (!createdTimes.length) return null;
+    baseDate = new Date(Math.min(...createdTimes));
+  }
 
-  const firstSchedule = firstDaySchedules[0];
-  const firstSession = buildOccurrence(startDateKey, firstSchedule.startTime);
+  const baseLocal = getTehranCalendarDate(baseDate);
+  const occurrences = [];
 
-  if (!firstSession) return null;
-
-  // جلسه دوم = اولین occurrence بعد از جلسه اول در برنامه فعلی کلاس.
-  for (let offset = 1; offset <= 8; offset += 1) {
+  // اولین و دومین occurrence را از تاریخ مبنا به بعد، در بین روزهای واقعی برنامه، پیدا کن.
+  for (let offset = 0; offset <= 15 && occurrences.length < 2; offset += 1) {
     const candidateCalendar = new Date(
-      Date.UTC(
-        startLocal.year,
-        startLocal.month,
-        startLocal.day + offset,
-        12,
-        0,
-        0
-      )
+      Date.UTC(baseLocal.year, baseLocal.month, baseLocal.day + offset, 12, 0, 0)
     );
 
     const candidateDay = (candidateCalendar.getUTCDay() + 1) % 7;
@@ -122,18 +117,21 @@ export function getGroupSessionStarts({ startDate, schedules }) {
       .sort((a, b) => a.startMinutes - b.startMinutes);
 
     for (const schedule of daySchedules) {
-      const candidate = buildOccurrence(candidateDateKey, schedule.startTime);
-      if (candidate && candidate > firstSession) {
-        return {
-          firstSession,
-          firstScheduleId: firstSchedule.id,
-          secondSession: candidate,
-        };
-      }
+      const occurrence = buildOccurrence(candidateDateKey, schedule.startTime);
+      if (!occurrence || occurrence < baseDate) continue;
+
+      occurrences.push({ time: occurrence, scheduleId: schedule.id });
+      if (occurrences.length === 2) break;
     }
   }
 
-  return null;
+  if (occurrences.length < 2) return null;
+
+  return {
+    firstSession: occurrences[0].time,
+    firstScheduleId: occurrences[0].scheduleId,
+    secondSession: occurrences[1].time,
+  };
 }
 
 export async function getGroupEnrollmentCutoff(prisma, classId) {
@@ -148,6 +146,7 @@ export async function getGroupEnrollmentCutoff(prisma, classId) {
           id: true,
           dayOfWeek: true,
           startTime: true,
+          createdAt: true,
         },
       },
     },

@@ -3,8 +3,13 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
+import { handleApiError } from "@/lib/api/response";
+import { quotePlan } from "@/lib/planPurchases";
 import { getGroupEnrollmentCutoff } from "@/lib/groupEnrollment";
+import { resolveDiscountCode } from "@/lib/discountCodes";
 import { planTuitionPeriod } from "@/lib/tuitionPeriods";
+import { ITEM_TYPES, buildTuitionItems, normalizeMoney, resolveShareRule, toNum } from "@/lib/tuitionShare";
+import { getClubSetting } from "@/lib/clubSettings";
 
 export async function GET(request) {
   const __auth = await requireAuth(["ADMIN", "RECEPTION"]);
@@ -128,6 +133,32 @@ export async function GET(request) {
             },
           },
 
+          items: {
+            select: {
+              id: true,
+              type: true,
+              amount: true,
+              sharePercent: true,
+              coachShareAmount: true,
+              // برنامه‌ی اختصاص‌یافته بابت این ردیف (خرید مستقل برنامه)
+              workoutPlan: { select: { id: true, title: true } },
+              nutritionPlan: { select: { id: true, title: true } },
+            },
+            orderBy: { id: "asc" },
+          },
+
+          discountCode: {
+            select: {
+              id: true,
+              code: true,
+              type: true,
+              value: true,
+              bearer: true,
+              coachId: true,
+              coach: { select: { id: true, firstname: true, lastname: true } },
+            },
+          },
+
           tuitionPeriods: {
             select: {
               id: true,
@@ -139,6 +170,9 @@ export async function GET(request) {
               totalSessions: true,
               usedSessions: true,
               isActive: true,
+              // خریدهای مستقلِ قدیمی: برنامه از راه دوره‌ی بدون کلاس وصل شده
+              workoutPlans: { select: { id: true, title: true } },
+              nutritionPlans: { select: { id: true, title: true } },
             },
 
             orderBy: {
@@ -194,6 +228,7 @@ export async function POST(request) {
     const data = await request.json();
 
     const { memberId, classId, paymentMethod, note } = data;
+    const discountCodeInput = typeof data.discountCode === "string" ? data.discountCode.trim() : "";
 
     // پیش‌فرض: جلسات باقی‌مانده به دوره‌ی جدید منتقل شود.
     // فقط با false صریح از بین می‌رود.
@@ -275,6 +310,52 @@ export async function POST(request) {
       );
     }
 
+    // ------------------------------------------------------
+    // برنامه‌های اضافه (هزینه‌ی جدا): قیمت و درصد سهم همیشه از پروفایل مربیِ کلاس خوانده می‌شود
+    // (مبلغ دستی پذیرفته نمی‌شود).
+    // ------------------------------------------------------
+    const coachFinance = await prisma.coach.findUnique({
+      where: { id: selectedClass.coachId },
+      select: {
+        classShareType: true,
+        classShareValue: true,
+        planShareType: true,
+        planShareValue: true,
+        workoutPlanPrice: true,
+        nutritionPlanPrice: true,
+      },
+    });
+
+    // سهم باشگاه (تنظیمات مدیر) — قانون نهایی هر مسیر پایین‌تر با resolveShareRule مشخص می‌شود.
+    const clubSetting = await getClubSetting(prisma);
+
+    const PLAN_LABELS = {
+      [ITEM_TYPES.WORKOUT_PLAN]: "برنامه تمرینی",
+      [ITEM_TYPES.NUTRITION_PLAN]: "برنامه غذایی",
+    };
+    const requestedPlans = [];
+    const seenPlanTypes = new Set();
+
+    for (const raw of Array.isArray(data.plans) ? data.plans : []) {
+      const type = raw?.type;
+
+      if (!PLAN_LABELS[type]) {
+        return NextResponse.json({ error: "نوع برنامه‌ی انتخاب‌شده معتبر نیست." }, { status: 400 });
+      }
+
+      if (seenPlanTypes.has(type)) continue;
+      seenPlanTypes.add(type);
+
+      // قیمت «فقط» از پروفایل مربیِ کلاس خوانده می‌شود؛ هر price ارسالی از کلاینت نادیده گرفته می‌شود.
+      // همان قانون صفحه‌ی فروش برنامه (quotePlan): اگر قیمت یا سهم تعریف نشده باشد، ثبت انجام نمی‌شود.
+      const quote = await quotePlan(prisma, { coachId: selectedClass.coachId, type });
+      if (!quote.ok) {
+        return NextResponse.json({ error: quote.error, code: quote.code }, { status: quote.status });
+      }
+
+      requestedPlans.push({ type, price: quote.price });
+    }
+
     const normalizedPaymentMethod = ["CASH", "ONLINE", "POS"].includes(paymentMethod)
       ? paymentMethod
       : "CASH";
@@ -354,16 +435,76 @@ export async function POST(request) {
         // ------------------------------------------------------
         // ثبت رکورد شهریه
         // ------------------------------------------------------
+        // کد تخفیف همیشه سمت سرور و داخل همین تراکنش محاسبه و مصرف می‌شود.
+        const discount = await resolveDiscountCode(tx, {
+          code: discountCodeInput,
+          classId: parsedClassId,
+          amount,
+        });
+
+        if (!discount.ok) {
+          const discountError = new Error(discount.error);
+          discountError.isDiscountError = true;
+          throw discountError;
+        }
+
+        if (discount.discountCode) {
+          // شرط maxUses هنگام مصرف هم چک می‌شود تا دو پرداخت هم‌زمان از سقف رد نشوند.
+          const consumed = await tx.discountCode.updateMany({
+            where: {
+              id: discount.discountCode.id,
+              isActive: true,
+              ...(discount.discountCode.maxUses != null
+                ? { usedCount: { lt: discount.discountCode.maxUses } }
+                : {}),
+            },
+            data: { usedCount: { increment: 1 } },
+          });
+
+          if (consumed.count !== 1) {
+            const discountError = new Error("ظرفیت استفاده از این کد تخفیف تکمیل شده است.");
+            discountError.isDiscountError = true;
+            throw discountError;
+          }
+        }
+
+        // ریز اقلام + سهم مربی (snapshot). Tuition.amount جمع کل می‌ماند.
+        const breakdown = buildTuitionItems({
+          grossClassAmount: amount,
+          finalClassAmount: discount.finalAmount,
+          coachDiscountAmount: discount.coachDiscountAmount || 0,
+          classRule: resolveShareRule({
+            coachType: coachFinance?.classShareType,
+            coachValue: coachFinance?.classShareValue,
+            clubType: clubSetting.classShareType,
+            clubValue: clubSetting.classShareValue,
+          }),
+          planRule: resolveShareRule({
+            coachType: coachFinance?.planShareType,
+            coachValue: coachFinance?.planShareValue,
+            clubType: clubSetting.planShareType,
+            clubValue: clubSetting.planShareValue,
+          }),
+          plans: requestedPlans,
+        });
+
         const tuition = await tx.tuition.create({
           data: {
             memberId: parsedMemberId,
             classId: parsedClassId,
             coachId: selectedClass.coachId,
-            amount,
+            amount: breakdown.total,
+            discountCodeId: discount.discountCode ? discount.discountCode.id : null,
+            discountAmount: discount.discountAmount,
+            discountCoachAmount: discount.coachDiscountAmount || 0,
             paidAt,
             paymentMethod: normalizedPaymentMethod,
             note: typeof note === "string" && note.trim() ? note.trim() : null,
           },
+        });
+
+        await tx.tuitionItem.createMany({
+          data: breakdown.items.map((item) => ({ ...item, tuitionId: tuition.id })),
         });
 
         // ------------------------------------------------------
@@ -451,7 +592,9 @@ export async function POST(request) {
       { status: 201 }
     );
   } catch (error) {
-    console.error("POST /api/tuitions error:", error);
+    if (error?.isDiscountError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
 
     // تداخل تراکنش Prisma (Serializable)
     if (error?.code === "P2034") {
@@ -461,12 +604,7 @@ export async function POST(request) {
       );
     }
 
-    return NextResponse.json(
-      {
-        error: "خطا در ثبت شهریه",
-        details: process.env.NODE_ENV === "development" ? error.message : undefined,
-      },
-      { status: 500 }
-    );
+    // جزئیات فنی (نام جدول/ستون) فقط در development برگردانده می‌شود.
+    return handleApiError(error, "خطا در ثبت شهریه", "POST /api/tuitions error:");
   }
 }

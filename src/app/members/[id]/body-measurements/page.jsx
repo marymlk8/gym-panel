@@ -94,21 +94,21 @@ return measurement?.createdAt || measurement?.tuitionPeriod?.startDate;
 }
 
 function StatCard({ icon: Icon, label, value, description }) {
-return ( <Card className="p-5"> <div className="flex items-start justify-between gap-4"> <div> <div className="text-sm text-slate-500">{label}</div>
+return ( <Card className="p-5"> <div className="flex items-start justify-between gap-4"> <div> <div className="text-sm text-neutral-500">{label}</div>
 
 
-      <div className="mt-2 text-2xl font-bold text-slate-900">
+      <div className="mt-2 text-2xl font-bold text-neutral-900">
         {value}
       </div>
 
       {description ? (
-        <div className="mt-1 text-xs text-slate-500">
+        <div className="mt-1 text-xs text-neutral-500">
           {description}
         </div>
       ) : null}
     </div>
 
-    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
+    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-neutral-100 text-neutral-600">
       <Icon size={20} />
     </div>
   </div>
@@ -119,10 +119,10 @@ return ( <Card className="p-5"> <div className="flex items-start justify-between
 }
 
 function MiniStat({ label, value }) {
-return ( <div className="rounded-xl border border-slate-200 bg-slate-50 p-4"> <div className="text-xs text-slate-500">{label}</div>
+return ( <div className="ui-card-muted p-4"> <div className="text-xs text-neutral-500">{label}</div>
 
 
-  <div className="mt-1 text-base font-bold text-slate-900">
+  <div className="mt-1 text-base font-bold text-neutral-900">
     {value}
   </div>
 </div>
@@ -352,7 +352,7 @@ return ( <div className="space-y-6"> <SectionHeader
 
 
     <Card className="p-8">
-      <div className="text-center text-sm text-slate-500">
+      <div className="text-center text-sm text-neutral-500">
         در حال بارگذاری...
       </div>
     </Card>
@@ -365,22 +365,22 @@ return ( <div className="space-y-6"> <SectionHeader
 return ( <div className="space-y-6">
 {/* Header */} <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between"> <div className="flex items-start gap-3">
 <Link
-href={`/members/${memberId}`}
-className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50"
+href={`/members/${memberId}?tab=body`}
+className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-[var(--surface)] text-neutral-600 transition hover:bg-neutral-50"
 title="بازگشت به صفحه شاگرد"
 > <ArrowRight size={18} /> </Link>
 
 
       <div>
-        <div className="text-sm text-slate-500">
+        <div className="text-sm text-neutral-500">
           {memberName}
         </div>
 
-        <h1 className="mt-1 text-2xl font-bold text-slate-900">
+        <h1 className="mt-1 text-2xl font-bold text-neutral-900">
           اندازه‌گیری بدنی
         </h1>
 
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-neutral-500">
           بررسی روند تغییرات بدنی شاگرد در دوره‌های مختلف
         </p>
       </div>
@@ -404,15 +404,15 @@ title="بازگشت به صفحه شاگرد"
   {!latestMeasurement ? (
     <Card className="p-10">
       <div className="mx-auto max-w-md text-center">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-neutral-100 text-neutral-500">
           <Ruler size={26} />
         </div>
 
-        <h2 className="mt-4 text-lg font-bold text-slate-900">
+        <h2 className="mt-4 text-lg font-bold text-neutral-900">
           هنوز اندازه‌گیری بدنی ثبت نشده است
         </h2>
 
-        <p className="mt-2 text-sm leading-6 text-slate-500">
+        <p className="mt-2 text-sm leading-6 text-neutral-500">
           برای این شاگرد هنوز هیچ رکوردی ثبت نشده است.
           اولین اندازه‌گیری را ثبت کنید تا روند تغییرات
           بدنی او در این صفحه قابل مشاهده باشد.
@@ -432,19 +432,19 @@ title="بازگشت به صفحه شاگرد"
     <>
       {/* Latest Measurement */}
       <Card className="overflow-hidden">
-        <div className="border-b border-slate-200 px-5 py-4">
+        <div className="border-b border-neutral-200 px-5 py-4">
           <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="font-bold text-slate-900">
+              <h2 className="font-bold text-neutral-900">
                 آخرین اندازه‌گیری
               </h2>
 
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-neutral-500">
                 {getPeriodTitle(latestMeasurement)}
               </p>
             </div>
 
-            <div className="flex items-center gap-2 text-xs text-slate-500">
+            <div className="flex items-center gap-2 text-xs text-neutral-500">
               <CalendarDays size={15} />
 
               {formatDate(
@@ -535,11 +535,11 @@ title="بازگشت به صفحه شاگرد"
       {/* Weight Chart */}
       <Card className="p-5">
         <div className="mb-5">
-          <h2 className="font-bold text-slate-900">
+          <h2 className="font-bold text-neutral-900">
             روند وزن
           </h2>
 
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-neutral-500">
             تغییرات وزن در دوره‌های ثبت‌شده
           </p>
         </div>
@@ -554,11 +554,11 @@ title="بازگشت به صفحه شاگرد"
       {/* Body Fat Chart */}
       <Card className="p-5">
         <div className="mb-5">
-          <h2 className="font-bold text-slate-900">
+          <h2 className="font-bold text-neutral-900">
             روند چربی بدن
           </h2>
 
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-neutral-500">
             تغییرات درصد چربی بدن در دوره‌های ثبت‌شده
           </p>
         </div>
@@ -573,11 +573,11 @@ title="بازگشت به صفحه شاگرد"
       {/* BMI Chart */}
       <Card className="p-5">
         <div className="mb-5">
-          <h2 className="font-bold text-slate-900">
+          <h2 className="font-bold text-neutral-900">
             روند BMI
           </h2>
 
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-neutral-500">
             تغییرات BMI در دوره‌های ثبت‌شده
           </p>
         </div>
@@ -591,13 +591,13 @@ title="بازگشت به صفحه شاگرد"
 
       {/* History */}
       <Card className="overflow-hidden">
-        <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 border-b border-neutral-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="font-bold text-slate-900">
+            <h2 className="font-bold text-neutral-900">
               دوره‌های اندازه‌گیری
             </h2>
 
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-neutral-500">
               {sortedMeasurements.length.toLocaleString(
                 "fa-IR"
               )}{" "}
@@ -606,7 +606,7 @@ title="بازگشت به صفحه شاگرد"
           </div>
 
           <div className="flex items-center gap-2 text-sm">
-            <span className="text-slate-500">
+            <span className="text-neutral-500">
               نمایش در هر صفحه:
             </span>
 
@@ -616,7 +616,7 @@ title="بازگشت به صفحه شاگرد"
                 setPage(1);
                 setPageSize(Number(event.target.value));
               }}
-              className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-400"
+              className="ui-field h-9 px-3 text-sm"
             >
               {PAGE_SIZE_OPTIONS.map((size) => (
                 <option key={size} value={size}>
@@ -628,9 +628,9 @@ title="بازگشت به صفحه شاگرد"
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[700px] text-sm">
+          <table className="ui-table w-full min-w-[700px] text-sm">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-right text-xs text-slate-500">
+              <tr className="border-b border-neutral-200 bg-neutral-50 text-right text-xs text-neutral-500">
                 <th className="px-5 py-3 font-medium">
                   دوره
                 </th>
@@ -662,13 +662,13 @@ title="بازگشت به صفحه شاگرد"
                 (measurement) => (
                   <tr
                     key={measurement.id}
-                    className="border-b border-slate-100 last:border-0 hover:bg-slate-50/70"
+                    className="border-b border-neutral-100 last:border-0 hover:bg-neutral-50/70"
                   >
-                    <td className="px-5 py-4 font-medium text-slate-900">
+                    <td className="px-5 py-4 font-medium text-neutral-900">
                       {getPeriodTitle(measurement)}
                     </td>
 
-                    <td className="px-5 py-4 text-slate-600">
+                    <td className="px-5 py-4 text-neutral-600">
                       {formatDate(
                         getMeasurementDate(
                           measurement
@@ -676,21 +676,21 @@ title="بازگشت به صفحه شاگرد"
                       )}
                     </td>
 
-                    <td className="px-5 py-4 text-slate-700">
+                    <td className="px-5 py-4 text-neutral-700">
                       {formatNumber(
                         measurement.weight,
                         " kg"
                       )}
                     </td>
 
-                    <td className="px-5 py-4 text-slate-700">
+                    <td className="px-5 py-4 text-neutral-700">
                       {formatNumber(
                         measurement.bodyFat,
                         " %"
                       )}
                     </td>
 
-                    <td className="px-5 py-4 text-slate-700">
+                    <td className="px-5 py-4 text-neutral-700">
                       {formatNumber(
                         measurement.bmi
                       )}
@@ -701,7 +701,7 @@ title="بازگشت به صفحه شاگرد"
 
 <Link
   href={`/body-measurements/${measurement.id}`}
-  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+  className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-[var(--surface)] px-3 py-2 text-xs font-medium text-neutral-700 transition hover:bg-neutral-50"
 >
   <Eye size={15} />
   مشاهده
@@ -719,8 +719,8 @@ title="بازگشت به صفحه شاگرد"
         </div>
 
         {totalPages > 1 ? (
-          <div className="flex flex-col gap-3 border-t border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="text-xs text-slate-500">
+          <div className="flex flex-col gap-3 border-t border-neutral-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="text-xs text-neutral-500">
               صفحه{" "}
               {currentPage.toLocaleString("fa-IR")} از{" "}
               {totalPages.toLocaleString("fa-IR")}
@@ -735,7 +735,7 @@ title="بازگشت به صفحه شاگرد"
                     Math.max(1, value - 1)
                   )
                 }
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                className="ui-btn flex h-9 w-9 items-center justify-center"
                 title="صفحه قبل"
               >
                 <ChevronRight size={17} />
@@ -777,7 +777,7 @@ title="بازگشت به صفحه شاگرد"
                         className="flex items-center gap-1"
                       >
                         {showDots ? (
-                          <span className="px-1 text-slate-400">
+                          <span className="px-1 text-neutral-400">
                             ...
                           </span>
                         ) : null}
@@ -790,8 +790,8 @@ title="بازگشت به صفحه شاگرد"
                           className={`flex h-9 min-w-9 items-center justify-center rounded-lg border px-2 text-xs transition ${
                             pageNumber ===
                             currentPage
-                              ? "border-slate-900 bg-slate-900 text-white"
-                              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                              ? "border-neutral-900 bg-neutral-900 text-white"
+                              : "border-neutral-200 bg-[var(--surface)] text-neutral-600 hover:bg-neutral-50"
                           }`}
                         >
                           {pageNumber.toLocaleString(
@@ -816,7 +816,7 @@ title="بازگشت به صفحه شاگرد"
                     )
                   )
                 }
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                className="ui-btn flex h-9 w-9 items-center justify-center"
                 title="صفحه بعد"
               >
                 <ChevronLeft size={17} />
@@ -846,7 +846,7 @@ const value = Number(item?.[valueKey]);
 
 
 if (validData.length === 0) {
-return ( <div className="flex h-56 items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-sm text-slate-500">
+return ( <div className="flex h-56 items-center justify-center rounded-xl border border-dashed border-neutral-200 bg-neutral-50 text-sm text-neutral-500">
 برای نمایش نمودار، حداقل یک مقدار معتبر ثبت شده لازم است. </div>
 );
 }
@@ -856,12 +856,12 @@ const value = Number(validData[0][valueKey]);
 
 
 return (
-  <div className="flex h-56 flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50">
-    <div className="text-3xl font-bold text-slate-900">
+  <div className="ui-card-muted flex h-56 flex-col items-center justify-center">
+    <div className="text-3xl font-bold text-neutral-900">
       {formatNumber(value, suffix)}
     </div>
 
-    <div className="mt-2 text-xs text-slate-500">
+    <div className="mt-2 text-xs text-neutral-500">
       فقط یک رکورد برای رسم روند وجود دارد.
     </div>
   </div>
@@ -936,7 +936,7 @@ ratio *
               y1={y}
               y2={y}
               stroke="currentColor"
-              className="text-slate-200"
+              className="text-neutral-200"
               strokeWidth="1"
             />
           );
@@ -947,7 +947,7 @@ ratio *
         d={path}
         fill="none"
         stroke="currentColor"
-        className="text-slate-900"
+        className="text-neutral-900"
         strokeWidth="3"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -960,14 +960,14 @@ ratio *
             cy={point.y}
             r="5"
             fill="currentColor"
-            className="text-slate-900"
+            className="text-neutral-900"
           />
 
           <text
             x={point.x}
             y={point.y - 12}
             textAnchor="middle"
-            className="fill-slate-700 text-[11px]"
+            className="fill-neutral-700 text-[11px]"
           >
             {formatNumber(
               point.value,
@@ -979,7 +979,7 @@ ratio *
             x={point.x}
             y={height - 8}
             textAnchor="middle"
-            className="fill-slate-400 text-[10px]"
+            className="fill-neutral-400 text-[11px]"
           >
             {formatDate(point.date)}
           </text>

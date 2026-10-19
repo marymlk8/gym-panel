@@ -1,7 +1,13 @@
-export default function Card({ children, className = "", padding = "p-5 sm:p-7" }) {
+export default function Card({
+  children,
+  className = "",
+  padding = "p-5",
+  as: Tag = "section",
+  interactive = false,
+}) {
   return (
-    <section className={`ui-card ${padding} ${className}`}>
+    <Tag className={`ui-card ${interactive ? "ui-card-interactive" : ""} ${padding} ${className}`}>
       {children}
-    </section>
+    </Tag>
   );
 }

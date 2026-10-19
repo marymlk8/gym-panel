@@ -6,7 +6,6 @@ import {
   normalizeTime,
   isValidTime,
   hasTimeOverlap,
-  hasCoachWideConflict,
 } from "@/lib/classSchedule";
 import { SEMI_PRIVATE_SLOT_CAPACITY } from "@/lib/classConstants";
 
@@ -168,21 +167,6 @@ export async function POST(req, { params }) {
     // ==================================================
     if (classData.type === "GROUP") {
       const schedule = await runSerializable(async (tx) => {
-        const coachConflict = await hasCoachWideConflict(tx, {
-          coachId: classData.coachId,
-          dayOfWeek,
-          startTime,
-          endTime,
-          excludeClassId: classId,
-        });
-
-        if (coachConflict) {
-          throw apiErrorSignal(
-            "این بازه زمانی با برنامه دیگری از همین مربی تداخل دارد",
-            409
-          );
-        }
-
         const existingSchedules = await tx.classSchedule.findMany({
           where: { classId, dayOfWeek },
           select: { id: true, startTime: true, endTime: true },
@@ -225,21 +209,6 @@ export async function POST(req, { params }) {
       }
 
       const schedule = await runSerializable(async (tx) => {
-        const coachConflict = await hasCoachWideConflict(tx, {
-          coachId: classData.coachId,
-          dayOfWeek,
-          startTime,
-          endTime,
-          excludeClassId: classId,
-        });
-
-        if (coachConflict) {
-          throw apiErrorSignal(
-            "این بازه زمانی با برنامه دیگری از همین مربی تداخل دارد",
-            409
-          );
-        }
-
         const existingSchedules = await tx.memberSchedule.findMany({
           where: { classId, dayOfWeek },
           select: { id: true, memberId: true, startTime: true, endTime: true },
@@ -305,21 +274,6 @@ export async function POST(req, { params }) {
       }
 
       const schedule = await runSerializable(async (tx) => {
-        const coachConflict = await hasCoachWideConflict(tx, {
-          coachId: classData.coachId,
-          dayOfWeek,
-          startTime,
-          endTime,
-          excludeClassId: classId,
-        });
-
-        if (coachConflict) {
-          throw apiErrorSignal(
-            "این بازه زمانی با برنامه دیگری از همین مربی تداخل دارد",
-            409
-          );
-        }
-
         const sameSlot = await tx.memberSchedule.findMany({
           where: { classId, dayOfWeek, startTime, endTime },
           select: { id: true, memberId: true, enrollmentId: true },

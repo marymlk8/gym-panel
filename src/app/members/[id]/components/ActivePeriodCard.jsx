@@ -196,7 +196,7 @@ export default function ActivePeriodCard({
                   تاریخ دوره
               ================================================= */}
 
-              <div className="bg-white/70 border border-accent-100 rounded-xl p-3 mb-4">
+              <div className="ui-card p-3 mb-4">
                 <p className="text-sm text-neutral-500 mb-1">
                   بازه دوره
                 </p>
@@ -222,7 +222,7 @@ export default function ActivePeriodCard({
 
                 {/* جلسات استفاده شده */}
 
-                <div className="bg-white/80 border border-danger-200 p-3 rounded-2xl text-center shadow-sm">
+                <div className="ui-card p-3 text-center">
                   <p className="text-danger-800 font-medium mb-1">
                     جلسات استفاده‌شده
                   </p>
@@ -242,7 +242,7 @@ export default function ActivePeriodCard({
 
                 {/* جلسات باقی مانده */}
 
-                <div className="bg-white/80 border border-success-200 p-3 rounded-2xl text-center shadow-sm">
+                <div className="ui-card p-3 text-center">
                   <p className="text-success-700 font-medium mb-1">
                     جلسات باقی‌مانده
                   </p>
@@ -256,7 +256,7 @@ export default function ActivePeriodCard({
 
                 {/* وضعیت */}
 
-                <div className="bg-white/80 border border-info-200 p-3 rounded-2xl text-center shadow-sm">
+                <div className="ui-card p-3 text-center">
                   <p className="text-info-700 font-medium mb-1">
                     وضعیت
                   </p>

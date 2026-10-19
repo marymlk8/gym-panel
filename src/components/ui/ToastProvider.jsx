@@ -34,7 +34,7 @@ export default function ToastProvider({ children }) {
       {children}
       <div dir="rtl" className="pointer-events-none fixed inset-x-4 bottom-5 z-[100] flex flex-col items-end gap-3 sm:left-auto sm:right-5 sm:w-[360px]">
         {items.map(item => (
-          <div key={item.id} className={`pointer-events-auto w-full rounded-2xl border bg-white px-4 py-3 text-sm font-bold shadow-xl ${item.type === "success" ? "border-success-200 text-success-700" : item.type === "error" ? "border-danger-200 text-danger-700" : "border-neutral-200 text-neutral-700"}`}>
+          <div key={item.id} className={`pointer-events-auto w-full rounded-2xl border bg-[var(--surface)] px-4 py-3 text-sm font-bold shadow-xl ${item.type === "success" ? "border-success-200 text-success-700" : item.type === "error" ? "border-danger-200 text-danger-700" : "border-neutral-200 text-neutral-700"}`}>
             {item.message}
           </div>
         ))}
