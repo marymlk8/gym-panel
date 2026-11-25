@@ -24,6 +24,7 @@ import { formatPersianNumber, formatPersianDate } from "@/lib/formatters";
 import { Badge, Card } from "@/components/ui";
 import { PaymentMethodBadge, StatCard } from "@/components/payments/PaymentUi";
 import DiscountCodeBadge from "@/components/payments/DiscountCodeBadge";
+import DebtorsBanner from "@/components/payments/DebtorsBanner";
 
 const paymentMethodLabels = {
   CASH: "نقدی",
@@ -120,9 +121,30 @@ function getFullName(person) {
 }
 
 function PaymentStatusBadge({ payment }) {
-  if (payment?.deletedAt) return <Badge variant="danger">حذف‌شده</Badge>;
-  if (payment?.editedAt) return <Badge variant="warning">ویرایش‌شده</Badge>;
-  return null;
+  const status = payment?.deletedAt ? (
+    <Badge variant="danger">حذف‌شده</Badge>
+  ) : payment?.editedAt ? (
+    <Badge variant="warning">ویرایش‌شده</Badge>
+  ) : null;
+
+  // شهریه قسطی: قسط چندم و وضعیت قسط دوم
+  const installment = payment?.installmentNo ? (
+    <Badge variant="premium">
+      {`قسط ${payment.installmentNo} از ۲`}
+      {payment.installmentNo === 1 && payment.installmentPlan?.status === "ACTIVE"
+        ? " · قسط دوم باقی‌مانده"
+        : ""}
+    </Badge>
+  ) : null;
+
+  if (!status && !installment) return null;
+
+  return (
+    <>
+      {installment}
+      {status}
+    </>
+  );
 }
 
 
@@ -778,6 +800,9 @@ const stats = useMemo(() => {
             </button>
           </div>
         </div>
+
+        {/* بدهکاران و مهلت‌گیرنده‌ها: لیست جدا (مهلت پرداخت + اقساط معوق) */}
+        <DebtorsBanner />
 
         {/* Error */}
         {error && (

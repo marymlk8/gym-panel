@@ -43,3 +43,4 @@ gym_panel_backup_before_migration.sql
 
 # User-uploaded files
 public/uploads/
+*.zip

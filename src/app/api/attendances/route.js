@@ -4,6 +4,7 @@ import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
  import { auth } from "@/lib/auth/auth";
 import { reconcileSessionOnStatusChange } from "@/lib/attendanceSession";
+import { noBlockingInstallmentWhere } from "@/lib/installments";
 
 moment.loadPersian({ dialect: "persian-modern", usePersianDigits: false });
 
@@ -226,6 +227,8 @@ export async function GET(request) {
             isActive: true,
             startDate: { lte: dateRange.end },
             endDate: { gte: dateRange.start },
+            // قسط معوقِ از مهلت گذشته حضور را می‌بندد
+            ...noBlockingInstallmentWhere(),
           },
           orderBy: { startDate: "desc" },
         })
@@ -598,6 +601,8 @@ export async function POST(request) {
             endDate: {
               gte: dateRange.start,
             },
+            // قسط معوقِ از مهلت گذشته حضور را می‌بندد
+            ...noBlockingInstallmentWhere(),
           },
           orderBy: {
             startDate: "desc",

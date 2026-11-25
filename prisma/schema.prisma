@@ -49,7 +49,7 @@ model Member {
   workoutPlans     MemberWorkoutPlan[]
   tuitions         Tuition[]
   tuitionPeriods   TuitionPeriod[]
-
+installmentPlans TuitionInstallmentPlan[]
   @@index([phone])
   @@index([lastname, firstname])
 }
@@ -78,7 +78,7 @@ model Coach {
   planShareValue     Decimal?
   workoutPlanPrice   Decimal? // قیمت پیش‌فرض برنامه‌ی تمرینی این مربی (تومان)
   nutritionPlanPrice Decimal? // قیمت پیش‌فرض برنامه‌ی غذایی این مربی (تومان)
-
+ installmentPlans TuitionInstallmentPlan[]
   classes                Class[]
   memberWorkoutPlans     MemberWorkoutPlan[]
   tuitions               Tuition[]
@@ -110,7 +110,7 @@ model Class {
   tuitions             Tuition[]
   tuitionPeriods       TuitionPeriod[]
   workoutPlanTemplates WorkoutPlanTemplate[]
-
+installmentPlans TuitionInstallmentPlan[]
   @@index([coachId])
   @@index([type])
 }
@@ -216,6 +216,10 @@ model Tuition {
   editedAt            DateTime?
   // چه کسی پرداخت را حذف کرد (ردپای مالی)
   deletedById         Int?
+  installmentPlanId   Int?
+  installmentPlan     TuitionInstallmentPlan? @relation(fields: [installmentPlanId], references: [id])
+  installmentNo       Int?                     // ۱ یا ۲؛ null = پرداخت عادی
+  @@index([installmentPlanId])
 
   deletedBy      User?              @relation("TuitionDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
   auditLogs      TuitionAuditLog[]
@@ -262,7 +266,53 @@ model TuitionAuditLog {
   @@index([userId])
   @@index([createdAt])
 }
+model TuitionPeriodGrace {
+  id              Int           @id @default(autoincrement())
+  tuitionPeriodId Int
+  days            Int
+  graceUntil      DateTime
+  settledAt       DateTime?
+  createdById     Int?
+  createdAt       DateTime      @default(now())
 
+  tuitionPeriod TuitionPeriod @relation(fields: [tuitionPeriodId], references: [id], onDelete: Cascade)
+  createdBy     User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([tuitionPeriodId])
+}
+
+model TuitionInstallmentPlan {
+  id             Int  @id @default(autoincrement())
+  memberId       Int
+  classId        Int
+  coachId        Int
+  tuitionPeriodId Int?
+
+  totalAmount               Decimal  @db.Decimal(12, 0)
+  secondAmount              Decimal  @db.Decimal(12, 0)
+  secondCoachShare          Decimal  @db.Decimal(12, 0)
+  secondSharePercent        Decimal? @db.Decimal(5, 2)
+  secondDiscountAmount      Decimal  @default(0) @db.Decimal(12, 0)
+  secondDiscountCoachAmount Decimal  @default(0) @db.Decimal(12, 0)
+  discountCodeId            Int?
+
+  dueDate     DateTime
+  status      String    @default("ACTIVE") // ACTIVE | COMPLETED | CANCELLED
+  settledAt   DateTime?
+  createdById Int?
+  createdAt   DateTime  @default(now())
+
+  member        Member         @relation(fields: [memberId], references: [id])
+  class         Class          @relation(fields: [classId], references: [id])
+  coach         Coach          @relation(fields: [coachId], references: [id])
+  tuitionPeriod TuitionPeriod? @relation(fields: [tuitionPeriodId], references: [id], onDelete: SetNull)
+  createdBy     User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  tuitions      Tuition[]
+
+  @@index([memberId, classId, status])
+  @@index([status, dueDate])
+  @@index([tuitionPeriodId])
+}
 // ریز اقلام هر پرداخت. Tuition.amount همان «جمع کل» می‌ماند تا گزارش‌های قبلی نشکنند.
 // درصد و مبلغ سهم مربی در لحظه‌ی ثبت ذخیره می‌شود (snapshot)؛ تغییر بعدی درصدها
 // روی پرداخت‌های قبلی اثری ندارد.
@@ -326,7 +376,9 @@ model TuitionPeriod {
   nutritionPlans   MemberNutritionPlan[]
   workoutPlans     MemberWorkoutPlan[]
   extensions       TuitionPeriodExtension[]
-
+   graceUntil          DateTime?                    // مهلت پرداخت؛ null یعنی دوره‌ی عادی
+  graces              TuitionPeriodGrace[]
+  installmentPlans    TuitionInstallmentPlan[]
   class   Class?   @relation(fields: [classId], references: [id])
   member  Member   @relation(fields: [memberId], references: [id])
   tuition Tuition? @relation(fields: [tuitionId], references: [id], onDelete: SetNull)
@@ -428,6 +480,8 @@ model User {
   expensesCreated         Expense[]                @relation("ExpenseCreatedBy")
   tuitionsDeleted         Tuition[]                @relation("TuitionDeletedBy")
   tuitionAuditLogs        TuitionAuditLog[]        @relation("TuitionAuditUser")
+   tuitionGraces        TuitionPeriodGrace[]
+  tuitionInstallments  TuitionInstallmentPlan[]
 }
 
 /// سطح دسترسی قالب برنامه (تمرینی/غذایی)

@@ -3,6 +3,8 @@
 
 import React, { useMemo, useState } from "react";
 import ClassFilter from "./ClassFilter";
+import { findSupersedingGrace } from "@/lib/graceLock";
+import { periodExtensionState } from "@/lib/periodExtension";
 import DiscountCodeBadge from "@/components/payments/DiscountCodeBadge";
 import {
   AlertCircle,
@@ -125,7 +127,7 @@ function StatCard({
   );
 }
 
-function PeriodStatus({ period, onExtend, extending }) {
+function PeriodStatus({ period, onExtend, extending, lockedByGrace = false }) {
   if (!period) {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-[11px] font-bold text-neutral-400">
@@ -156,6 +158,8 @@ function PeriodStatus({ period, onExtend, extending }) {
   const isActuallyActive =
     period.isActive && !shouldBeInactive;
     const extendable = canExtendPeriod(period);
+    // هر دوره فقط یک بار قابل تمدید است (lib/periodExtension.js)
+    const extensionLimitReached = periodExtensionState(period.extensionCount).limitReached;
 
   if (isActuallyActive) {
     return (
@@ -176,14 +180,25 @@ if (extendable) {
         {getRemainingSessions(period)} جلسه باقی‌مانده
       </span>
 
-      <button
-        type="button"
-        onClick={() => onExtend?.(period)}
-        disabled={extending}
-        className="ui-btn mt-1 inline-flex h-8 items-center justify-center px-3 text-[11px]"
-      >
-        {extending ? "در حال تمدید..." : "تمدید مهلت"}
-      </button>
+      {extensionLimitReached ? (
+        <span className="mt-1 text-[11px] font-bold leading-5 text-neutral-500">
+          قبلاً یک بار تمدید شده و دیگر قابل تمدید نیست؛ شهریه‌ی جدید ثبت شود.
+        </span>
+      ) : lockedByGrace ? (
+        // قفل دوطرفه: «مهلت پرداخت» ثبت شده؛ تمدید مهلت دوره‌ی قبلی ممکن نیست (lib/graceLock.js)
+        <span className="mt-1 text-[11px] font-bold leading-5 text-warning-700">
+          مهلت پرداخت ثبت شده است؛ از کارت «مهلت پرداخت شهریه» تمدید کنید.
+        </span>
+      ) : (
+        <button
+          type="button"
+          onClick={() => onExtend?.(period)}
+          disabled={extending}
+          className="ui-btn mt-1 inline-flex h-8 items-center justify-center px-3 text-[11px]"
+        >
+          {extending ? "در حال تمدید..." : "تمدید مهلت"}
+        </button>
+      )}
     </div>
   );
 }
@@ -458,6 +473,11 @@ export default function TuitionList({
                     {/* مبلغ */}
                     <td className="px-5 py-4 font-bold text-neutral-700">
                       <div className="whitespace-nowrap">{formatAmount(tuition.amount)}</div>
+                      {tuition.installmentNo ? (
+                        <div className="mt-1 text-[11px] font-bold text-primary-600">
+                          قسط {toPersianDigits(tuition.installmentNo)} از ۲
+                        </div>
+                      ) : null}
                       {tuition.discountCode && (
                         <DiscountCodeBadge discountCode={tuition.discountCode} className="mt-1.5 font-normal" />
                       )}
@@ -495,6 +515,7 @@ export default function TuitionList({
   period={period}
   onExtend={extendPeriod}
   extending={extendingPeriodId === period?.id}
+  lockedByGrace={Boolean(findSupersedingGrace(validPeriods, period))}
 />
                     </td>
                   </tr>
@@ -539,6 +560,7 @@ export default function TuitionList({
 
                   <strong className="shrink-0 text-xs font-extrabold text-primary-700">
                     {formatAmount(tuition.amount)}
+                    {tuition.installmentNo ? ` · قسط ${toPersianDigits(tuition.installmentNo)} از ۲` : ""}
                   </strong>
                 </div>
 
@@ -590,6 +612,7 @@ export default function TuitionList({
   period={period}
   onExtend={extendPeriod}
   extending={extendingPeriodId === period?.id}
+  lockedByGrace={Boolean(findSupersedingGrace(validPeriods, period))}
 />
                     </div>
                   </div>

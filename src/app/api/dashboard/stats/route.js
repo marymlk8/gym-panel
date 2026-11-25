@@ -156,6 +156,8 @@ export async function GET() {
           // فقط دوره‌های کلاس؛ خرید مستقل برنامه (بدون کلاس) اشتراک حساب نمی‌شود
           classId: { not: null },
           isActive: true,
+          // دوره‌ی «در مهلت پرداخت» هنوز اشتراکِ پرداخت‌شده نیست
+          graceUntil: null,
           endDate: {
             gte: now,
           },
@@ -167,6 +169,7 @@ export async function GET() {
       await prisma.tuitionPeriod.count({
         where: {
           classId: { not: null },
+          graceUntil: null,
           startDate: {
             gte: currentWeekStart,
             lt: now,

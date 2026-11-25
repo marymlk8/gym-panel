@@ -5,6 +5,7 @@ import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
 import { auth } from "@/lib/auth/auth";
 import { TEHRAN_OFFSET, evaluateTuition } from "@/lib/attendanceRules";
+import { attendablePeriodWhere } from "@/lib/tuitionPeriods";
 
 moment.loadPersian({ dialect: "persian-modern", usePersianDigits: false });
 
@@ -164,8 +165,7 @@ export async function GET() {
             memberId: { in: memberIds },
             startDate: { lte: rangeEnd },
             endDate: { gte: rangeStart },
-            tuitionId: { not: null },
-            tuition: { deletedAt: null },
+            ...attendablePeriodWhere(),
           },
           select: { memberId: true, startDate: true, endDate: true, usedSessions: true, totalSessions: true },
         }),

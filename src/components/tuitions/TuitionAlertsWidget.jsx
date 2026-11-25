@@ -7,7 +7,12 @@ import { Badge } from "@/components/ui";
 
 const STATUS = {
   EXPIRED: { label: "سررسید گذشته", variant: "danger", rank: 0 },
+  GRACE_EXPIRED: { label: "مهلت پرداخت تمام شد", variant: "danger", rank: 0 },
+  INSTALLMENT_BLOCKED: { label: "قسط معوق (حضور بسته)", variant: "danger", rank: 0 },
+  INSTALLMENT_OVERDUE: { label: "قسط معوق", variant: "danger", rank: 0 },
+  INSTALLMENT_SOON: { label: "سررسید قسط نزدیک است", variant: "premium", rank: 2 },
   NO_TUITION: { label: "پرداخت ثبت‌نشده", variant: "warning", rank: 1 },
+  GRACE: { label: "در مهلت پرداخت", variant: "warning", rank: 1 },
   EXPIRING: { label: "نزدیک به اتمام", variant: "premium", rank: 2 },
 };
 

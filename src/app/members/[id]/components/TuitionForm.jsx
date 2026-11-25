@@ -1,6 +1,10 @@
 
 "use client";
 
+import GraceExtendControl from "./GraceExtendControl";
+import GraceGrantControl from "./GraceGrantControl";
+import { useGraceState, hasGraceState } from "./useGraceState";
+import { periodExtensionState, PERIOD_EXTENSION_LIMIT_MESSAGE } from "@/lib/periodExtension";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -17,6 +21,8 @@ import {
   toPersianDigits,
   formatPersianNumber,
 } from "@/lib/formatters";
+import { parseJalali } from "@/lib/financeUi";
+import JalaliDateInput from "@/components/finance/JalaliDateInput";
 
 export default function TuitionForm({
   memberId,
@@ -32,6 +38,11 @@ export default function TuitionForm({
     useState("CASH");
 
   const [note, setNote] = useState("");
+
+  // شهریه قسطی (دو قسط؛ اختیاری)
+  const [installmentEnabled, setInstallmentEnabled] = useState(false);
+  const [firstAmount, setFirstAmount] = useState("");
+  const [dueDate, setDueDate] = useState("");
 
   const [tuitionPeriods, setTuitionPeriods] =
     useState([]);
@@ -263,6 +274,11 @@ export default function TuitionForm({
    * =========================================================
    */
 
+  // وضعیت «مهلت پرداخت» این کلاس: یک‌بار خوانده و بین دو بلوک تمدید به اشتراک گذاشته می‌شود.
+  // «تمدید مهلت پرداخت» و «تمدید مهلت دوره» دو چیز جدا هستند و نباید با هم نمایش داده شوند.
+  const graceState = useGraceState(memberId, classId);
+  const hasGrace = hasGraceState(graceState);
+
   const extendablePeriod = useMemo(() => {
     if (!classId) return null;
 
@@ -368,6 +384,9 @@ export default function TuitionForm({
 
   const visibleExtensions = extendablePeriodId ? extensions : [];
 
+  // هر دوره فقط یک بار قابل تمدید است؛ بعد از آن فرم تمدید نشان داده نمی‌شود (lib/periodExtension.js)
+  const extensionLimitReached = periodExtensionState(visibleExtensions.length).limitReached;
+
   async function refreshTuitionPeriods() {
     try {
       const res = await fetch(
@@ -402,6 +421,11 @@ export default function TuitionForm({
 
   const handleExtend = async () => {
     if (!extendablePeriod || extending) return;
+
+    if (extensionLimitReached) {
+      setError(PERIOD_EXTENSION_LIMIT_MESSAGE);
+      return;
+    }
 
     setMessage("");
     setError("");
@@ -555,6 +579,33 @@ export default function TuitionForm({
       return;
     }
 
+    // اعتبارسنجی شهریه قسطی
+    let installmentPayload = null;
+
+    if (installmentEnabled) {
+      const first = Number(String(firstAmount).replace(/[^\d]/g, ""));
+      const total = Number(classAmount);
+
+      if (!Number.isInteger(first) || first <= 0 || first >= total) {
+        setError(
+          "مبلغ قسط اول باید بیشتر از صفر و کمتر از مبلغ کل شهریه باشد."
+        );
+        return;
+      }
+
+      const due = parseJalali(dueDate);
+      if (!due) {
+        setError("تاریخ سررسید قسط دوم را به شکل ۱۴۰۵/۰۷/۱۲ وارد کنید.");
+        return;
+      }
+
+      installmentPayload = {
+        firstAmount: first,
+        // سررسید تا پایان همان روز معتبر است
+        dueDate: due.endOf("day").toISOString(),
+      };
+    }
+
     setLoading(true);
 
     try {
@@ -577,6 +628,10 @@ export default function TuitionForm({
 
             note:
               note.trim() || null,
+
+            ...(installmentPayload
+              ? { installment: installmentPayload }
+              : {}),
           }),
         }
       );
@@ -604,6 +659,9 @@ export default function TuitionForm({
       setError("");
       setPaymentMethod("CASH");
       setNote("");
+      setInstallmentEnabled(false);
+      setFirstAmount("");
+      setDueDate("");
 
       /*
        * وضعیت دوره را دوباره از API می‌گیریم
@@ -927,8 +985,16 @@ export default function TuitionForm({
             </div>
           )}
 
+          {/* «مهلت پرداخت»: شهریه‌ی جدید هنوز پرداخت نشده (غیر از «تمدید مهلت دوره» پایین).
+              هر کنترل فقط در وضعیت خودش نمایش داده می‌شود:
+              بدون مهلت → اعطای مهلت؛ در مهلت/مهلت تمام‌شده → تمدید مهلت پرداخت */}
+          {classId && <GraceGrantControl key={`g-${classId}`} memberId={memberId} classId={classId} grace={graceState} />}
+          {classId && <GraceExtendControl key={`e-${classId}`} memberId={memberId} classId={classId} grace={graceState} />}
+
+          {/* تا وقتی مهلت پرداخت ثبت است، تمدید مهلت دوره‌ی قبلی نشان داده نمی‌شود (قفل دوطرفه) */}
           {!periodsLoading &&
-            extendablePeriod && (
+            extendablePeriod &&
+            !hasGrace && (
               <div className="ui-card-muted mt-3 p-4 text-xs">
                 <p className="font-bold text-neutral-800">
                   تمدید مهلت دوره (بدون پرداخت)
@@ -958,6 +1024,11 @@ export default function TuitionForm({
                   </p>
                 )}
 
+                {extensionLimitReached ? (
+                  <p className="mt-3 font-bold leading-6 text-warning-700">
+                    {PERIOD_EXTENSION_LIMIT_MESSAGE}
+                  </p>
+                ) : (
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <select
                     value={extendDays}
@@ -1001,6 +1072,7 @@ export default function TuitionForm({
                       : "تمدید مهلت دوره"}
                   </button>
                 </div>
+                )}
 
                 {extensions.length > 0 && (
                   <div className="mt-3 border-t border-neutral-200 pt-3">
@@ -1045,6 +1117,66 @@ export default function TuitionForm({
             )}
         </div>
       )}
+
+      {/* شهریه قسطی (اختیاری) */}
+      <div className="mb-4 rounded-2xl border border-neutral-200 bg-neutral-50/60 p-3.5">
+        <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-neutral-700">
+          <input
+            type="checkbox"
+            checked={installmentEnabled}
+            disabled={loading || !!activePeriod}
+            onChange={(e) => {
+              setInstallmentEnabled(e.target.checked);
+              setMessage("");
+              setError("");
+            }}
+          />
+          پرداخت قسطی (در دو قسط)
+        </label>
+
+        {installmentEnabled && (
+          <div className="mt-3 space-y-3">
+            <div>
+              <label
+                htmlFor="installment-first"
+                className="mb-1.5 block text-[11px] font-bold text-neutral-500"
+              >
+                مبلغ قسط اول (تومان)
+              </label>
+              <input
+                id="installment-first"
+                inputMode="numeric"
+                dir="ltr"
+                value={firstAmount}
+                onChange={(e) => setFirstAmount(e.target.value)}
+                disabled={loading}
+                placeholder="مثلاً 2000000"
+                className="ui-field w-full px-3 py-2.5 text-center text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-[11px] font-bold text-neutral-500">
+                تاریخ سررسید قسط دوم
+              </label>
+              <JalaliDateInput value={dueDate} onChange={setDueDate} disabled={loading} />
+            </div>
+
+            {(() => {
+              const total = Number(classAmount);
+              const first = Number(String(firstAmount).replace(/[^\d]/g, ""));
+              if (!Number.isFinite(total) || !(first > 0) || first >= total) return null;
+              return (
+                <p className="text-[11px] font-medium leading-relaxed text-neutral-500">
+                  قسط اول {formatPersianNumber(first)} تومان همین حالا دریافت و دوره فعال می‌شود.
+                  قسط دوم {formatPersianNumber(total - first)} تومان تا سررسید باید پرداخت شود
+                  (بعد از سررسید ۷ روز مهلت دارد و سپس حضور و غیاب بسته می‌شود).
+                </p>
+              );
+            })()}
+          </div>
+        )}
+      </div>
 
       <div className="mb-4">
         <label
