@@ -80,3 +80,34 @@ Dashboard and report endpoints need auditing for assumptions about fitness, meas
 - No production database reset or seed.
 - No changes to the existing customer-facing deployment.
 - No disabling features in the original branch.
+
+
+## Route/page inventory completed
+
+The repository tree on `feature/modular-core` contains **90 API route files** and **75 page files** under `src/app`. This is an inventory count, not a claim that every route has been fully reviewed.
+
+### Confirmed API dependency hotspots
+
+| API area | Observed coupling | Modularization consequence |
+|---|---|---|
+| `/api/members` and `/api/members/[id]` | Generic member create/update validates and writes fitness fields (height, BMI, body fat, fitness goal, medical/physical limitation fields) | Split core member validation from optional fitness profile data |
+| `/api/members/[id]/energy-balance` | Reads body measurements, nutrition plan, workout plan, and energy calculators together | Belongs to a combined fitness/nutrition feature, not core |
+| `/api/members/[id]/nutrition-target`, `plan-review` | Reads and updates assigned nutrition plans and nutrition calculations | Nutrition module |
+| `/api/assessments` | Reads `MemberEvaluation` joined to class, attendance, and tuition period | Do not classify as a generic module until its grade/evaluation semantics are defined |
+| `/api/tuitions` | Imports plan purchase/quote and plan-share logic; reads and writes workout/nutrition item relations | Core payment workflow currently coupled to optional plan products |
+| `/api/tuitions/plan-options`, `plan-only`, `/api/plan-sales`, `/api/coach/pricing` | Explicitly handles workout/nutrition product types and prices | Move behind optional plan-product capabilities |
+| `/api/reports/finance` | Splits revenue into class and plan-sale sections using plan-sale detection | Must remain valid when plan modules are disabled; plan section should be optional |
+| `/api/reports/performance` | Aggregates class attendance, evaluations/grades, and class revenue | Class-performance report; evaluation part needs a generic-vs-sport-specific decision |
+| `/api/dashboard/stats` | Uses members, enrollments, coaches, class schedules, and tuition periods | Predominantly core dashboard candidate; verify no hidden fitness-only assumptions in the page |
+| `/api/payments` | Re-exports `/api/tuitions` | Same coupling as tuition API, not an independent payment implementation |
+
+### Page/navigation findings
+
+- The staff and coach menus are static arrays in `src/lib/navigation.js`; fitness and nutrition routes are currently listed alongside member, class, attendance, and finance routes.
+- The page inventory confirms dedicated pages for body measurements, workout plans, exercise library, nutrition plans/foods, nutrition details, and member energy/body information.
+- Module-aware navigation must be driven by a single capability configuration rather than manually hiding individual links.
+- The API routes need their own module guard. A hidden menu item is not a security or integrity boundary.
+
+### Important design correction
+
+Do not immediately move every fitness-looking column out of `Member` or every plan-related field out of `Coach`. First map all read/write sites and preserve backwards compatibility. Existing customer data and historical payment snapshots must remain readable throughout the transition.
