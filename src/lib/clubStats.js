@@ -3,7 +3,7 @@
 //
 // تعریف‌ها (همه در همین فایل، تا هر عددِ صفحه و هر لیستِ پشت آن دقیقاً از یک منطق بیاید):
 //  • شاگرد فعال   = (isPeriodValid) حداقل یک دوره‌ی شهریه‌ی «کلاس» دارد که isActive است، تاریخ پایانش نگذشته،
-//                  جلسات باقی دارد و پرداختش حذف نشده. (همان تعریف لیست شاگردان)
+//                  جلسات باقی دارد و پرداختش حذف نشده (یا در «مهلت پرداخت» است). (همان تعریف لیست شاگردان)
 //  • غیرفعال      = فعال نیست.
 //  • قطع کرده     = الان فعال نیست و آخرین دوره‌اش در ۳۰ روز اخیر تمام شده (تاریخ یا اتمام جلسات).
 //  • بدون حضور    = عضو فعال/دارای ثبت‌نام جاری در کلاسِ فعال، ولی آخرین «حاضر» بیش از ۳۰ روز پیش
@@ -14,6 +14,7 @@
 //  • برنامه‌ی جاری = currentPlanWhere (برنامه‌ی کلاس تا پایان دوره، خرید مستقل بدون انقضا).
 
 import { currentPlanWhere } from "@/lib/plans/activePlan";
+import { PAID_OR_GRACE_WHERE } from "@/lib/tuitionPeriods";
 import { toNumber } from "@/lib/finance";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -76,7 +77,8 @@ export async function countActiveMembers(prisma, now = new Date()) {
       classId: { not: null },
       isActive: true,
       endDate: { gte: today },
-      tuition: { deletedAt: null },
+      // پرداخت‌شده‌ی حذف‌نشده، یا دوره‌ی «در مهلت پرداخت» (شاگرد می‌تواند حاضر شود)
+      ...PAID_OR_GRACE_WHERE,
     },
     select: { memberId: true, endDate: true, totalSessions: true, usedSessions: true, isActive: true },
   });
@@ -104,7 +106,7 @@ export async function loadMemberStates(prisma, { now = new Date(), start = null,
           select: { classId: true },
         },
         tuitionPeriods: {
-          where: { classId: { not: null }, tuition: { deletedAt: null } },
+          where: { classId: { not: null }, ...PAID_OR_GRACE_WHERE },
           select: {
             startDate: true,
             endDate: true,
@@ -286,6 +288,7 @@ export async function loadRangeStats(prisma, start, end, { returnedCount = 0 } =
       where: { deletedAt: null, paidAt: { gte: start, lte: end } },
       select: {
         amount: true,
+        installmentNo: true,
         items: { select: { type: true, amount: true, coachShareAmount: true } },
       },
     }),
@@ -304,15 +307,18 @@ export async function loadRangeStats(prisma, start, end, { returnedCount = 0 } =
   const bucketFor = { CLASS: "class", WORKOUT_PLAN: "workout", NUTRITION_PLAN: "nutrition" };
 
   for (const t of tuitions) {
+    // قسط دوم شهریه یک «فروش جدید» نیست: مبلغ و سهمش شمرده می‌شود ولی در «تعداد» نه.
+    const countIncrement = t.installmentNo === 2 ? 0 : 1;
+
     if (!t.items || t.items.length === 0) {
       // پرداخت قدیمی (قبل از ریز اقلام): کل مبلغ شهریه‌ی کلاس؛ سهم مربی ثبت نشده
-      revenue.class.count += 1;
+      revenue.class.count += countIncrement;
       revenue.class.amount += toNumber(t.amount);
       continue;
     }
     for (const it of t.items) {
       const row = revenue[bucketFor[it.type] || "class"];
-      row.count += 1;
+      row.count += countIncrement;
       row.amount += toNumber(it.amount);
       row.coachShare += toNumber(it.coachShareAmount);
     }

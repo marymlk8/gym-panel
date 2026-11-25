@@ -10,6 +10,8 @@ import { resolveDiscountCode } from "@/lib/discountCodes";
 import { planTuitionPeriod } from "@/lib/tuitionPeriods";
 import { ITEM_TYPES, buildTuitionItems, normalizeMoney, resolveShareRule, toNum } from "@/lib/tuitionShare";
 import { getClubSetting } from "@/lib/clubSettings";
+import { INSTALLMENT_COUNT, splitClassInstallments } from "@/lib/installments";
+import { parseDateInput } from "@/lib/finance";
 
 export async function GET(request) {
   const __auth = await requireAuth(["ADMIN", "RECEPTION"]);
@@ -147,6 +149,17 @@ export async function GET(request) {
             orderBy: { id: "asc" },
           },
 
+          // شهریه قسطی: این پرداخت قسط چندم است و وضعیت طرح چیست
+          installmentPlan: {
+            select: {
+              id: true,
+              status: true,
+              totalAmount: true,
+              secondAmount: true,
+              dueDate: true,
+            },
+          },
+
           discountCode: {
             select: {
               id: true,
@@ -216,9 +229,14 @@ export async function GET(request) {
 // سه حالت (جزئیات در lib/tuitionPeriods.js):
 //  ۱) دوره‌ی معلق وجود دارد            → همان دوره فعال می‌شود
 //  ۲) دوره‌ی معلق وجود ندارد           → دوره‌ی جدید ساخته می‌شود
-//  ۳) دوره‌ی فعال هنوز جلسه دارد (تمدید) → دوره‌ی قبلی بسته می‌شود؛
-//     با carryOverRemaining (پیش‌فرض true) جلسات و زمان باقی‌مانده
-//     به دوره‌ی جدید منتقل می‌شود.
+//  ۳) دوره‌ی «مهلت پرداخت» وجود دارد   → همان دوره به این پرداخت وصل می‌شود
+//     و جلسه‌هایی که در مهلت مصرف شده‌اند حفظ می‌شوند
+//  ۴) دوره‌ی پرداخت‌شده‌ی زنده وجود دارد → ثبت ممنوع است (BLOCKED، خطای ۴۰۹)
+//
+// شهریه قسطی (اختیاری): body.installment = { firstAmount, dueDate }
+//  • این پرداخت «قسط اول» است و دوره را فعال می‌کند؛ قسط دوم بعداً با
+//    POST /api/tuition-installments/[id]/pay ثبت می‌شود (جزئیات: lib/installments.js).
+//  • بدون installment همه‌چیز مثل قبل است.
 // ==========================================================
 export async function POST(request) {
   const __auth = await requireAuth(["ADMIN", "RECEPTION"]);
@@ -229,10 +247,6 @@ export async function POST(request) {
 
     const { memberId, classId, paymentMethod, note } = data;
     const discountCodeInput = typeof data.discountCode === "string" ? data.discountCode.trim() : "";
-
-    // پیش‌فرض: جلسات باقی‌مانده به دوره‌ی جدید منتقل شود.
-    // فقط با false صریح از بین می‌رود.
-    const carryOverRemaining = data.carryOverRemaining !== false;
 
     const parsedMemberId = Number(memberId);
     if (!Number.isInteger(parsedMemberId) || parsedMemberId <= 0) {
@@ -360,6 +374,30 @@ export async function POST(request) {
       ? paymentMethod
       : "CASH";
 
+    // ------------------------------------------------------
+    // شهریه قسطی (اختیاری)
+    // ------------------------------------------------------
+    const installmentInput =
+      data.installment && typeof data.installment === "object" ? data.installment : null;
+    let installmentFirstAmount = null;
+    let installmentDueDate = null;
+
+    if (installmentInput) {
+      installmentFirstAmount = Number(installmentInput.firstAmount);
+      if (!Number.isInteger(installmentFirstAmount) || installmentFirstAmount <= 0) {
+        return NextResponse.json({ error: "مبلغ قسط اول باید عدد صحیح مثبت (تومان) باشد." }, { status: 400 });
+      }
+
+      installmentDueDate = parseDateInput(installmentInput.dueDate, { endOfDay: true });
+      if (!installmentDueDate) {
+        return NextResponse.json({ error: "تاریخ سررسید قسط دوم معتبر نیست." }, { status: 400 });
+      }
+
+      if (INSTALLMENT_COUNT !== 2) {
+        return NextResponse.json({ error: "فعلاً فقط پرداخت در دو قسط پشتیبانی می‌شود." }, { status: 400 });
+      }
+    }
+
     const paidAt = new Date();
 
     const result = await prisma.$transaction(
@@ -426,11 +464,47 @@ export async function POST(request) {
           periods,
           classTotalSessions: totalSessions,
           paidAt,
-          carryOverRemaining,
           // تاریخ شروع دوره باید قبل از غیبت جلسه‌ی اول نباشد،
           // وگرنه آن غیبت بیرون از بازه‌ی دوره می‌افتد.
           sessionStart: lateFirstSession ? lateFirstSession.date : null,
         });
+
+        // شاگرد هنوز دوره‌ی پرداخت‌شده‌ی زنده دارد؛ ثبت شهریه‌ی جدید ممنوع است.
+        // (قبلاً این حالت به‌جای پیام درست، خطای ۵۰۰ می‌داد.)
+        if (plan.mode === "BLOCKED") {
+          const blocked = new Error("LIVE_PERIOD_EXISTS");
+          blocked.status = 409;
+          blocked.userMessage = `این شاگرد هنوز دوره‌ی فعال با ${plan.remainingSessions} جلسه‌ی باقی‌مانده دارد؛ ثبت شهریه‌ی جدید ممکن نیست.`;
+          throw blocked;
+        }
+
+        // قسط دومِ پرداخت‌نشده‌ی شهریه‌ی قبلی: تا تسویه نشود شهریه‌ی جدید ثبت نمی‌شود.
+        const unpaidPlan = await tx.tuitionInstallmentPlan.findFirst({
+          where: { memberId: parsedMemberId, classId: parsedClassId, status: "ACTIVE" },
+          select: { id: true },
+        });
+        if (unpaidPlan) {
+          const unpaid = new Error("UNPAID_INSTALLMENT");
+          unpaid.status = 409;
+          unpaid.userMessage =
+            "قسط دومِ شهریه‌ی قبلی این شاگرد هنوز پرداخت نشده است؛ ابتدا آن را ثبت کنید.";
+          throw unpaid;
+        }
+
+        if (installmentDueDate) {
+          if (installmentDueDate.getTime() <= paidAt.getTime()) {
+            const bad = new Error("DUE_DATE_PAST");
+            bad.status = 400;
+            bad.userMessage = "تاریخ سررسید قسط دوم باید بعد از امروز باشد.";
+            throw bad;
+          }
+          if (installmentDueDate.getTime() > plan.endDate.getTime()) {
+            const bad = new Error("DUE_DATE_AFTER_PERIOD");
+            bad.status = 400;
+            bad.userMessage = "سررسید قسط دوم نمی‌تواند بعد از پایان دوره‌ی شهریه باشد.";
+            throw bad;
+          }
+        }
 
         // ------------------------------------------------------
         // ثبت رکورد شهریه
@@ -488,23 +562,83 @@ export async function POST(request) {
           plans: requestedPlans,
         });
 
+        // ------------------------------------------------------
+        // شهریه قسطی: شهریه‌ی کلاس بین دو قسط تقسیم می‌شود (سهم مربی و تخفیف هم به نسبت).
+        // برنامه‌های اضافه فقط در قسط اول و کامل پرداخت می‌شوند.
+        // ------------------------------------------------------
+        let firstItems = breakdown.items;
+        let firstTotal = breakdown.total;
+        let firstDiscountAmount = discount.discountAmount;
+        let firstDiscountCoachAmount = discount.coachDiscountAmount || 0;
+        let installmentPlan = null;
+
+        if (installmentInput) {
+          const classItem = breakdown.items.find((item) => item.type === ITEM_TYPES.CLASS);
+
+          const split = splitClassInstallments({
+            classAmount: classItem.amount,
+            coachShare: classItem.coachShareAmount,
+            discountAmount: discount.discountAmount || 0,
+            discountCoachAmount: discount.coachDiscountAmount || 0,
+            firstAmount: installmentFirstAmount,
+          });
+
+          if (!split.ok) {
+            const bad = new Error("BAD_INSTALLMENT");
+            bad.status = 400;
+            bad.userMessage = split.error;
+            throw bad;
+          }
+
+          firstItems = breakdown.items.map((item) =>
+            item.type === ITEM_TYPES.CLASS
+              ? { ...item, amount: split.first.amount, coachShareAmount: split.first.coachShare }
+              : item
+          );
+          firstTotal = firstItems.reduce((sum, item) => sum + item.amount, 0);
+          firstDiscountAmount = split.first.discountAmount;
+          firstDiscountCoachAmount = split.first.discountCoachAmount;
+
+          // تصویر لحظه‌ی ثبتِ قسط دوم؛ بعداً تغییر قانون سهم روی آن اثر نمی‌گذارد.
+          installmentPlan = await tx.tuitionInstallmentPlan.create({
+            data: {
+              memberId: parsedMemberId,
+              classId: parsedClassId,
+              coachId: selectedClass.coachId,
+              totalAmount: classItem.amount,
+              secondAmount: split.second.amount,
+              secondCoachShare: split.second.coachShare,
+              secondSharePercent: classItem.sharePercent,
+              secondDiscountAmount: split.second.discountAmount,
+              secondDiscountCoachAmount: split.second.discountCoachAmount,
+              discountCodeId: discount.discountCode ? discount.discountCode.id : null,
+              dueDate: installmentDueDate,
+              status: "ACTIVE",
+              createdById: Number.isInteger(Number(__auth.user?.id)) ? Number(__auth.user.id) : null,
+            },
+          });
+        }
+
         const tuition = await tx.tuition.create({
           data: {
             memberId: parsedMemberId,
             classId: parsedClassId,
             coachId: selectedClass.coachId,
-            amount: breakdown.total,
+            amount: firstTotal,
             discountCodeId: discount.discountCode ? discount.discountCode.id : null,
-            discountAmount: discount.discountAmount,
-            discountCoachAmount: discount.coachDiscountAmount || 0,
+            discountAmount: firstDiscountAmount,
+            discountCoachAmount: firstDiscountCoachAmount,
             paidAt,
             paymentMethod: normalizedPaymentMethod,
             note: typeof note === "string" && note.trim() ? note.trim() : null,
+            ...(installmentPlan
+              ? { installmentPlanId: installmentPlan.id, installmentNo: 1 }
+              : {}),
           },
         });
 
         await tx.tuitionItem.createMany({
-          data: breakdown.items.map((item) => ({ ...item, tuitionId: tuition.id })),
+          data: firstItems.map((item) => ({ ...item, tuitionId: tuition.id })),
         });
 
         // ------------------------------------------------------
@@ -520,18 +654,25 @@ export async function POST(request) {
         // ------------------------------------------------------
         // فعال‌سازی دوره‌ی معلق، یا ساخت دوره‌ی جدید
         // ------------------------------------------------------
+        // در حالت ACTIVATE_GRACE جلسه‌های مصرف‌شده در مهلت حفظ می‌شود.
+        const baseUsedSessions = plan.usedSessions || 0;
+
         const periodData = {
           tuitionId: tuition.id,
           startDate: plan.startDate,
           endDate: plan.endDate,
           totalSessions: plan.totalSessions,
-          usedSessions: 0,
-          isActive: true,
+          usedSessions: baseUsedSessions,
+          isActive: baseUsedSessions < plan.totalSessions,
+          // پرداخت انجام شد؛ دیگر «در مهلت» نیست.
+          graceUntil: null,
         };
 
-        let tuitionPeriod = plan.pendingPeriodId
+        const reusedPeriodId = plan.gracePeriodId ?? plan.pendingPeriodId;
+
+        let tuitionPeriod = reusedPeriodId
           ? await tx.tuitionPeriod.update({
-              where: { id: plan.pendingPeriodId },
+              where: { id: reusedPeriodId },
               data: periodData,
             })
           : await tx.tuitionPeriod.create({
@@ -541,6 +682,21 @@ export async function POST(request) {
                 ...periodData,
               },
             });
+
+        if (installmentPlan) {
+          await tx.tuitionInstallmentPlan.update({
+            where: { id: installmentPlan.id },
+            data: { tuitionPeriodId: tuitionPeriod.id },
+          });
+        }
+
+        // سابقه‌ی مهلت: این مهلت با پرداخت تسویه شد.
+        if (plan.gracePeriodId) {
+          await tx.tuitionPeriodGrace.updateMany({
+            where: { tuitionPeriodId: plan.gracePeriodId, settledAt: null },
+            data: { settledAt: paidAt },
+          });
+        }
 
         // ------------------------------------------------------
         // غیبت جلسه‌ی اول برای ثبت‌نام دیرهنگام
@@ -561,8 +717,8 @@ export async function POST(request) {
           tuitionPeriod = await tx.tuitionPeriod.update({
             where: { id: tuitionPeriod.id },
             data: {
-              usedSessions: 1,
-              isActive: 1 < plan.totalSessions,
+              usedSessions: baseUsedSessions + 1,
+              isActive: baseUsedSessions + 1 < plan.totalSessions,
             },
           });
         }
@@ -570,10 +726,10 @@ export async function POST(request) {
         return {
           tuition,
           tuitionPeriod,
+          installmentPlan,
           renewal: {
             mode: plan.mode,
-            carriedSessions: plan.carriedSessions,
-            forfeitedSessions: plan.forfeitedSessions,
+            graceSessions: plan.mode === "ACTIVATE_GRACE" ? baseUsedSessions : 0,
           },
         };
       },
@@ -581,17 +737,23 @@ export async function POST(request) {
     );
 
     const message =
-      result.renewal.mode === "EARLY_RENEWAL"
-        ? result.renewal.carriedSessions > 0
-          ? `شهریه تمدید شد و ${result.renewal.carriedSessions} جلسه‌ی باقی‌مانده به دوره‌ی جدید منتقل شد.`
-          : "شهریه تمدید شد و دوره‌ی جدید آغاز شد (جلسات باقی‌مانده‌ی دوره قبلی منتقل نشد)."
-        : "شهریه با موفقیت ثبت شد.";
+      result.renewal.mode === "ACTIVATE_GRACE"
+        ? result.renewal.graceSessions > 0
+          ? `شهریه ثبت شد و مهلت پرداخت تسویه شد؛ ${result.renewal.graceSessions} جلسه‌ی مصرف‌شده در مهلت در دوره حفظ شد.`
+          : "شهریه ثبت شد و مهلت پرداخت تسویه شد."
+        : installmentInput
+          ? "قسط اول شهریه ثبت شد و دوره فعال شد."
+          : "شهریه با موفقیت ثبت شد.";
 
     return NextResponse.json(
       { success: true, message, ...result },
       { status: 201 }
     );
   } catch (error) {
+    if (error?.userMessage) {
+      return NextResponse.json({ error: error.userMessage }, { status: error.status || 400 });
+    }
+
     if (error?.isDiscountError) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }

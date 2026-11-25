@@ -5,6 +5,12 @@ import {
   computeExtendedEndDate,
   getRemainingSessions,
 } from "@/lib/tuitionPeriods";
+import { GRACE_BLOCKS_PERIOD_EXTENSION_MESSAGE } from "@/lib/graceLock";
+import {
+  MAX_EXTENSIONS_PER_PERIOD,
+  PERIOD_EXTENSION_LIMIT_MESSAGE,
+  periodExtensionState,
+} from "@/lib/periodExtension";
 
 // ==========================================================
 // /api/tuition-periods/[id]/extend
@@ -22,8 +28,12 @@ import {
 //  - باید حداقل یک جلسه‌ی باقی‌مانده داشته باشد
 //  - اگر شهریه‌ی جدیدتری برای همین شاگرد/کلاس ثبت شده باشد، دوره‌ی
 //    قدیمی قابل تمدید نیست
+//  - اگر «مهلت پرداخت»ِ پرداخت‌نشده‌ای بعد از این دوره برای همین شاگرد/کلاس ثبت شده باشد،
+//    تمدید ممکن نیست (این دو مفهوم جدا هستند و هم‌زمان استفاده‌شان دوره‌ها را بی‌صدا می‌بندد؛
+//    همین قاعده در lib/graceLock.js برای UI هم هست)
 //  - دوره‌ی منقضی‌شده: مهلت از «امروز» حساب می‌شود
 //    دوره‌ی هنوز فعال: به تاریخ پایان فعلی اضافه می‌شود
+//  - هر دوره فقط یک بار قابل تمدید است (بار دوم ۴۰۹)؛ برای ادامه باید شهریه‌ی جدید ثبت شود
 //  - هر تمدید در جدول TuitionPeriodExtension ثبت می‌شود
 //    (چه کسی، چه زمانی، چند روز، تاریخ پایان قبلی و جدید)
 // ==========================================================
@@ -32,9 +42,7 @@ const MIN_DAYS = 1;
 const MAX_DAYS = 30;
 const DEFAULT_DAYS = 7;
 
-// حداکثر تعداد تمدید برای هر دوره. null = بدون محدودیت.
-// اگر مثلاً بخواهید هر دوره حداکثر ۲ بار تمدید شود، عدد ۲ بگذارید.
-const MAX_EXTENSIONS_PER_PERIOD = null;
+// سقف تعداد تمدید هر دوره: MAX_EXTENSIONS_PER_PERIOD در lib/periodExtension.js (فعلاً فقط یک بار)
 
 function parseId(value) {
   const id = Number(value);
@@ -75,7 +83,10 @@ export async function GET(request, { params }) {
       },
     });
 
-    return NextResponse.json({ extensions }, { status: 200 });
+    return NextResponse.json(
+      { extensions, maxExtensions: MAX_EXTENSIONS_PER_PERIOD, ...periodExtensionState(extensions.length) },
+      { status: 200 }
+    );
   } catch (error) {
     console.error("GET /api/tuition-periods/[id]/extend error:", error);
 
@@ -184,7 +195,27 @@ export async function POST(request, { params }) {
           throw err;
         }
 
-        // سقف تعداد تمدید (اختیاری)
+        // قفل دوطرفه با «مهلت پرداخت» (lib/graceLock.js): دو عملیات نباید روی یک کلاس با هم زنده باشند
+        const supersedingGrace = await tx.tuitionPeriod.findFirst({
+          where: {
+            memberId: period.memberId,
+            classId: period.classId,
+            id: { not: period.id },
+            tuitionId: null,
+            graceUntil: { not: null },
+            startDate: { gt: period.startDate },
+          },
+          select: { id: true },
+        });
+
+        if (supersedingGrace) {
+          const err = new Error("GRACE_EXISTS");
+          err.status = 409;
+          err.userMessage = GRACE_BLOCKS_PERIOD_EXTENSION_MESSAGE;
+          throw err;
+        }
+
+        // سقف تعداد تمدید: هر دوره فقط یک بار (lib/periodExtension.js)
         const previousExtensionsCount = await tx.tuitionPeriodExtension.count({
           where: { tuitionPeriodId: period.id },
         });
@@ -195,7 +226,7 @@ export async function POST(request, { params }) {
         ) {
           const err = new Error("EXTENSION_LIMIT");
           err.status = 409;
-          err.userMessage = `این دوره قبلاً ${previousExtensionsCount} بار تمدید شده و بیشتر از ${MAX_EXTENSIONS_PER_PERIOD} بار قابل تمدید نیست.`;
+          err.userMessage = PERIOD_EXTENSION_LIMIT_MESSAGE;
           throw err;
         }
 

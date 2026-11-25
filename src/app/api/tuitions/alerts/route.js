@@ -1,6 +1,8 @@
 import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth/authGuard";
+import { expireOverdueGraces } from "@/lib/tuitionPeriods";
+import { INSTALLMENT_GRACE_DAYS, getInstallmentState } from "@/lib/installments";
 
 export async function GET() {
   const __auth = await requireAuth(["ADMIN", "RECEPTION"]);
@@ -9,6 +11,13 @@ export async function GET() {
 
   try {
     const now = new Date();
+
+    // مهلت‌های سررسیدشده‌ی پرداخت‌نشده غیرفعال شوند (کرون نداریم).
+    try {
+      await expireOverdueGraces(prisma, now);
+    } catch (error) {
+      console.error("expireOverdueGraces error:", error);
+    }
 
     // 7 روز آینده
     const sevenDaysFromNow = new Date(now);
@@ -62,11 +71,17 @@ export async function GET() {
     // -------------------------------------------------------
     const periods = await prisma.tuitionPeriod.findMany({
       where: {
-        tuition: { deletedAt: null },
+        // پرداخت‌شده‌ی حذف‌نشده، یا دوره‌ی «در مهلت پرداخت»
+        OR: [
+          { tuition: { deletedAt: null } },
+          { tuitionId: null, graceUntil: { not: null } },
+        ],
       },
       select: {
         memberId: true,
         classId: true,
+        tuitionId: true,
+        graceUntil: true,
         startDate: true,
         endDate: true,
         totalSessions: true,
@@ -120,6 +135,30 @@ export async function GET() {
         continue;
       }
 
+      // ------------------------------------------------------
+      // دوره‌ی «مهلت پرداخت» (هنوز پرداخت نشده)
+      // ------------------------------------------------------
+      if (!period.tuitionId && period.graceUntil) {
+        const graceUntil = new Date(period.graceUntil);
+        const graceDate = graceUntil.toLocaleDateString("fa-IR");
+        const expired = graceUntil <= now;
+
+        alerts.push({
+          memberId: enrollment.memberId,
+          classId: enrollment.classId,
+          memberName,
+          classTitle,
+          coachName,
+          phone,
+          status: expired ? "GRACE_EXPIRED" : "GRACE",
+          graceUntil: graceUntil.toISOString(),
+          reason: expired
+            ? `مهلت پرداخت در ${graceDate} تمام شد و شهریه پرداخت نشده است`
+            : `در مهلت پرداخت تا ${graceDate}`,
+        });
+        continue;
+      }
+
       const totalSessions = Number(period.totalSessions || 0);
       const usedSessions = Number(period.usedSessions || 0);
       const endDate = new Date(period.endDate);
@@ -168,8 +207,75 @@ export async function GET() {
       });
     }
 
+    // -------------------------------------------------------
+    // شهریه قسطی: قسط دومِ پرداخت‌نشده
+    //  OVERDUE  سررسید گذشته و هنوز در مهلت
+    //  BLOCKED  سررسید + مهلت گذشته؛ حضور و غیاب بسته است
+    //  PENDING  تا ۷ روز دیگر سررسید می‌شود (هشدار زودهنگام)
+    // -------------------------------------------------------
+    const plans = await prisma.tuitionInstallmentPlan.findMany({
+      where: { status: "ACTIVE" },
+      select: {
+        id: true,
+        memberId: true,
+        classId: true,
+        secondAmount: true,
+        dueDate: true,
+        status: true,
+        member: { select: { firstname: true, lastname: true, phone: true } },
+        class: {
+          select: {
+            title: true,
+            coach: { select: { firstname: true, lastname: true } },
+          },
+        },
+      },
+    });
+
+    for (const p of plans) {
+      const state = getInstallmentState(p, now);
+      const due = new Date(p.dueDate);
+      const dueText = due.toLocaleDateString("fa-IR");
+      const amountText = Number(p.secondAmount).toLocaleString("fa-IR");
+
+      if (state === "PENDING" && due > sevenDaysFromNow) continue;
+
+      const status =
+        state === "BLOCKED" ? "INSTALLMENT_BLOCKED" : state === "OVERDUE" ? "INSTALLMENT_OVERDUE" : "INSTALLMENT_SOON";
+
+      const reason =
+        state === "BLOCKED"
+          ? `قسط دوم (${amountText} تومان) از ${dueText} پرداخت نشده و حضور و غیاب بسته است`
+          : state === "OVERDUE"
+            ? `قسط دوم (${amountText} تومان) در ${dueText} سررسید شد؛ ${INSTALLMENT_GRACE_DAYS} روز مهلت دارد`
+            : `قسط دوم (${amountText} تومان) سررسید ${dueText}`;
+
+      alerts.push({
+        id: `installment-${p.id}`,
+        memberId: p.memberId,
+        classId: p.classId,
+        memberName: `${p.member?.firstname || ""} ${p.member?.lastname || ""}`.trim(),
+        classTitle: p.class?.title || "بدون کلاس",
+        coachName: `${p.class?.coach?.firstname || ""} ${p.class?.coach?.lastname || ""}`.trim(),
+        phone: p.member?.phone || "",
+        status,
+        installmentPlanId: p.id,
+        dueDate: due.toISOString(),
+        reason,
+      });
+    }
+
     // ترتیب نمایش: ابتدا سررسید گذشته، بعد شهریه ثبت‌نشده، بعد رو به اتمام
-    const statusPriority = { EXPIRED: 0, NO_TUITION: 1, EXPIRING: 2 };
+    const statusPriority = {
+      EXPIRED: 0,
+      GRACE_EXPIRED: 0,
+      INSTALLMENT_BLOCKED: 0,
+      INSTALLMENT_OVERDUE: 0,
+      NO_TUITION: 1,
+      GRACE: 1,
+      EXPIRING: 2,
+      INSTALLMENT_SOON: 2,
+    };
     alerts.sort((a, b) => (statusPriority[a.status] ?? 3) - (statusPriority[b.status] ?? 3));
 
     return NextResponse.json(

@@ -10,7 +10,10 @@ export async function GET() {
       prisma.member.count(),
       prisma.coach.count(),
       prisma.attendance.count({ where: { status: { in: ["PRESENT", "ABSENT", "EXCUSED"] } } }),
-      prisma.tuition.count({ where: { deletedAt: null } }),
+      // قسط دوم شهریه یک «شهریه‌ی جدید» نیست؛ فقط قسط اول و پرداخت‌های عادی شمرده می‌شوند.
+      prisma.tuition.count({
+        where: { deletedAt: null, OR: [{ installmentNo: null }, { installmentNo: 1 }] },
+      }),
     ]);
     return NextResponse.json({ memberCount, coachCount, sessionCount, paidTuitionCount, studentCount: memberCount, teacherCount: coachCount });
   } catch (error) {

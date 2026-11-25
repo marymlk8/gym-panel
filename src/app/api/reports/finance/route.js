@@ -10,9 +10,15 @@
 //  • profit.operating  = shares.club − جمع هزینه‌ها        → «سود واقعی باشگاه»
 //  • profit.cashNet    = income.net − تسویه‌ها − هزینه‌ها   → «تغییر نقدینگی بازه»
 //      (تسویه‌ی یک بازه ممکن است بابت درآمد بازه‌های قبل باشد؛ برای همین دو عدد فرق دارند)
+//  • receivables       = مطالبات اقساط: قسط دومِ پرداخت‌نشده (تا امروز، مستقل از بازه). جزو درآمد نیست
+//                        و فقط وقتی قسط پرداخت شود وارد درآمد و سهم مربی می‌شود.
+//  • receivables.grace = مطالبات مهلت پرداخت: شاگردانی که با مهلت در کلاس شرکت کرده‌اند و هنوز نپرداخته‌اند.
+//                        مبلغ «برآورد» از قیمت کلاس است (پیش از تخفیف) و جزو درآمد نیست؛ از lib/receivables.js
+//                        (همان منبع لیست /payments/debtors) تا عدد گزارش و لیست یکی باشد.
 //  • coachLiability    = وضعیت «بدهی باشگاه به مربیان» تا امروز (تجمعی، مستقل از بازه)
 import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/authGuard";
+import { loadReceivables } from "@/lib/receivables";
 import { apiError, apiSuccess, handleApiError } from "@/lib/api/response";
 import {
   EXPENSE_CATEGORY_LABELS,
@@ -37,7 +43,7 @@ export async function GET(request) {
     if (range.error) return apiError(range.error, 400);
     const { start, end } = range;
 
-    const [tuitions, payouts, expenses, balances] = await Promise.all([
+    const [tuitions, payouts, expenses, balances, openPlans] = await Promise.all([
       prisma.tuition.findMany({
         where: { deletedAt: null, ...dateWhere("paidAt", start, end) },
         select: {
@@ -47,6 +53,7 @@ export async function GET(request) {
           discountCoachAmount: true,
           paymentMethod: true,
           paidAt: true,
+          installmentNo: true,
           items: { select: { type: true, coachShareAmount: true } },
         },
       }),
@@ -59,7 +66,34 @@ export async function GET(request) {
         select: { amount: true, expenseDate: true, category: true, paymentMethod: true },
       }),
       getCoachBalances(prisma, { start, end }),
+      prisma.tuitionInstallmentPlan.findMany({
+        where: { status: "ACTIVE" },
+        select: { secondAmount: true, secondCoachShare: true, dueDate: true },
+      }),
     ]);
+
+    // ---------- مطالبات اقساط (قسط دومِ پرداخت‌نشده) ----------
+    const nowDate = new Date();
+    const receivables = { count: 0, amount: 0, coachShare: 0, clubShare: 0, overdueCount: 0, overdueAmount: 0 };
+    for (const plan of openPlans) {
+      const amount = toNumber(plan.secondAmount);
+      const share = toNumber(plan.secondCoachShare);
+      receivables.count += 1;
+      receivables.amount += amount;
+      receivables.coachShare += share;
+      if (new Date(plan.dueDate) < nowDate) {
+        receivables.overdueCount += 1;
+        receivables.overdueAmount += amount;
+      }
+    }
+    receivables.clubShare = receivables.amount - receivables.coachShare;
+
+    // ---------- مطالبات مهلت پرداخت (برآوردی) ----------
+    const { summary: receivableSummary } = await loadReceivables(prisma, nowDate);
+    receivables.grace = receivableSummary.grace;
+    // جمع کل مطالبات = اقساط (دقیق) + مهلت‌ها (برآورد)
+    receivables.totalAmount = receivables.amount + receivableSummary.grace.estimatedAmount;
+    receivables.totalCount = receivables.count + receivableSummary.grace.count;
 
     // ---------- درآمد ----------
     let incomeNet = 0;
@@ -177,6 +211,7 @@ export async function GET(request) {
           coachDiscount,
           clubDiscount: discount - coachDiscount,
           paymentCount: tuitions.length,
+          installmentPaymentCount: tuitions.filter((t) => t.installmentNo).length,
           legacyPaymentCount,
           byMethod: incomeByMethod,
         },
@@ -199,6 +234,7 @@ export async function GET(request) {
           net: cashIn - cashPayouts - cashExpenses,
         },
         coachLiability: sumBalances(balances),
+        receivables,
       },
       sections,
       expensesByCategory,

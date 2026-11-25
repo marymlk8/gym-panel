@@ -92,6 +92,8 @@ export async function GET(request) {
           amount: true,
           discountAmount: true,
           discountCoachAmount: true,
+          installmentNo: true,
+          installmentPlan: { select: { id: true, status: true, totalAmount: true, secondAmount: true, dueDate: true } },
           items: {
             select: {
               type: true,
@@ -157,8 +159,10 @@ export async function GET(request) {
     );
     const totalClubDiscount = totalDiscount - totalCoachDiscount;
     const grossAmount = totalAmount + totalDiscount;
+    // قسط دوم همان کد تخفیف قسط اول را دارد؛ «تعداد استفاده» فقط یک بار شمرده می‌شود.
+    const isSecondInstallment = (p) => p.installmentNo === 2;
     const discountedCount = payments.filter(
-      (p) => toNumber(p.discountAmount) > 0
+      (p) => toNumber(p.discountAmount) > 0 && !isSecondInstallment(p)
     ).length;
 
     const byDiscountCodeMap = new Map();
@@ -181,7 +185,7 @@ export async function GET(request) {
       }
       const row = byDiscountCodeMap.get(label);
       const coachPart = toNumber(payment.discountCoachAmount);
-      row.usageCount += 1;
+      if (!isSecondInstallment(payment)) row.usageCount += 1;
       row.totalDiscount += discount;
       row.coachDiscount += coachPart;
       row.clubDiscount += discount - coachPart;
@@ -371,6 +375,16 @@ export async function GET(request) {
         sharePercent: item.sharePercent === null || item.sharePercent === undefined ? null : Number(item.sharePercent),
         coachShareAmount: toNumber(item.coachShareAmount),
       })),
+      installment: payment.installmentNo
+        ? {
+            no: payment.installmentNo,
+            count: 2,
+            planStatus: payment.installmentPlan?.status || null,
+            courseTotal: toNumber(payment.installmentPlan?.totalAmount),
+            secondAmount: toNumber(payment.installmentPlan?.secondAmount),
+            dueDate: payment.installmentPlan?.dueDate || null,
+          }
+        : null,
       paidAt: payment.paidAt,
     }));
 
@@ -389,6 +403,7 @@ export async function GET(request) {
         legacyPaymentCount,
         undefinedShareItemCount,
         paymentCount,
+        installmentPaymentCount: payments.filter((p) => p.installmentNo).length,
         averagePayment: round(averagePayment, 0),
         paymentMethods,
         revenueTrend,

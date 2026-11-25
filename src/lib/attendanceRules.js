@@ -4,6 +4,8 @@
 // هم هشدار (/api/attendances/pending) و هم ثبت (/api/members/[id]/attendance)
 // از همین فایل استفاده می‌کنند تا هرگز هشداری نمایش داده نشود که ثبتش ممکن نیست.
 
+import { attendablePeriodWhere } from "./tuitionPeriods";
+
 export const TEHRAN_OFFSET = "+03:30";
 export const VALID_STATUSES = ["PRESENT", "ABSENT", "EXCUSED", "CANCELLED"];
 // این وضعیت‌ها از شهریه یک جلسه کم می‌کنند
@@ -137,10 +139,10 @@ export async function findTuitionForDate(db, { memberId, classId, range }) {
       classId,
       startDate: { lte: range.end },
       endDate: { gte: range.start },
-      // دوره‌ی معلقِ ثبت‌نام (tuitionId=null) یعنی هنوز پرداخت نشده
-      tuitionId: { not: null },
-      // پرداخت حذف‌شده (soft delete) هم معتبر نیست
-      tuition: { deletedAt: null },
+      // دوره‌ی معلقِ ثبت‌نام (tuitionId=null و بدون مهلت) یعنی هنوز پرداخت نشده.
+      // پرداخت حذف‌شده (soft delete) هم معتبر نیست.
+      // دوره‌ی «در مهلت پرداخت» (graceUntil) معتبر است.
+      ...attendablePeriodWhere(),
     },
     orderBy: { startDate: "desc" },
   });

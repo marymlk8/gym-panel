@@ -1,3 +1,5 @@
+import { PAID_OR_GRACE_WHERE } from "./tuitionPeriods";
+
 // ============================================================
 // reconcileSessionOnStatusChange
 //
@@ -47,9 +49,8 @@ export async function reconcileSessionOnStatusChange({
       classId,
       startDate: { lte: attendanceDate },
       endDate: { gte: attendanceDate },
-      // فقط دوره‌ی پرداخت‌شده و حذف‌نشده
-      tuitionId: { not: null },
-      tuition: { deletedAt: null },
+      // فقط دوره‌ی پرداخت‌شده و حذف‌نشده، یا دوره‌ی در مهلت پرداخت
+      ...PAID_OR_GRACE_WHERE,
     },
     orderBy: { startDate: "desc" },
   });

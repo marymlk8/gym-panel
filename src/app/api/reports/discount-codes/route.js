@@ -78,6 +78,7 @@ export async function GET(request) {
           amount: true,
           discountAmount: true,
           discountCoachAmount: true,
+          installmentNo: true,
           member: { select: { id: true, firstname: true, lastname: true } },
           coach: { select: { id: true, firstname: true, lastname: true } },
           class: { select: { id: true, title: true } },
@@ -119,11 +120,13 @@ export async function GET(request) {
         coachDiscountAmount: coachPart,
         clubDiscountAmount: discount - coachPart,
         finalAmount: num(t.amount),
+        installmentNo: t.installmentNo ?? null,
       };
     });
 
     const summary = {
-      usageCount: rows.length,
+      // قسط دوم همان استفاده‌ی قسط اول است؛ دوباره شمرده نمی‌شود.
+      usageCount: rows.filter((r) => r.installmentNo !== 2).length,
       totalDiscount: rows.reduce((s, r) => s + r.discountAmount, 0),
       coachDiscount: rows.reduce((s, r) => s + r.coachDiscountAmount, 0),
       clubDiscount: rows.reduce((s, r) => s + r.clubDiscountAmount, 0),
@@ -143,7 +146,7 @@ export async function GET(request) {
         });
       }
       const o = ownerMap.get(key);
-      o.usageCount += 1;
+      if (r.installmentNo !== 2) o.usageCount += 1;
       o.totalDiscount += r.discountAmount;
       o.coachDiscount += r.coachDiscountAmount;
       o.clubDiscount += r.clubDiscountAmount;

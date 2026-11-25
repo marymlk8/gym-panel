@@ -149,13 +149,45 @@ export default function FinanceReportPage() {
           )}
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <StatCard icon={<Wallet size={20} />} label="درآمد خالص" value={money(s.income.net)} description={`${money(s.income.paymentCount)} پرداخت · تخفیف: ${money(s.income.discount)} تومان`} />
+            <StatCard icon={<Wallet size={20} />} label="درآمد خالص" value={money(s.income.net)} description={`${money(s.income.paymentCount)} پرداخت${s.income.installmentPaymentCount > 0 ? ` (${money(s.income.installmentPaymentCount)} قسط)` : ""} · تخفیف: ${money(s.income.discount)} تومان`} />
             <StatCard icon={<Users size={20} />} label="سهم مربیان" value={money(s.shares.coach)} description="از ریز اقلام پرداخت‌ها" />
             <StatCard icon={<Landmark size={20} />} label="سهم باشگاه" value={money(s.shares.club)} description="درآمد خالص منهای سهم مربیان" />
             <StatCard icon={<Banknote size={20} />} label="تسویه‌های پرداخت‌شده به مربیان" value={money(s.outflow.coachPayouts)} description={`${money(s.outflow.payoutCount)} پرداخت`} />
             <StatCard icon={<Receipt size={20} />} label="هزینه‌های باشگاه" value={money(s.outflow.expenses)} description={`${money(s.outflow.expenseCount)} هزینه`} />
             <StatCard icon={<Wallet size={20} />} label="موجودی نقد (صندوق)" value={money(s.cashbox.net)} description="نقدیِ دریافتی منهای نقدیِ پرداختی" />
+            {s.receivables && s.receivables.count > 0 && (
+              <StatCard
+                icon={<Receipt size={20} />}
+                label="مطالبات اقساط (قسط دومِ پرداخت‌نشده)"
+                value={money(s.receivables.amount)}
+                description={`${money(s.receivables.count)} قسط · معوق: ${money(s.receivables.overdueAmount)} تومان (${money(s.receivables.overdueCount)} مورد) · جزو درآمد نیست`}
+              />
+            )}
+            {s.receivables?.grace && s.receivables.grace.count > 0 && (
+              <StatCard
+                icon={<Receipt size={20} />}
+                label="مطالبات مهلت پرداخت (برآوردی)"
+                value={money(s.receivables.grace.estimatedAmount)}
+                description={`${money(s.receivables.grace.count)} نفر شهریه‌ی جدید را نپرداخته‌اند · مهلت تمام‌شده: ${money(s.receivables.grace.expiredCount)} نفر (برآورد ${money(s.receivables.grace.expiredEstimatedAmount)} تومان) · ${money(s.receivables.grace.sessionsUsedUnpaid)} جلسه بدون پرداخت استفاده شده · برآورد از قیمت کلاس است و جزو درآمد نیست`}
+              />
+            )}
+            {s.receivables && (s.receivables.totalCount || 0) > 0 && (
+              <StatCard
+                icon={<Wallet size={20} />}
+                label="جمع کل مطالبات (اقساط + مهلت‌ها)"
+                value={money(s.receivables.totalAmount)}
+                description="قسط‌ها دقیق‌اند و مهلت‌ها برآوردی؛ با دریافت پول وارد درآمد و سهم مربی می‌شوند"
+              />
+            )}
           </div>
+
+          {s.receivables && (s.receivables.totalCount || 0) > 0 && (
+            <p className="text-xs font-bold">
+              <Link href="/payments/debtors" className="text-primary-700 underline underline-offset-2">
+                مشاهده‌ی لیست بدهکاران و مهلت‌های پرداخت (برای پیگیری)
+              </Link>
+            </p>
+          )}
 
           {/* صورت سود و زیان */}
           <Card>

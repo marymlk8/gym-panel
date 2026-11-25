@@ -42,6 +42,7 @@ export const staffMenu = [
     title: "مالی",
     items: [
       { href: "/payments", label: "شهریه و پرداخت‌ها", icon: "WalletCards" },
+      { href: "/payments/debtors", label: "بدهکاران و مهلت‌ها", icon: "ClipboardList" },
       { href: "/plan-sales", label: "فروش برنامه", icon: "ShoppingBag" },
       { href: "/finance/payouts", label: "تسویه با مربیان", icon: "Banknote", adminOnly: true },
       { href: "/finance/expenses", label: "هزینه‌های باشگاه", icon: "Receipt", adminOnly: true },

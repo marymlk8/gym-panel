@@ -11,6 +11,10 @@ import { requireAuth } from "@/lib/auth/authGuard";
 // ردپای مالی: هر ویرایش/حذف در TuitionAuditLog ثبت می‌شود (چه کسی، کی، مقدار قبلی و جدید)
 // و Tuition.deletedById حذف‌کننده را نگه می‌دارد. مشاهده: GET /api/tuitions/[id]/audit (فقط ADMIN).
 //
+// شهریه قسطی:
+//  • حذف «قسط دوم» مجاز است؛ طرح دوباره ACTIVE (قسط پرداخت‌نشده) می‌شود.
+//  • حذف «قسط اول» تا وقتی قسط دومِ حذف‌نشده دارد ممکن نیست؛ بعد از حذفش طرح لغو می‌شود.
+//
 // قانون مشترک: اگر حتی یک جلسه از دوره‌ی این پرداخت استفاده شده باشد،
 // نه ویرایش مجاز است و نه حذف (هم‌راستا با دکمه‌های صفحه‌ی پرداخت‌ها).
 // ==========================================================
@@ -157,10 +161,30 @@ export async function DELETE(_request, { params }) {
       const tuition = await loadEditableTuition(tx, tuitionId, "حذف");
 
       // ۱) حذف نرم: در لیست اصلی و گزارش‌ها نمی‌آید، در تاریخچه «حذف‌شده» دیده می‌شود.
+      // شهریه قسطی: قانون‌های حذف
+      if (tuition.installmentPlanId && tuition.installmentNo === 1) {
+        const paidSecond = await tx.tuition.count({
+          where: { installmentPlanId: tuition.installmentPlanId, installmentNo: 2, deletedAt: null },
+        });
+        if (paidSecond > 0) {
+          throw fail(409, "برای این شهریه قسط دوم ثبت شده است؛ ابتدا قسط دوم را حذف کنید.");
+        }
+      }
+
       await tx.tuition.update({
         where: { id: tuitionId },
         data: { deletedAt: new Date(), deletedById: toUserId(__auth.user?.id) },
       });
+
+      if (tuition.installmentPlanId) {
+        await tx.tuitionInstallmentPlan.update({
+          where: { id: tuition.installmentPlanId },
+          data:
+            tuition.installmentNo === 2
+              ? { status: "ACTIVE", settledAt: null } // قسط دوم برگشت خورد
+              : { status: "CANCELLED" }, // قسط اول حذف شد → کل طرح لغو
+        });
+      }
 
       await tx.tuitionAuditLog.create({
         data: {
